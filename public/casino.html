@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CASINO HEIST — Rachète le casino le plus vite possible</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0710; --floor:#160C22; --floor2:#1E1030;
+    --neon:#E8365A; --gold:#F5C542; --cyan:#37E6C9; --violet:#8B4EE8;
+    --ink:#F4F1EA; --mute:#9C8FB0;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;overflow:hidden;background:var(--bg);font-family:'Space Grotesk',sans-serif;color:var(--ink);}
+  #game{position:fixed;inset:0;}
+  canvas{display:block;width:100%;height:100%;touch-action:none;}
+
+  /* HUD */
+  #hud{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;justify-content:space-between;
+       align-items:flex-start;padding:16px;pointer-events:none;}
+  .pill{background:rgba(11,7,16,0.72);backdrop-filter:blur(10px);border:1px solid rgba(244,241,234,0.12);
+        border-radius:14px;padding:10px 16px;}
+  .hud-money .lbl,.hud-time .lbl{font-family:'JetBrains Mono',monospace;font-size:.62rem;letter-spacing:.14em;
+        text-transform:uppercase;color:var(--mute);margin-bottom:2px;}
+  .hud-money .val{font-size:1.4rem;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums;}
+  .hud-time .val{font-size:1.4rem;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--cyan);text-align:right;}
+  #goalbar{position:fixed;top:76px;left:16px;right:16px;z-index:10;height:8px;border-radius:8px;
+           background:rgba(244,241,234,0.08);overflow:hidden;pointer-events:none;border:1px solid rgba(244,241,234,0.08);}
+  #goalfill{height:100%;width:0%;background:linear-gradient(90deg,var(--neon),var(--gold));transition:width .3s;}
+  #goaltxt{position:fixed;top:88px;left:16px;right:16px;z-index:10;text-align:center;
+           font-family:'JetBrains Mono',monospace;font-size:.6rem;letter-spacing:.1em;color:var(--mute);pointer-events:none;}
+
+  /* prompt d'interaction */
+  #prompt{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:11;
+    background:var(--neon);color:#fff;font-weight:700;padding:12px 22px;border-radius:50px;
+    box-shadow:0 10px 30px rgba(232,54,90,.5);font-size:.92rem;display:none;pointer-events:none;
+    animation:bob 1.4s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateX(-50%) translateY(0);}50%{transform:translateX(-50%) translateY(-5px);}}
+
+  /* Overlays mini-jeux */
+  .modal{position:fixed;inset:0;z-index:30;background:rgba(6,4,10,0.82);backdrop-filter:blur(8px);
+         display:none;align-items:center;justify-content:center;padding:16px;}
+  .modal.open{display:flex;}
+  .panel{width:min(460px,94vw);max-height:92vh;overflow-y:auto;background:linear-gradient(160deg,#16101F,#1C1230);
+         border:1px solid rgba(244,241,234,0.12);border-radius:24px;padding:26px;position:relative;}
+  .panel h2{font-size:1.3rem;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:10px;}
+  .panel .sub{font-size:.82rem;color:var(--mute);margin-bottom:18px;}
+  .x{position:absolute;top:16px;right:16px;width:34px;height:34px;border-radius:50%;border:1px solid rgba(244,241,234,0.15);
+     background:transparent;color:var(--ink);font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  .x:hover{background:rgba(244,241,234,0.08);}
+
+  .betrow{display:flex;align-items:center;gap:8px;margin:14px 0;flex-wrap:wrap;}
+  .betrow .mono{font-family:'JetBrains Mono',monospace;}
+  .chip{border:none;border-radius:10px;padding:8px 12px;font-weight:700;font-size:.82rem;cursor:pointer;
+        background:rgba(244,241,234,0.08);color:var(--ink);font-family:'JetBrains Mono',monospace;}
+  .chip:hover{background:rgba(244,241,234,0.16);}
+  .chip.active{background:var(--gold);color:#1a1207;}
+  .btn{border:none;border-radius:12px;padding:14px 18px;font-weight:700;font-size:.95rem;cursor:pointer;width:100%;
+       background:var(--neon);color:#fff;transition:transform .1s,filter .2s;margin-top:6px;}
+  .btn:hover{filter:brightness(1.08);}
+  .btn:active{transform:scale(.98);}
+  .btn.sec{background:rgba(244,241,234,0.1);color:var(--ink);}
+  .btn.gold{background:var(--gold);color:#1a1207;}
+  .btn:disabled{opacity:.4;cursor:not-allowed;}
+  .btngrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .result{text-align:center;font-weight:700;font-size:1.05rem;margin:14px 0;min-height:26px;}
+  .win{color:var(--cyan);} .lose{color:var(--neon);}
+
+  /* Roulette betfield */
+  .rbets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0;}
+  .rbet{border:1px solid rgba(244,241,234,0.14);border-radius:10px;padding:12px 4px;text-align:center;
+        font-weight:700;font-size:.8rem;cursor:pointer;font-family:'JetBrains Mono',monospace;}
+  .rbet.red{background:rgba(232,54,90,.18);} .rbet.blk{background:rgba(30,20,40,.7);}
+  .rbet.sel{outline:2px solid var(--gold);}
+  #rnum{font-size:2.4rem;font-weight:700;text-align:center;font-family:'JetBrains Mono',monospace;margin:8px 0;}
+
+  /* Blackjack */
+  .cards{display:flex;gap:6px;flex-wrap:wrap;min-height:64px;margin:6px 0;}
+  .card{width:42px;height:60px;border-radius:8px;background:#F4F1EA;color:#16101F;font-weight:700;
+        display:flex;align-items:center;justify-content:center;font-size:1.1rem;box-shadow:0 4px 12px rgba(0,0,0,.4);}
+  .card.rd{color:#E8365A;} .card.back{background:linear-gradient(135deg,#8B4EE8,#E8365A);}
+  .bjlabel{font-size:.7rem;color:var(--mute);font-family:'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;}
+
+  /* Slots */
+  .reels{display:flex;gap:8px;justify-content:center;margin:16px 0;}
+  .reel{width:66px;height:80px;border-radius:12px;background:#0E0A16;border:1px solid rgba(244,241,234,0.12);
+        display:flex;align-items:center;justify-content:center;font-size:2.4rem;overflow:hidden;}
+
+  /* Win screen */
+  #winscreen{position:fixed;inset:0;z-index:40;background:radial-gradient(ellipse at 50% 40%,#2a1040,#0B0710);
+    display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;}
+  #winscreen.open{display:flex;}
+  #winscreen .crown{font-size:3.4rem;margin-bottom:8px;}
+  #winscreen h1{font-size:2rem;font-weight:700;margin-bottom:6px;}
+  #winscreen .wt{font-family:'JetBrains Mono',monospace;font-size:3rem;font-weight:700;color:var(--gold);margin:10px 0;}
+  #winscreen .best{font-family:'JetBrains Mono',monospace;color:var(--cyan);font-size:.9rem;margin-bottom:22px;}
+
+  /* Intro */
+  #intro{position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 50% 35%,#221036,#0B0710);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;padding:26px;text-align:center;}
+  #intro.hide{display:none;}
+  #intro .logo{font-size:2.5rem;font-weight:700;letter-spacing:-.02em;margin-bottom:6px;}
+  #intro .logo span{color:var(--neon);}
+  #intro .tag{color:var(--mute);font-size:.95rem;max-width:360px;line-height:1.55;margin-bottom:8px;}
+  #intro .rules{font-size:.8rem;color:var(--mute);max-width:340px;line-height:1.7;margin:14px 0 24px;
+    font-family:'JetBrains Mono',monospace;}
+  #intro .rules b{color:var(--gold);}
+  .toast{position:fixed;top:120px;left:50%;transform:translateX(-50%);z-index:60;background:rgba(11,7,16,.94);
+    border:1px solid var(--gold);color:var(--gold);padding:10px 20px;border-radius:50px;font-weight:700;
+    font-family:'JetBrains Mono',monospace;font-size:.85rem;display:none;animation:pop .3s;}
+  @keyframes pop{from{transform:translateX(-50%) scale(.8);opacity:0;}to{transform:translateX(-50%) scale(1);opacity:1;}}
+  .hint{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--mute);text-align:center;margin-top:10px;}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="cv"></canvas>
+</div>
+
+<div id="hud">
+  <div class="pill hud-money"><div class="lbl">Bankroll</div><div class="val" id="money">2 000 €</div></div>
+  <div class="pill hud-time"><div class="lbl">Chrono</div><div class="val" id="time">0.0s</div></div>
+</div>
+<div id="goalbar"><div id="goalfill"></div></div>
+<div id="goaltxt">OBJECTIF : 250 000 € pour racheter le casino</div>
+<div id="prompt">Jouer</div>
+<div class="toast" id="toast"></div>
+
+<!-- ROULETTE -->
+<div class="modal" id="m-roulette">
+  <div class="panel">
+    <button class="x" data-close>✕</button>
+    <h2>🎡 Roulette</h2>
+    <div class="sub">Rouge/Noir = x2 · Numéro plein = x36</div>
+    <div id="rnum">—</div>
+    <div class="rbets" id="rbets">
+      <div class="rbet red" data-bet="red">ROUGE ×2</div>
+      <div class="rbet blk" data-bet="black">NOIR ×2</div>
+      <div class="rbet" data-bet="even" style="background:rgba(139,78,232,.2)">PAIR ×2</div>
+    </div>
+    <div class="betrow">
+      <span class="mono" style="font-size:.75rem;color:var(--mute)">Numéro plein :</span>
+      <input id="rnumin" type="number" min="0" max="36" placeholder="0-36" style="width:80px;padding:8px;border-radius:8px;border:1px solid rgba(244,241,234,.15);background:#0E0A16;color:var(--ink);font-family:'JetBrains Mono',monospace;">
+    </div>
+    <div class="betrow">
+      <span class="mono" style="font-size:.75rem;color:var(--mute)">Mise :</span>
+      <button class="chip" data-mise="100">100</button>
+      <button class="chip" data-mise="500">500</button>
+      <button class="chip" data-mise="1000">1K</button>
+      <button class="chip" data-mise="all">ALL-IN</button>
+    </div>
+    <div class="result" id="rres"></div>
+    <button class="btn" id="rspin">Lancer la bille</button>
+  </div>
+</div>
+
+<!-- BLACKJACK -->
+<div class="modal" id="m-bj">
+  <div class="panel">
+    <button class="x" data-close>✕</button>
+    <h2>🃏 Blackjack</h2>
+    <div class="sub">Bats le croupier sans dépasser 21 · Blackjack paie ×2.5</div>
+    <div class="bjlabel">Croupier <span id="dscore"></span></div>
+    <div class="cards" id="dcards"></div>
+    <div class="bjlabel">Toi <span id="pscore"></span></div>
+    <div class="cards" id="pcards"></div>
+    <div class="betrow" id="bjbet">
+      <span class="mono" style="font-size:.75rem;color:var(--mute)">Mise :</span>
+      <button class="chip" data-mise="200">200</button>
+      <button class="chip" data-mise="1000">1K</button>
+      <button class="chip" data-mise="5000">5K</button>
+      <button class="chip" data-mise="all">ALL-IN</button>
+    </div>
+    <div class="result" id="bjres"></div>
+    <button class="btn" id="bjdeal">Distribuer</button>
+    <div class="btngrid" id="bjactions" style="display:none;">
+      <button class="btn" id="bjhit">Tirer</button>
+      <button class="btn sec" id="bjstand">Rester</button>
+    </div>
+    <button class="btn gold" id="bjdouble" style="display:none;">Doubler</button>
+  </div>
+</div>
+
+<!-- SLOT -->
+<div class="modal" id="m-slot">
+  <div class="panel">
+    <button class="x" data-close>✕</button>
+    <h2>🎰 Machine à sous</h2>
+    <div class="sub">Pas cher, gros hasard · 3× 💎 = ×50</div>
+    <div class="reels"><div class="reel" id="r0">🍒</div><div class="reel" id="r1">🔔</div><div class="reel" id="r2">💎</div></div>
+    <div class="betrow">
+      <span class="mono" style="font-size:.75rem;color:var(--mute)">Mise :</span>
+      <button class="chip active" data-mise="50">50</button>
+      <button class="chip" data-mise="200">200</button>
+      <button class="chip" data-mise="500">500</button>
+    </div>
+    <div class="result" id="sres"></div>
+    <button class="btn" id="sspin">Tourner (mise sélectionnée)</button>
+  </div>
+</div>
+
+<!-- GRANDE ROUE -->
+<div class="modal" id="m-wheel">
+  <div class="panel">
+    <button class="x" data-close>✕</button>
+    <h2>🎯 Grande Roue</h2>
+    <div class="sub">Coût : <b style="color:var(--gold)">8 000 €</b> / tour · Case <b style="color:var(--gold)">JACKPOT = 100 000 €</b></div>
+    <canvas id="wheel" width="300" height="300" style="display:block;margin:6px auto;max-width:80vw;"></canvas>
+    <div class="result" id="wres"></div>
+    <button class="btn gold" id="wspin">Tourner (8 000 €)</button>
+    <div class="hint">La roue est loin dans le casino : chaque détour coûte du temps.</div>
+  </div>
+</div>
+
+<!-- RACHAT -->
+<div class="modal" id="m-buy">
+  <div class="panel" style="text-align:center;">
+    <button class="x" data-close>✕</button>
+    <h2 style="justify-content:center;">🏦 Guichet de rachat</h2>
+    <div class="sub" id="buysub">Reviens quand tu as 250 000 €.</div>
+    <button class="btn gold" id="buybtn" disabled>Racheter le casino</button>
+  </div>
+</div>
+
+<!-- WIN -->
+<div id="winscreen">
+  <div class="crown">👑</div>
+  <h1>Casino racheté !</h1>
+  <div style="color:var(--mute)">Temps final</div>
+  <div class="wt" id="wintime">0.0s</div>
+  <div class="best" id="winbest"></div>
+  <button class="btn gold" id="again" style="width:auto;padding:14px 30px;">Rejouer</button>
+  <div class="hint" id="sharehint">Screenshot ton temps et défie tes potes 🔥</div>
+</div>
+
+<!-- INTRO -->
+<div id="intro">
+  <div class="logo">CASINO <span>HEIST</span></div>
+  <div class="tag">Tu entres avec 2 000 €. Rachète le casino le plus vite possible.</div>
+  <div class="rules">
+    🎰 4 jeux : slot, roulette, blackjack, roue<br>
+    🎯 Roue : case <b>JACKPOT 100K</b> à 8 000 €/tour<br>
+    🏦 Atteins <b>250 000 €</b> → guichet en haut<br>
+    ⏱️ Le <b>chrono</b> tourne. Le plus rapide gagne.<br>
+    🕹️ <b>ZQSD / flèches</b> ou <b>tap</b> pour bouger
+  </div>
+  <button class="btn gold" id="start" style="width:auto;padding:16px 40px;font-size:1.05rem;">Entrer dans le casino</button>
+  <div class="hint" id="pbline"></div>
+</div>
+
+<script>
+"use strict";
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let W=0,H=0,DPR=Math.min(window.devicePixelRatio||1,2);
+function resize(){ W=window.innerWidth; H=window.innerHeight; cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); layout(); }
+window.addEventListener('resize',resize);
+
+// ── ÉTAT
+const START=2000, GOAL=250000;
+let money=START, startTime=0, running=false, elapsed=0;
+const player={x:0,y:0,tx:0,ty:0,r:18,speed:3.2,walk:0};
+const keys={};
+let stations=[];
+
+function layout(){
+  // stations placées relativement à l'écran
+  const cx=W/2, cy=H/2;
+  stations=[
+    {id:'slot',   name:'Machine à sous', emo:'🎰', x:cx-Math.min(W*0.28,260), y:cy+Math.min(H*0.18,150), col:'#37E6C9'},
+    {id:'roulette',name:'Roulette',      emo:'🎡', x:cx+Math.min(W*0.28,260), y:cy+Math.min(H*0.18,150), col:'#E8365A'},
+    {id:'bj',     name:'Blackjack',      emo:'🃏', x:cx-Math.min(W*0.30,280), y:cy-Math.min(H*0.12,90),  col:'#F5C542'},
+    {id:'wheel',  name:'Grande Roue',    emo:'🎯', x:cx+Math.min(W*0.34,320), y:cy-Math.min(H*0.22,180), col:'#8B4EE8'},
+    {id:'buy',    name:'Guichet Rachat', emo:'🏦', x:cx,                       y:64+Math.min(H*0.04,30),  col:'#F5C542'},
+  ];
+  if(player.x===0&&player.y===0){ player.x=cx; player.y=cy+Math.min(H*0.34,260); player.tx=player.x; player.ty=player.y; }
+}
+
+// ── INPUT
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;});
+window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+cv.addEventListener('pointerdown',e=>{ if(anyModalOpen())return; player.tx=e.clientX; player.ty=e.clientY; });
+
+function anyModalOpen(){ return document.querySelector('.modal.open')||document.getElementById('winscreen').classList.contains('open')||!document.getElementById('intro').classList.contains('hide'); }
+
+// ── FORMAT
+const fmt=n=>Math.floor(n).toLocaleString('fr-FR')+' €';
+function updHUD(){
+  document.getElementById('money').textContent=fmt(money);
+  const p=Math.min(100,money/GOAL*100);
+  document.getElementById('goalfill').style.width=p+'%';
+  if(money>=GOAL){ document.getElementById('goaltxt').textContent='✅ Va au GUICHET (en haut) pour racheter !'; }
+}
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.display='block';
+  clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none',1500); }
+
+// ── BOUCLE
+function tick(){
+  requestAnimationFrame(tick);
+  // déplacement clavier
+  let dx=0,dy=0;
+  if(keys['arrowleft']||keys['q']||keys['a'])dx-=1;
+  if(keys['arrowright']||keys['d'])dx+=1;
+  if(keys['arrowup']||keys['z']||keys['w'])dy-=1;
+  if(keys['arrowdown']||keys['s'])dy+=1;
+  if(dx||dy){ const l=Math.hypot(dx,dy)||1; player.x+=dx/l*player.speed*2.4; player.y+=dy/l*player.speed*2.4;
+    player.tx=player.x; player.ty=player.y; player.walk+=0.25; }
+  else{ // tap-to-move
+    const ddx=player.tx-player.x, ddy=player.ty-player.y, dist=Math.hypot(ddx,ddy);
+    if(dist>3){ player.x+=ddx/dist*player.speed*2.4; player.y+=ddy/dist*player.speed*2.4; player.walk+=0.25; }
+  }
+  player.x=Math.max(20,Math.min(W-20,player.x));
+  player.y=Math.max(20,Math.min(H-20,player.y));
+
+  // proximité station
+  let near=null;
+  for(const s of stations){ if(Math.hypot(s.x-player.x,s.y-player.y)<64){ near=s; break; } }
+  const prompt=document.getElementById('prompt');
+  if(near && !anyModalOpen()){ prompt.style.display='block'; prompt.textContent=near.emo+' '+near.name;
+    activeNear=near; } else { prompt.style.display='none'; activeNear=null; }
+
+  if(running){ elapsed=(performance.now()-startTime)/1000; document.getElementById('time').textContent=elapsed.toFixed(1)+'s'; }
+  draw();
+}
+let activeNear=null;
+// touche E / clic prompt pour ouvrir
+window.addEventListener('keydown',e=>{ if((e.key==='e'||e.key==='E'||e.key==='Enter')&&activeNear&&!anyModalOpen()) openStation(activeNear.id); });
+document.getElementById('prompt').addEventListener('pointerdown',()=>{ if(activeNear)openStation(activeNear.id); });
+// tap direct sur une station
+cv.addEventListener('pointerdown',e=>{ if(anyModalOpen())return;
+  for(const s of stations){ if(Math.hypot(s.x-e.clientX,s.y-e.clientY)<50){ player.tx=s.x; player.ty=s.y+70;
+    setTimeout(()=>{ if(Math.hypot(s.x-player.x,s.y-player.y)<80)openStation(s.id); },260); } } });
+
+// ── DRAW
+function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+function draw(){
+  // sol
+  const g=ctx.createRadialGradient(W/2,H/2,60,W/2,H/2,Math.max(W,H)*0.75);
+  g.addColorStop(0,'#1E1030'); g.addColorStop(1,'#0B0710');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  // motif tapis
+  ctx.strokeStyle='rgba(139,78,232,0.06)'; ctx.lineWidth=1;
+  for(let x=0;x<W;x+=48){ ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke(); }
+  for(let y=0;y<H;y+=48){ ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke(); }
+
+  // stations
+  for(const s of stations){
+    const near=Math.hypot(s.x-player.x,s.y-player.y)<64;
+    // halo néon
+    const gr=ctx.createRadialGradient(s.x,s.y,4,s.x,s.y,near?70:52);
+    gr.addColorStop(0,s.col+ (near?'55':'33')); gr.addColorStop(1,'transparent');
+    ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(s.x,s.y,near?70:52,0,7); ctx.fill();
+    // table
+    ctx.fillStyle='#0E0A16'; roundRect(s.x-38,s.y-30,76,60,14); ctx.fill();
+    ctx.strokeStyle=s.col; ctx.lineWidth=2; roundRect(s.x-38,s.y-30,76,60,14); ctx.stroke();
+    // emoji
+    ctx.font='30px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(s.emo,s.x,s.y-2);
+    // label
+    ctx.font='700 11px "JetBrains Mono",monospace'; ctx.fillStyle=near?s.col:'#9C8FB0';
+    ctx.fillText(s.name.toUpperCase(),s.x,s.y+44);
+  }
+
+  drawPlayer(player.x,player.y);
+}
+
+function drawPlayer(x,y){
+  const bob=Math.sin(player.walk)*2;
+  // ombre
+  ctx.fillStyle='rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x,y+22,16,6,0,0,7); ctx.fill();
+  // jambes
+  ctx.fillStyle='#2A2438'; roundRect(x-9,y+8,7,14,3); ctx.fill(); roundRect(x+2,y+8,7,14,3); ctx.fill();
+  // corps (t-shirt néon)
+  ctx.fillStyle='#E8365A'; roundRect(x-13,y-8+bob,26,22,9); ctx.fill();
+  // bras gauche
+  ctx.fillStyle='#E8365A'; roundRect(x-17,y-4+bob,7,16,4); ctx.fill();
+  // bras droit tenant le gobelet
+  ctx.fillStyle='#E8365A'; roundRect(x+10,y-4+bob,7,14,4); ctx.fill();
+  // GOBELET (boisson) dans la main droite
+  ctx.fillStyle='#37E6C9'; roundRect(x+14,y+2+bob,10,13,2); ctx.fill();
+  ctx.fillStyle='#F4F1EA'; ctx.fillRect(x+14,y+2+bob,10,3); // couvercle
+  ctx.strokeStyle='#F4F1EA'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x+22,y+2+bob); ctx.lineTo(x+25,y-5+bob); ctx.stroke(); // paille
+  // tête
+  ctx.fillStyle='#F1C9A5'; ctx.beginPath(); ctx.arc(x,y-16+bob,11,0,7); ctx.fill();
+  // CASQUETTE (signature)
+  ctx.fillStyle='#8B4EE8'; ctx.beginPath(); ctx.arc(x,y-19+bob,11,Math.PI,0); ctx.fill(); // calotte
+  ctx.fillStyle='#8B4EE8'; roundRect(x-2,y-21+bob,18,5,2); ctx.fill(); // visière
+  ctx.fillStyle='#F5C542'; ctx.beginPath(); ctx.arc(x,y-23+bob,2.4,0,7); ctx.fill(); // bouton
+  // yeux
+  ctx.fillStyle='#16101F'; ctx.beginPath(); ctx.arc(x-4,y-15+bob,1.6,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x+4,y-15+bob,1.6,0,7); ctx.fill();
+}
+
+// ══════════════ MINI-JEUX ══════════════
+function openStation(id){
+  if(id==='buy'){ openBuy(); return; }
+  document.getElementById('m-'+id).classList.add('open');
+}
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>{
+  b.closest('.modal').classList.remove('open'); }));
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('pointerdown',e=>{ if(e.target===m)m.classList.remove('open'); }));
+
+function pay(n){ money-=n; updHUD(); }
+function gain(n){ money+=n; updHUD(); checkGoal(); }
+function checkGoal(){ /* le rachat se fait au guichet */ }
+
+// ---- ROULETTE
+let rBet={type:null,mise:0,num:null};
+document.querySelectorAll('#rbets .rbet').forEach(el=>el.addEventListener('click',()=>{
+  document.querySelectorAll('#rbets .rbet').forEach(x=>x.classList.remove('sel'));
+  el.classList.add('sel'); rBet.type=el.dataset.bet; rBet.num=null; document.getElementById('rnumin').value=''; }));
+document.getElementById('rnumin').addEventListener('input',e=>{ rBet.num=parseInt(e.target.value); rBet.type='num';
+  document.querySelectorAll('#rbets .rbet').forEach(x=>x.classList.remove('sel')); });
+document.querySelectorAll('#m-roulette [data-mise]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#m-roulette [data-mise]').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  rBet.mise=b.dataset.mise==='all'?money:parseInt(b.dataset.mise); }));
+const RED=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+document.getElementById('rspin').addEventListener('click',()=>{
+  if(!rBet.type){ toast('Choisis un pari'); return; }
+  let mise=rBet.mise||100; if(mise>money){ mise=money; } if(mise<=0){ toast('Plus de fonds'); return; }
+  pay(mise);
+  const n=Math.floor(Math.random()*37);
+  const isRed=RED.has(n);
+  document.getElementById('rnum').textContent=n+' '+(n===0?'🟢':isRed?'🔴':'⚫');
+  let win=0;
+  if(rBet.type==='red'&&isRed)win=mise*2;
+  else if(rBet.type==='black'&&!isRed&&n!==0)win=mise*2;
+  else if(rBet.type==='even'&&n!==0&&n%2===0)win=mise*2;
+  else if(rBet.type==='num'&&rBet.num===n)win=mise*36;
+  const res=document.getElementById('rres');
+  if(win>0){ gain(win); res.className='result win'; res.textContent='🎉 +'+fmt(win); }
+  else{ res.className='result lose'; res.textContent='Perdu -'+fmt(mise); }
+});
+
+// ---- BLACKJACK
+let bjBet=0,bjDeck=[],bjP=[],bjD=[],bjOver=true;
+function newCard(){ const v=Math.floor(Math.random()*13)+1; const s=['♠','♥','♦','♣'][Math.floor(Math.random()*4)];
+  return {v,s,rd:(s==='♥'||s==='♦')}; }
+function cardLabel(c){ const map={1:'A',11:'J',12:'Q',13:'K'}; return (map[c.v]||c.v)+c.s; }
+function handVal(h){ let t=0,aces=0; for(const c of h){ let v=c.v; if(v>10)v=10; if(c.v===1){v=11;aces++;} t+=v; }
+  while(t>21&&aces>0){ t-=10; aces--; } return t; }
+function renderBJ(hideDealer){
+  const dc=document.getElementById('dcards'), pc=document.getElementById('pcards');
+  dc.innerHTML=''; pc.innerHTML='';
+  bjD.forEach((c,i)=>{ const d=document.createElement('div');
+    if(hideDealer&&i===1){ d.className='card back'; d.textContent='?'; }
+    else{ d.className='card'+(c.rd?' rd':''); d.textContent=cardLabel(c); } dc.appendChild(d); });
+  bjP.forEach(c=>{ const d=document.createElement('div'); d.className='card'+(c.rd?' rd':''); d.textContent=cardLabel(c); pc.appendChild(d); });
+  document.getElementById('pscore').textContent=handVal(bjP);
+  document.getElementById('dscore').textContent=hideDealer?'':handVal(bjD);
+}
+document.querySelectorAll('#bjbet [data-mise]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#bjbet [data-mise]').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  bjBet=b.dataset.mise==='all'?money:parseInt(b.dataset.mise); }));
+document.getElementById('bjdeal').addEventListener('click',()=>{
+  if(!bjBet){ toast('Choisis une mise'); return; } if(bjBet>money)bjBet=money; if(bjBet<=0){toast('Plus de fonds');return;}
+  pay(bjBet); bjP=[newCard(),newCard()]; bjD=[newCard(),newCard()]; bjOver=false;
+  document.getElementById('bjres').textContent=''; renderBJ(true);
+  document.getElementById('bjdeal').style.display='none';
+  document.getElementById('bjactions').style.display='grid';
+  document.getElementById('bjbet').style.opacity='.4';
+  document.getElementById('bjdouble').style.display=(money>=bjBet)?'block':'none';
+  if(handVal(bjP)===21){ bjStand(true); }
+});
+document.getElementById('bjhit').addEventListener('click',()=>{ if(bjOver)return; bjP.push(newCard()); renderBJ(true);
+  document.getElementById('bjdouble').style.display='none';
+  if(handVal(bjP)>21){ endBJ(); } });
+document.getElementById('bjstand').addEventListener('click',()=>bjStand(false));
+document.getElementById('bjdouble').addEventListener('click',()=>{
+  if(money<bjBet){toast('Fonds insuffisants');return;} pay(bjBet); bjBet*=2; bjP.push(newCard()); renderBJ(true);
+  document.getElementById('bjdouble').style.display='none'; if(handVal(bjP)>21)endBJ(); else bjStand(false); });
+function bjStand(blackjack){ document.getElementById('bjactions').style.display='none';
+  document.getElementById('bjdouble').style.display='none';
+  while(handVal(bjD)<17)bjD.push(newCard()); endBJ(blackjack); }
+function endBJ(blackjack){
+  bjOver=true; renderBJ(false);
+  const p=handVal(bjP),d=handVal(bjD); let win=0,txt='',cls='lose';
+  if(p>21){ txt='Bust ! -'+fmt(bjBet); }
+  else if(blackjack&&p===21&&bjP.length===2){ win=Math.floor(bjBet*2.5); txt='BLACKJACK ! +'+fmt(win); cls='win'; }
+  else if(d>21||p>d){ win=bjBet*2; txt='Gagné +'+fmt(win); cls='win'; }
+  else if(p===d){ win=bjBet; txt='Égalité (remboursé)'; cls='win'; }
+  else{ txt='Perdu -'+fmt(bjBet); }
+  if(win>0)gain(win);
+  const r=document.getElementById('bjres'); r.className='result '+cls; r.textContent=txt;
+  document.getElementById('bjdeal').style.display='block';
+  document.getElementById('bjbet').style.opacity='1';
+}
+
+// ---- SLOT
+let slotMise=50;
+document.querySelectorAll('#m-slot [data-mise]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#m-slot [data-mise]').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  slotMise=parseInt(b.dataset.mise); }));
+const SYM=['🍒','🔔','🍋','⭐','💎'];
+document.getElementById('sspin').addEventListener('click',()=>{
+  if(money<slotMise){ toast('Plus de fonds'); return; } pay(slotMise);
+  const btn=document.getElementById('sspin'); btn.disabled=true;
+  let ticks=0; const iv=setInterval(()=>{
+    for(let i=0;i<3;i++)document.getElementById('r'+i).textContent=SYM[Math.floor(Math.random()*SYM.length)];
+    if(++ticks>12){ clearInterval(iv); resolveSlot(); btn.disabled=false; }
+  },60);
+});
+function resolveSlot(){
+  // tirage pondéré
+  function pick(){ const r=Math.random(); if(r<0.34)return '🍒'; if(r<0.60)return '🔔'; if(r<0.80)return '🍋'; if(r<0.93)return '⭐'; return '💎'; }
+  const a=[pick(),pick(),pick()]; a.forEach((s,i)=>document.getElementById('r'+i).textContent=s);
+  let win=0;
+  if(a[0]===a[1]&&a[1]===a[2]){ const mult={'🍒':5,'🔔':8,'🍋':10,'⭐':20,'💎':50}[a[0]]; win=slotMise*mult; }
+  else if(a[0]===a[1]||a[1]===a[2]||a[0]===a[2]){ win=Math.floor(slotMise*1.5); }
+  const r=document.getElementById('sres');
+  if(win>0){ gain(win); r.className='result win'; r.textContent='+'+fmt(win); }
+  else{ r.className='result lose'; r.textContent='Rien...'; }
+}
+
+// ---- GRANDE ROUE
+const wcv=document.getElementById('wheel'), wctx=wcv.getContext('2d');
+const WSEG=[
+  {t:'500',v:500,c:'#37E6C9'},{t:'0',v:0,c:'#2A2438'},{t:'1K',v:1000,c:'#8B4EE8'},{t:'0',v:0,c:'#2A2438'},
+  {t:'2K',v:2000,c:'#37E6C9'},{t:'JACKPOT',v:100000,c:'#F5C542'},{t:'0',v:0,c:'#2A2438'},{t:'1K',v:1000,c:'#8B4EE8'},
+  {t:'500',v:500,c:'#37E6C9'},{t:'0',v:0,c:'#2A2438'},{t:'5K',v:5000,c:'#E8365A'},{t:'0',v:0,c:'#2A2438'},
+  {t:'2K',v:2000,c:'#37E6C9'},{t:'0',v:0,c:'#2A2438'},{t:'1K',v:1000,c:'#8B4EE8'},{t:'0',v:0,c:'#2A2438'}
+];
+let wAngle=0;
+function drawWheel(){
+  const n=WSEG.length, R=140, cx=150, cy=150, step=Math.PI*2/n;
+  wctx.clearRect(0,0,300,300);
+  for(let i=0;i<n;i++){
+    const a0=wAngle+i*step, a1=a0+step;
+    wctx.beginPath(); wctx.moveTo(cx,cy); wctx.arc(cx,cy,R,a0,a1); wctx.closePath();
+    wctx.fillStyle=WSEG[i].c; wctx.fill(); wctx.strokeStyle='rgba(0,0,0,.3)'; wctx.stroke();
+    wctx.save(); wctx.translate(cx,cy); wctx.rotate(a0+step/2); wctx.textAlign='right'; wctx.fillStyle='#0B0710';
+    wctx.font=WSEG[i].t==='JACKPOT'?'700 11px "JetBrains Mono"':'700 13px "JetBrains Mono"';
+    wctx.fillText(WSEG[i].t,R-10,4); wctx.restore();
+  }
+  // moyeu
+  wctx.beginPath(); wctx.arc(cx,cy,20,0,7); wctx.fillStyle='#160C22'; wctx.fill(); wctx.strokeStyle='#F5C542'; wctx.lineWidth=2; wctx.stroke();
+  // flèche haut
+  wctx.beginPath(); wctx.moveTo(cx,4); wctx.lineTo(cx-12,-14); wctx.lineTo(cx+12,-14); wctx.closePath();
+  wctx.fillStyle='#F4F1EA'; wctx.fill();
+}
+drawWheel();
+let wSpinning=false;
+document.getElementById('wspin').addEventListener('click',()=>{
+  if(wSpinning)return; if(money<8000){ toast('Il faut 8 000 €'); return; } pay(8000); wSpinning=true;
+  document.getElementById('wres').textContent='';
+  const n=WSEG.length, step=Math.PI*2/n;
+  const target=Math.floor(Math.random()*n);
+  // angle pour que le centre du segment target arrive en haut (flèche à -PI/2)
+  const finalAngle=(-Math.PI/2)-(target*step)-(step/2)+Math.PI*2*6;
+  const start=wAngle, dur=3400, t0=performance.now();
+  function anim(t){ let k=Math.min(1,(t-t0)/dur); const e=1-Math.pow(1-k,3);
+    wAngle=start+(finalAngle-start)*e; drawWheel();
+    if(k<1)requestAnimationFrame(anim); else{ wAngle%=(Math.PI*2); wSpinning=false;
+      const seg=WSEG[target]; const r=document.getElementById('wres');
+      if(seg.v>=100000){ gain(seg.v); r.className='result win'; r.textContent='💰 JACKPOT ! +'+fmt(seg.v); toast('JACKPOT 🎉'); }
+      else if(seg.v>0){ gain(seg.v); r.className='result win'; r.textContent='+'+fmt(seg.v); }
+      else{ r.className='result lose'; r.textContent='Perdu — retente ?'; }
+    } }
+  requestAnimationFrame(anim);
+});
+
+// ---- RACHAT
+function openBuy(){ const m=document.getElementById('m-buy'); m.classList.add('open');
+  const ok=money>=GOAL; document.getElementById('buybtn').disabled=!ok;
+  document.getElementById('buysub').textContent=ok?'Tu as de quoi ! Rachète maintenant.':('Il te manque '+fmt(GOAL-money)+'.'); }
+document.getElementById('buybtn').addEventListener('click',()=>{ if(money<GOAL)return; win(); });
+
+// ── WIN / RECORD
+function win(){
+  running=false;
+  document.getElementById('m-buy').classList.remove('open');
+  const t=elapsed;
+  document.getElementById('wintime').textContent=t.toFixed(1)+'s';
+  let best=parseFloat(localStorage.getItem('casino_best')||'0');
+  let line='';
+  if(!best||t<best){ localStorage.setItem('casino_best',t.toFixed(1)); line='🏆 Nouveau record perso !'; }
+  else{ line='Ton record : '+best.toFixed(1)+'s'; }
+  document.getElementById('winbest').textContent=line;
+  document.getElementById('winscreen').classList.add('open');
+}
+document.getElementById('again').addEventListener('click',()=>{
+  money=START; running=true; startTime=performance.now(); elapsed=0;
+  player.x=0;player.y=0; layout(); updHUD();
+  document.getElementById('goaltxt').textContent='OBJECTIF : 250 000 € pour racheter le casino';
+  document.getElementById('winscreen').classList.remove('open');
+});
+
+// ── INTRO / START
+(function initPB(){ const b=localStorage.getItem('casino_best'); if(b)document.getElementById('pbline').textContent='Record perso : '+b+'s'; })();
+document.getElementById('start').addEventListener('click',()=>{
+  document.getElementById('intro').classList.add('hide');
+  running=true; startTime=performance.now(); updHUD();
+});
+
+resize(); updHUD(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

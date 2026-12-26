@@ -49,7 +49,7 @@ Donc si un jour la Terre s'arrête, panique pas. Tu mets des bonnes chaussures, 
 ## Vérification
 
 - Vitesse de rotation : 1 674 km/h à l'équateur, 1 102 km/h à Paris (calcul).
-- Rafale record : 408 km/h, île de Barrow, 1996 (de mémoire, non recherché pour cette vidéo).
+- Rafale record : 408 km/h, île de Barrow, 1996 (validé par l’OMM).
 - Eau : v²/2g donne environ 4,8 km à la latitude de Paris. Maximum théorique, sans frottement.
 - Énergie de rotation : 2,1 × 10^29 J, soit environ 345 millions d'années de consommation mondiale (6,2 × 10^20 J/an).
 - Limite jour/nuit : 3,0 km/h à Paris, soit 72 km par jour (calcul).

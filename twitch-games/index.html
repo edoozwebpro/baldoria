@@ -52,6 +52,10 @@
   <label>Temps pour répondre
     <select id="delay"><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option></select>
   </label>
+  <label>Quiz
+    <select id="theme" aria-label="Thème du quiz"><option value="MIX">Culture et logique</option><option value="CULTURE">Culture générale</option><option value="LOGIQUE">Logique</option></select>
+    <select id="level" aria-label="Niveau du quiz"><option value="MIX">De facile à difficile</option><option value="FACILE">Facile</option><option value="MOYEN">Moyen</option><option value="DIFFICILE">Difficile</option></select>
+  </label>
   <button id="edit">Questions et mots</button>
   <button id="bots">Ajouter 10 faux joueurs</button>
   <button id="zero">Scores à zéro</button>
@@ -62,7 +66,8 @@
   <form method="dialog">
     <h2>Questions et mots</h2>
     <label for="qText">Quiz : une question par ligne, la bonne réponse en premier<br>
-      <code>Question | bonne | fausse | fausse | fausse</code></label>
+      <code>Question | bonne | fausse | fausse | fausse | explication (facultative)</code><br>
+      Un titre comme <code># Logique / Moyen</code> range les questions qui suivent. Thèmes : Culture, Logique. Niveaux : Facile, Moyen, Difficile.</label>
     <textarea id="qText" rows="11" spellcheck="false"></textarea>
     <label for="wText">Mots mélangés : un mot par ligne (4 à 14 lettres)</label>
     <textarea id="wText" rows="6" spellcheck="false"></textarea>

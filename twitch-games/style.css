@@ -79,6 +79,9 @@ aside h2{font-size:1.2rem}
 .lane.lead1 .road{background:linear-gradient(90deg,transparent,#ffc53d88)}
 .move{font-weight:600;font-size:.95rem}
 
+.tags{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;font-weight:600}
+.tag{border:2px solid var(--line);border-radius:6px;padding:.15em .6em;background:var(--card)}
+.tag.facile{background:#bfe0c5}.tag.moyen{background:var(--sun)}.tag.difficile{background:var(--red);color:#fff}
 .answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem;flex:1}
 .answer{display:flex;align-items:center;gap:1rem;padding:1rem 1.2rem;border:3px solid var(--line);border-radius:12px;background:var(--card);font-size:1.4rem;font-weight:600;min-height:100px}
 .answer b{font:400 2.3rem var(--display)}
@@ -95,7 +98,7 @@ aside h2{font-size:1.2rem}
 .row{display:flex;flex-wrap:wrap;gap:.6rem}
 
 footer{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.8rem 1.5rem;border-top:3px solid var(--line);font-size:.9rem}
-footer label{margin:0 auto 0 0}
+footer label:last-of-type{margin-right:auto}
 dialog{width:min(760px,94vw);border:3px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink)}
 dialog::backdrop{background:#17324dbb}
 dialog form{display:grid;gap:.7rem}

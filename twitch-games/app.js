@@ -103,6 +103,11 @@ async function play(key) {
     $('notice').textContent = `Il faut au moins ${plural(def.min, 'joueur')} pour lancer ce jeu.`;
     return;
   }
+  if (key === 'quiz' && !parseQuestions(questionText).some(x =>
+    ['MIX', x.theme].includes($('theme').value) && ['MIX', x.level].includes($('level').value))) {
+    $('notice').textContent = 'Aucune question pour ce thème et ce niveau. Ajoutes-en avec « Questions et mots ».';
+    return;
+  }
   current = { botMove: def.botMove };
   $('skip').disabled = $('stop').disabled = false;
   $('clear').disabled = true;
@@ -220,24 +225,55 @@ async function runRace() {
 }
 
 /* ---------- Jeu 3 : Quiz ---------- */
+const LEVELS = { FACILE: { name: 'Facile', points: 10 }, MOYEN: { name: 'Moyen', points: 15 }, DIFFICILE: { name: 'Difficile', points: 20 } };
+const THEMES = { CULTURE: 'Culture générale', LOGIQUE: 'Logique' };
+const QUIZ_LENGTH = 8;
+
 function parseQuestions(text) {
-  return text.split('\n').map(l => l.trim()).filter(Boolean).map((line, i) => {
+  let theme = 'CULTURE', level = 'FACILE', n = 0;
+  const list = [];
+  for (const line of text.split('\n').map(l => l.trim()).filter(Boolean)) {
+    if (line.startsWith('#')) {
+      [theme, level] = line.slice(1).split('/').map(plain);
+      if (!THEMES[theme] || !LEVELS[level]) throw new Error(`Titre « ${line} » : écris par exemple # Logique / Moyen`);
+      continue;
+    }
+    n++;
     const parts = line.split('|').map(s => s.trim());
-    if (parts.length !== 5 || parts.some(s => !s)) throw new Error(`Question ${i + 1} : il faut une question et 4 réponses séparées par |`);
-    return { q: parts[0], good: parts[1], all: parts.slice(1) };
-  });
+    if (parts.length < 5 || parts.length > 6 || parts.some(s => !s)) throw new Error(`Question ${n} : il faut une question et 4 réponses séparées par |`);
+    list.push({ q: parts[0], good: parts[1], all: parts.slice(1, 5), why: parts[5] || '', theme, level });
+  }
+  return list;
+}
+
+// Évite de reposer une question tant que les autres ne sont pas passées.
+const asked = new Set();
+function draftQuestions() {
+  const theme = $('theme').value, level = $('level').value;
+  const all = shuffle(parseQuestions(questionText).filter(x => theme === 'MIX' || x.theme === theme));
+  const take = (lv, n) => {
+    const pool = all.filter(x => x.level === lv);
+    const fresh = pool.filter(x => !asked.has(x.q));
+    if (fresh.length < n) pool.forEach(x => asked.delete(x.q));
+    const chosen = [...fresh, ...pool.filter(x => !fresh.includes(x))].slice(0, n);
+    chosen.forEach(x => asked.add(x.q));
+    return chosen;
+  };
+  return level === 'MIX' ? [...take('FACILE', 3), ...take('MOYEN', 3), ...take('DIFFICILE', 2)] : take(level, QUIZ_LENGTH);
 }
 
 async function runQuiz() {
-  const list = shuffle(parseQuestions(questionText)).slice(0, 8);
+  const list = draftQuestions();
   const totals = new Map();
   for (const [i, item] of list.entries()) {
+    const { name: levelName, points } = LEVELS[item.level];
     const options = shuffle(item.all.map((text, k) => ({ text, good: k === 0 })));
     const answers = new Map();
     const draw = reveal => {
       const counts = [0, 0, 0, 0];
       answers.forEach(v => counts['ABCD'.indexOf(v)]++);
-      stage.innerHTML = `<p class="lead">Question ${i + 1} sur ${list.length}. Écris A, B, C ou D : ta première réponse compte. ${answers.size} sur ${players.size} ont répondu.</p>
+      stage.innerHTML = `<p class="tags"><span class="tag ${item.level.toLowerCase()}">${levelName}, ${points} points</span><span class="tag">${THEMES[item.theme]}</span><span>Question ${i + 1} sur ${list.length}</span></p>
+        <p class="lead">Écris A, B, C ou D : ta première réponse compte. ${answers.size} sur ${players.size} ont répondu.</p>
         <h2>${esc(item.q)}</h2><div class="answers">${options.map((o, k) =>
           `<div class="answer ${reveal ? (o.good ? 'good' : 'bad') : ''}"><b>${'ABCD'[k]}</b><span>${esc(o.text)}</span>${reveal ? `<em>${counts[k]} vote${counts[k] > 1 ? 's' : ''}</em>` : ''}</div>`).join('')}</div>
         <p class="lead" id="quizFirst"></p>`;
@@ -245,18 +281,19 @@ async function runQuiz() {
     draw(false);
     const redraw = throttled(() => draw(false));
     // 25 s minimum : Twitch bloque un message identique renvoyé en moins de 30 s.
-    await collect(Math.max(25, delay()), 'Réponses', (p, text) => {
+    await collect(Math.max(item.theme === 'LOGIQUE' ? 35 : 25, delay()), 'Réponses', (p, text) => {
       const v = pick(text, 'ABCD');
       if (v && !answers.has(p)) { answers.set(p, v); redraw(); }
     }, { until: () => players.size > 0 && answers.size >= players.size });
     draw(true);
     const right = 'ABCD'[options.findIndex(o => o.good)];
     const winners = present([...answers].filter(([, v]) => v === right).map(([p]) => p));
-    winners.forEach((p, k) => totals.set(p, (totals.get(p) || 0) + (k === 0 ? 15 : 10)));
+    winners.forEach((p, k) => totals.set(p, (totals.get(p) || 0) + points + (k === 0 ? 5 : 0)));
     $('quizFirst').textContent = winners.length
       ? `${plural(winners.length, 'bonne')} réponse${winners.length > 1 ? 's' : ''}. Bonus de rapidité pour ${winners[0].name}.`
       : 'Personne n\'a trouvé.';
-    await wait(7, i + 1 < list.length ? 'Question suivante' : 'Résultats');
+    if (item.why) $('quizFirst').textContent += ' ' + item.why;
+    await wait(item.why ? 10 : 7, i + 1 < list.length ? 'Question suivante' : 'Résultats');
   }
   return [...totals].map(([p, points]) => ({ p, points })).sort((a, b) => b.points - a.points);
 }
@@ -301,7 +338,7 @@ async function runWords() {
 const GAMES = {
   floor: { title: 'Plancher piégé', min: 2, run: runFloor, botMove: () => 'ABCDEF'[rand(6)], text: 'Choisis une dalle et prie. À chaque manche, certaines s\'effondrent. Le dernier debout gagne.', cmd: 'A à F' },
   race: { title: 'La course', min: 2, run: runRace, botMove: () => '123'[rand(3)], text: 'Marcher, courir ou sauter : plus tu prends de risques, plus tu avances… ou tu tombes.', cmd: '1, 2 ou 3' },
-  quiz: { title: 'Le quiz', min: 1, run: runQuiz, botMove: () => 'ABCD'[rand(4)], text: 'Huit questions, quatre réponses. Tes propres questions sont les bienvenues.', cmd: 'A, B, C ou D' },
+  quiz: { title: 'Le quiz', min: 1, run: runQuiz, botMove: () => 'ABCD'[rand(4)], text: 'Culture générale et logique, en facile, moyen ou difficile. Règle le thème et le niveau en bas de l\'écran.', cmd: 'A, B, C ou D' },
   words: { title: 'Mot mélangé', min: 1, run: runWords, botMove: () => rand(12) ? 'euh' : current.word, text: 'Les lettres sont dans le désordre. Le premier à écrire le bon mot gagne.', cmd: 'le mot' },
 };
 
@@ -376,6 +413,10 @@ $('save').onclick = () => {
   $('editor').close();
 };
 
+for (const id of ['theme', 'level']) {
+  $(id).value = store.get(id, 'MIX');
+  $(id).onchange = () => store.set(id, $(id).value);
+}
 showMenu();
 refreshPlayers();
 $('channel').value = store.get('channel', '');

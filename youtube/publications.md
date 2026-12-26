@@ -58,3 +58,31 @@ Voix générée par IA.
 
 **Commentaire à épingler**
 Marseille-Alger à pied, 750 km de sel : qui vient ? 👇
+
+## 4. Vidéo : la Terre s'arrête de tourner
+
+**Titre**
+Et si la Terre s'arrêtait de tourner ?
+
+**Description**
+Là, tout de suite, tu fonces à 1 100 km/h. Et si la Terre s'arrêtait ? D'un coup, ou tout doucement : c'est pas du tout la même catastrophe.
+
+Au programme : des vaches qui volent, une journée qui dure un an, Paris sous 2 km d'eau et l'Atlantique à traverser à pied.
+
+La carte des océans est un calcul simplifié, fait sur le vrai relief de la Terre (croûte rigide, même quantité d'eau).
+
+Sources :
+W. Fraczek, « If the Earth Stood Still », Esri ArcUser, 2010
+J. Wells, « Coral Growth and Geochronometry », Nature, 1963
+NASA / JPL, calcul sur le barrage des Trois-Gorges, 2005
+R. Munroe, « What If? »
+
+Voix générée par IA.
+
+#EtSi #Science #Géographie
+
+**Tags**
+et si, terre arrête de tourner, rotation de la terre, si la terre s'arrêtait, océans, lune, marées, géographie, science, vulgarisation
+
+**Commentaire à épingler**
+Ta ville finit sous l'eau ou au sec ? 👇

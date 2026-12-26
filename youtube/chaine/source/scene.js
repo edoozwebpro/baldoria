@@ -1,0 +1,23 @@
+window.scene=x=>{
+const CX=1550,CY=2560,R=1700,K='#0b1315',CR='#fff4dd',O='#ff5a2b';
+const poly=(c,...p)=>{x.fillStyle=c;x.beginPath();x.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)x.lineTo(p[i],p[i+1]);x.closePath();x.fill()};
+const rect=(c,a,b,w,h)=>{x.fillStyle=c;x.fillRect(a,b,w,h)},circ=(c,a,b,r)=>{x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,7);x.fill()};
+const path=(c,d,w)=>{const p=new Path2D(d);if(w){x.strokeStyle=c;x.lineWidth=w;x.lineCap=x.lineJoin='round';x.stroke(p)}else{x.fillStyle=c;x.fill(p)}};
+const at=(px,s,f,sink=8)=>{const dx=px-CX,y=CY-Math.sqrt(R*R-dx*dx);x.save();x.translate(px,y);x.rotate(Math.asin(dx/R)*.8);x.scale(s,s);x.translate(0,sink);f();x.restore()};
+const pyr=(w,h)=>{poly('#e9bd6d',-w,0,-w*.12,-h,w*.3,0);poly('#a8713c',w*.3,0,-w*.12,-h,w,0);x.strokeStyle='#0b131522';x.lineWidth=3;for(let i=1;i<6;i++){const k=i/6;x.beginPath();x.moveTo(-w+(w*.88)*k,-h*k);x.lineTo(w*.3-w*.42*k,-h*k);x.lineTo(w-w*1.12*k,-h*k);x.stroke()}};
+const temple=()=>{rect('#cbb894',-105,-16,210,16);rect('#e8d8b4',-95,-30,190,14);for(let i=0;i<5;i++){const a=-84+i*37;rect('#f4e8cb',a,-140,12,110);rect('#b9a37c',a+12,-140,8,110)}rect('#e8d8b4',-95,-156,190,16);poly('#f4e8cb',-104,-156,0,-206,104,-156);poly('#b9a37c',-68,-162,0,-194,68,-162)};
+const volcano=()=>{for(const[a,b,r,c]of[[8,-330,44,'#5d6b6c'],[52,-362,52,'#6f7d7d'],[4,-398,58,'#7f8c8a'],[62,-432,46,'#93a09c']])circ(c,a,b,r);path(O,'M0 -250 Q-18 -300 -62 -318',9);path('#ffb13b','M6 -250 Q10 -310 -10 -350',9);path(O,'M12 -250 Q34 -300 78 -306',9);poly('#7a3f2d',-170,0,-42,-250,20,-250,30,0);poly('#4c2620',30,0,20,-250,46,-250,190,0);path('#ff5a2b','M-42 -252 L46 -252 L40 -214 Q28 -236 20 -190 Q10 -140 -4 -196 Q-14 -228 -26 -150 Q-38 -130 -40 -200 Z');path('#ffc04d','M-34 -254 L38 -254 L30 -238 L-30 -238 Z')};
+const dino=()=>{const g='#6f9a5b',d='#456b43';path(d,'M-34 -70 L-40 0',34);path(d,'M50 -70 L56 0',34);path(g,'M-62 -92 Q-130 -92 -188 -34',22);path(g,'M-44 -100 Q-110 -104 -150 -62',34);path(g,'M58 -112 Q112 -140 112 -236',30);path(g,'M40 -100 Q98 -118 106 -176',44);x.fillStyle=g;x.beginPath();x.ellipse(0,-98,86,54,0,0,7);x.fill();path(g,'M112 -240 Q124 -254 156 -240',30);path(g,'M-56 -76 L-64 0',34);path(g,'M30 -76 L26 0',34);circ(CR,126,-250,7);circ(K,128,-250,4);for(const[a,b,r]of[[-30,-126,9],[4,-134,11],[36,-124,8],[-58,-110,6]])circ(d,a,b,r)};
+const pine=(h,c='#3f6b48',e='#2b4c38')=>{rect('#5b3a26',-6,-26,12,26);for(let i=0;i<3;i++){const y=-20-h*.27*i,w=h*(.30-.065*i);poly(c,-w,y,0,y-h*.44,0,y);poly(e,0,y,0,y-h*.44,w,y)}};
+const mount=(w,h)=>{poly('#8d8f86',-w,0,0,-h,w*.15,0);poly('#565f5e',w*.15,0,0,-h,w,0);poly('#fbf6e9',-w*.3,-h*.7,0,-h,w*.045,-h*.7,-w*.04,-h*.62,-w*.13,-h*.72,-w*.2,-h*.63);poly('#cfd6d2',w*.045,-h*.7,0,-h,w*.3,-h*.7,w*.2,-h*.64,w*.12,-h*.73)};
+const castle=()=>{const t=(a,w,h)=>{rect('#c3b79c',a,-h,w*.6,h);rect('#8c8069',a+w*.6,-h,w*.4,h);for(let i=0;i<3;i++)rect(i<2?'#c3b79c':'#8c8069',a+i*w*.38,-h-16,w*.24,17);rect(K,a+w*.38,-h+34,12,28)};rect('#a99d84',-80,-104,160,104);for(let i=0;i<6;i++)rect('#a99d84',-80+i*28,-118,16,16);t(-112,56,176);t(58,56,200);path(K,'M-22 0 V-42 A22 22 0 0 1 22 -42 V0 Z');path(CR,'M86 -216 V-276',5);poly(O,88,-276,136,-260,88,-244)};
+const ship=()=>{path('#7b4a2c','M-120 -62 L118 -62 Q104 0 70 0 L-72 0 Q-108 -8 -120 -62 Z');path('#a9693c','M-120 -62 L118 -62 L112 -42 L-114 -42 Z');for(const a of[-58,30])path('#4b2f20',`M${a} -62 V-262`,8);for(const[a,y,w,h]of[[-58,-240,52,74],[-58,-154,62,78],[30,-250,56,80],[30,-158,68,82]])path(CR,`M${a-w} ${y} L${a+w} ${y} Q${a+w+18} ${y+h/2} ${a+w} ${y+h} Q${a} ${y+h-20} ${a-w} ${y+h} Q${a-w+18} ${y+h/2} ${a-w} ${y} Z`);poly(O,30,-262,30,-292,78,-277)};
+const moai=()=>{path('#8b8c84','M-46 0 L-50 -70 Q-54 -190 -34 -206 Q0 -222 34 -206 Q54 -190 50 -70 L46 0 Z');path('#62665f','M10 -214 Q54 -206 50 -70 L46 0 L16 0 Z');path('#4b4f4a','M-44 -164 H44 V-148 H12 L18 -92 H-18 L-12 -148 H-44 Z');rect('#4b4f4a',-24,-70,48,9)};
+const guy=()=>{for(const[c,w]of[[K,30],[O,20]]){const L=d=>path(c,d,w);L('M-11 -78 L-20 -40 L-22 0');L('M11 -78 L20 -40 L22 0');L('M-14 -138 L-50 -124 L-38 -88');L('M14 -138 L50 -160 L62 -206');path(c,'M0 -134 L0 -86',w+20)}circ(K,0,-178,24);circ(CR,0,-178,19);x.fillStyle='#17211f';x.fillRect(-9,-184,24,9)};
+at(95,1.3,()=>mount(200,240),30);at(2500,1.25,()=>mount(190,260),30);
+at(1735,.90,volcano,20);at(1395,.92,()=>pyr(150,170),12);at(1480,.62,()=>pyr(150,170),12);
+at(345,.95,castle,14);at(505,1,()=>pine(150),6);at(565,1,()=>pine(105),6);at(215,1,()=>pine(140),6);
+at(1240,.80,temple,10);at(1572,1.0,guy,8);at(1868,.78,dino,8);
+at(2085,1,()=>pine(130),6);at(2135,1,()=>pine(175),6);at(2262,.92,moai,14);at(2365,1,()=>pine(120),6);
+at(680,.54,ship,16);
+};

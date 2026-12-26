@@ -172,7 +172,7 @@ window.draw=t=>{
  const geoPin=(a,b,la,lo,txt,red='',ph=56)=>{const e=io(t,a,b);if(e<=0)return;const p=geo(la,lo).applyQuaternion(q);const f=p.clone().sub(U.ro.value).normalize().dot(p);if(f>-.08)return;const[x,y]=proj(p);h+=pinAt(x,y,e*cl((-f-.08)*8),txt,red,ph)};
  const gl=(pts,e,c=CR,w=8,dash)=>{x2.strokeStyle=c;x2.lineWidth=w;x2.lineCap='round';x2.setLineDash(dash||[]);x2.beginPath();const n=60;for(let i=0;i<=n*e;i++){const[a,b]=pts,p=geo(mix(a[0],b[0],i/n),mix(a[1],b[1],i/n)).applyQuaternion(q).multiplyScalar(1.004),v=proj(p);i?x2.lineTo(v[0],v[1]):x2.moveTo(v[0],v[1])}x2.stroke();x2.setLineDash([])};
  // 0-1
- h+=L('Et si la Terre<br>s’arrêtait<br>de tourner&nbsp;?',80,128,.2,w(0,'tranquille')-.2,t);geoPin(w(0,'fonces')-.4,w(0,'alors')-.4,48.86,2.35,'Toi','r');h+=L('1 100 km/h',72,190,w(0,'onze')-.2,w(0,'alors')-.3,t)+L('D’un coup&nbsp;?',430,96,w(0,'coup')-.2,B[1]-.3,t)+L('Tout doucement&nbsp;?',430,76,w(0,'doucement')-.2,B[1]-.3,t,'big',1330);
+ h+=L('Et si la Terre<br>s’arrêtait<br>de tourner&nbsp;?',80,128,.2,w(0,'tranquille')-.2,t);geoPin(w(0,'fonces')-.4,w(0,'alors')-.4,48.86,2.35,'Toi','r');h+=L('1 100 km/h',72,190,w(0,'onze')-.2,w(0,'alors')-.3,t)+L('D’un coup&nbsp;?',430,84,w(0,'coup')-.2,B[1]-.3,t)+L('Tout<br>doucement&nbsp;?',400,68,w(0,'doucement')-.2,B[1]-.3,t,'big',1385);
  h+=L('Tu sens rien.',72,150,w(1,'sens')-.2,w(1,'avion')-.6,t);geoPin(w(1,'équateur')-.2,w(1,'pôle')-.7,0,12,'Équateur','r');geoPin(w(1,'paris')-.2,w(1,'pôle')-.7,48.86,2.35,'Paris');geoPin(w(1,'pôle')-.1,B[2]-.3,89.9,0,'Pôle Nord','r');
  h+=L('1 670 km/h',72,170,w(1,'mille')-.8,w(1,'paris')-.3,t)+L('1 100 km/h',72,170,w(1,'onze')-.3,w(1,'pôle')-.4,t)+L('0 km/h',72,210,w(1,'zéro')-.2,B[2]-.3,t);
  // 2

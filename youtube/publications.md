@@ -86,3 +86,19 @@ et si, terre arrête de tourner, rotation de la terre, si la terre s'arrêtait, 
 
 **Commentaire à épingler**
 Ta ville finit sous l'eau ou au sec ? 👇
+
+## 5. Short : la Terre s'arrête net
+
+**Titre**
+La Terre s'arrête d'un coup : tu pars à 1 100 km/h 🌍 #shorts
+
+**Description**
+Toi, les voitures, les vaches, les maisons : tout continue vers l'est. Et si elle s'arrête tout doucement ? La suite est dans la vidéo complète.
+Voix générée par IA.
+
+#EtSi #Science #Terre
+
+**Vidéo associée** : choisir la vidéo 4.
+
+**Commentaire à épingler**
+Tu t'accroches à quoi en premier ? 👇

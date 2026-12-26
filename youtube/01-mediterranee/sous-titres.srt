@@ -1,127 +1,131 @@
 1
-00:00:00,300 --> 00:00:02,700
-Et si on vidait la Méditerranée ?
+00:00:00,280 --> 00:00:02,860
+Bon. Et si on vidait la Méditerranée ?
 
 2
-00:00:02,700 --> 00:00:04,870
-Alors oui, c'est complètement idiot.
+00:00:02,860 --> 00:00:04,720
+Ouais, je sais, c'est complètement idiot.
 
 3
-00:00:05,120 --> 00:00:07,650
-Sauf qu'un architecte allemand y a vraiment pensé.
+00:00:04,720 --> 00:00:05,920
+Sauf qu'y a un architecte allemand
 
 4
-00:00:07,860 --> 00:00:11,100
-En 1928, Herman Sörgel veut barrer
+00:00:05,920 --> 00:00:07,300
+qui y a vraiment pensé, hein.
 
 5
-00:00:11,100 --> 00:00:12,570
-le détroit de Gibraltar
+00:00:07,300 --> 00:00:10,120
+En 1928, le gars, Herman Sörgel,
 
 6
-00:00:12,570 --> 00:00:15,270
-et faire baisser la mer de 200 mètres.
+00:00:10,120 --> 00:00:11,840
+il veut barrer le détroit de Gibraltar
 
 7
-00:00:15,450 --> 00:00:17,260
-Nous, on va aller plus loin.
+00:00:11,840 --> 00:00:13,700
+et faire baisser la mer de 200 mètres.
 
 8
-00:00:17,490 --> 00:00:19,060
-On ferme le robinet…
+00:00:13,700 --> 00:00:15,260
+Nous, on va aller plus loin.
 
 9
-00:00:19,060 --> 00:00:19,760
-et on attend.
+00:00:15,260 --> 00:00:16,100
+On ferme le robinet…
 
 10
-00:00:20,130 --> 00:00:22,340
-Sans l'Atlantique, la mer s'évapore,
+00:00:16,100 --> 00:00:17,520
+et on attend.
 
 11
-00:00:22,340 --> 00:00:24,480
-presque un mètre par an.
+00:00:17,650 --> 00:00:20,540
+Alors, sans l'Atlantique, la mer s'évapore.
 
 12
-00:00:24,790 --> 00:00:26,530
-En 3 000 ans, il ne reste
+00:00:20,540 --> 00:00:22,060
+Presque un mètre par an.
 
 13
-00:00:26,530 --> 00:00:28,340
-que quelques lacs ultra-salés.
+00:00:22,180 --> 00:00:23,700
+Au bout de 3 000 ans, il reste
 
 14
-00:00:28,520 --> 00:00:30,630
-Et là, ça devient n'importe quoi.
+00:00:23,700 --> 00:00:25,420
+que quelques lacs ultra-salés.
 
 15
-00:00:31,160 --> 00:00:33,790
-Marseille-Alger ? Ça se fait à pied !
+00:00:25,420 --> 00:00:27,460
+Et là, ça devient n'importe quoi.
 
 16
-00:00:34,220 --> 00:00:36,630
-750 kilomètres de désert de sel.
+00:00:27,460 --> 00:00:29,800
+Marseille-Alger ? Ça se fait à pied !
 
 17
-00:00:36,870 --> 00:00:38,970
-La Corse, elle, devient une montagne
+00:00:29,800 --> 00:00:32,200
+750 kilomètres de désert de sel.
 
 18
-00:00:38,970 --> 00:00:40,560
-plus haute que le mont Blanc.
+00:00:32,320 --> 00:00:33,740
+La Corse, elle, c'est devenu
 
 19
-00:00:40,670 --> 00:00:43,310
-Et tout en bas, il fait bien 20 degrés de plus
+00:00:33,740 --> 00:00:36,000
+une montagne plus haute que le mont Blanc.
 
 20
-00:00:43,310 --> 00:00:44,520
-que sur la côte.
+00:00:36,000 --> 00:00:38,280
+Et tout en bas, il fait genre 20 degrés de plus
 
 21
-00:00:44,640 --> 00:00:45,820
-Ah, et toute cette eau,
+00:00:38,280 --> 00:00:39,260
+que sur la côte.
 
 22
-00:00:45,820 --> 00:00:47,430
-elle finit bien quelque part.
+00:00:39,310 --> 00:00:41,140
+Ah, et toute cette eau,
 
 23
-00:00:47,700 --> 00:00:50,070
-Les océans montent d'une dizaine de mètres.
+00:00:41,140 --> 00:00:42,800
+faut bien qu'elle aille quelque part.
 
 24
-00:00:50,100 --> 00:00:51,370
-Désolée, Bordeaux.
+00:00:42,840 --> 00:00:45,700
+Du coup, les océans montent d'une dizaine de mètres.
 
 25
-00:00:51,740 --> 00:00:52,660
-Mais le plus fou,
+00:00:45,700 --> 00:00:46,820
+Désolé, Bordeaux.
 
 26
-00:00:52,660 --> 00:00:55,090
-c'est que c'est sans doute déjà arrivé,
+00:00:46,820 --> 00:00:47,760
+Mais le plus fou,
 
 27
-00:00:55,090 --> 00:00:56,830
-il y a presque 6 millions d'années.
+00:00:47,760 --> 00:00:49,120
+c'est que c'est sans doute déjà arrivé,
 
 28
-00:00:56,930 --> 00:00:59,880
-Et puis l'Atlantique a percé Gibraltar,
+00:00:49,120 --> 00:00:51,180
+y a presque 6 millions d'années.
 
 29
-00:00:59,880 --> 00:01:01,180
-et la mer est revenue.
+00:00:51,180 --> 00:00:52,840
+Et puis l'Atlantique a percé Gibraltar,
 
 30
-00:01:01,610 --> 00:01:03,300
-Peut-être en moins de deux ans.
+00:00:52,840 --> 00:00:54,320
+et la mer est revenue.
 
 31
-00:01:03,580 --> 00:01:04,370
-Donc bon.
+00:00:54,520 --> 00:00:56,100
+Peut-être en moins de deux ans.
 
 32
-00:01:04,570 --> 00:01:06,930
-On va peut-être laisser le robinet ouvert.
+00:00:56,160 --> 00:00:56,980
+Donc bon…
+
+33
+00:00:56,980 --> 00:00:58,940
+on va peut-être laisser le robinet ouvert.

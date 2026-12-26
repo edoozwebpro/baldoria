@@ -47,12 +47,15 @@ const L={mars:[.3375,.2371],alg:[.2899,.6229],cor:[.4124,.3048],gib:[.1113,.6689
 const dots=[];const dg=new T.SphereGeometry(.035,10,8),dm=new T.MeshBasicMaterial({color:0xff4a22});
 for(let i=0;i<=44;i++){const k=i/44,u=L.mars[0]+(L.alg[0]-L.mars[0])*k+.034*Math.sin(Math.PI*k),v=L.mars[1]+(L.alg[1]-L.mars[1])*k;const m=new T.Mesh(dg,dm);m.position.copy(P(u,v,hAt(u,v)));m.position.y+=.045;sc.add(m);dots.push(m)}
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ea=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2},eo=x=>1-Math.pow(1-cl(x),4),pr=(t,a,b)=>cl((t-a)/(b-a));
+const mono=(n,K)=>K.forEach((k,i)=>{if(i&&k[0]<K[i-1][0])console.error('ORDER '+n+' '+i+' '+K[i-1][0]+' '+k[0])});
 const kf=(t,K,e=ea)=>{if(t<=K[0][0])return K[0][1];for(let i=1;i<K.length;i++)if(t<K[i][0]){const k=e(pr(t,K[i-1][0],K[i][0])),a=K[i-1][1],b=K[i][1];return Array.isArray(a)?a.map((x,j)=>x+(b[j]-x)*k):a+(b-a)*k}return K[K.length-1][1]};
 const C=await (await fetch('cues.json')).json(),q=C.cue,CAP=C.caps;
 // camera: [target u, target v, distance, pitch deg, yaw deg]
 const cams=[[0,[.48,.53,17.5,50,-6]],[q.idiot,[.48,.53,15.8,46,0]],[q.sorgel-.4,[.46,.54,15.4,45,2]],[q.barrer+.2,[.135,.60,4.4,40,20]],[q.deux,[.15,.595,4.8,40,18]],[q.deux+2.2,[.42,.55,12.5,42,10]],[q.ferme-.1,[.42,.55,12.2,42,9]],[q.ferme+.9,[.12,.61,3.6,36,24]],[q.attend,[.122,.61,3.4,37,20]],
 [q.sans+1.2,[.47,.56,15.5,44,-4]],[q.lacs+1.2,[.52,.56,14.0,38,8]],[q.mars-.5,[.50,.55,13,38,6]],[q.mars+.9,[.25,.395,8.95,43,-8]],[q.corse-.7,[.262,.395,8.6,42,-13]],[q.corse+1.1,[.40,.275,4.2,24,-24]],[q.fond-.3,[.405,.27,3.9,23,-6]],[q.fond+1.4,[.62,.62,7.2,34,8]],[q.ah-.1,[.62,.61,6.7,32,14]],[q.ah+1.7,[.32,.36,12.5,50,0]],[q.bord-.1,[.20,.09,6.4,52,4]],[q.fou-.1,[.20,.095,5.9,51,6]],[q.fou+1.6,[.5,.55,15.5,45,-4]],[q.perce-1.2,[.49,.55,14.6,43,0]],[q.perce+.3,[.135,.61,4.0,36,24]],[q.revenue-.2,[.17,.60,5.0,38,20]],[q.revenue+2.2,[.47,.55,14.5,43,2]],[C.dur,[.48,.53,17.5,50,-6]]];
+mono('cam',cams);
 const lvK=[[0,-0],[.35,0],[q.idiot-.5,-3100],[q.idiot+1.0,0],[q.deux-.2,0],[q.deux+1.9,-200],[q.ferme-.4,-200],[q.ferme+.8,0],[q.attend+.5,0],[q.lacs+.2,-3150],[q.perce+.1,-3150],[q.revenue+2.6,0]];
+mono('lv',lvK);
 const o=document.getElementById('o');
 const lab=(h,x,y,s,op=1,cls='big',tr='')=>op<=0?'':`<div class="l ${cls}" style="left:${x}px;top:${y}px;font-size:${s}px;opacity:${op};${tr}">${h}</div>`;
 const io=(t,a,b)=>eo((t-a)/.35)*(1-cl((t-b)/.25));

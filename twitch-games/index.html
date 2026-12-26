@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Kermesse du chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>La Kermesse du chat</h1>
+    <form id="connect">
+      <label for="channel">Chaîne Twitch</label>
+      <input id="channel" autocomplete="off" spellcheck="false" placeholder="ta_chaine">
+      <button id="connectBtn">Connecter</button>
+    </form>
+    <p id="status" role="status" data-kind="off">Non connecté</p>
+  </div>
+  <div class="awning" aria-hidden="true"></div>
+</header>
+
+<div class="layout">
+  <main>
+    <div id="timer" hidden>
+      <span id="timerLabel"></span>
+      <div class="track"><i id="timerFill"></i></div>
+      <b id="timerNum"></b>
+    </div>
+    <section id="stage"></section>
+  </main>
+
+  <aside>
+    <div class="ticket" id="ticket">
+      <span id="ticketTop">Pour jouer, écris dans le chat</span>
+      <strong>!enter</strong>
+      <span id="count">0 joueur</span>
+    </div>
+    <h2>Classement</h2>
+    <ol id="board"></ol>
+    <p id="feed" aria-live="polite"></p>
+  </aside>
+</div>
+
+<footer>
+  <button id="skip" disabled>Passer l'attente</button>
+  <button id="stop" disabled>Arrêter le jeu</button>
+  <button id="toggle">Fermer les inscriptions</button>
+  <label>Temps pour répondre
+    <select id="delay"><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option></select>
+  </label>
+  <button id="edit">Questions et mots</button>
+  <button id="bots">Ajouter 10 faux joueurs</button>
+  <button id="zero">Scores à zéro</button>
+  <button id="clear">Vider la liste</button>
+</footer>
+
+<dialog id="editor">
+  <form method="dialog">
+    <h2>Questions et mots</h2>
+    <label for="qText">Quiz : une question par ligne, la bonne réponse en premier<br>
+      <code>Question | bonne | fausse | fausse | fausse</code></label>
+    <textarea id="qText" rows="11" spellcheck="false"></textarea>
+    <label for="wText">Mots mélangés : un mot par ligne (4 à 14 lettres)</label>
+    <textarea id="wText" rows="6" spellcheck="false"></textarea>
+    <p id="editError" role="alert"></p>
+    <div class="row">
+      <button id="save" type="button">Enregistrer</button>
+      <button id="defaults" type="button">Remettre la liste d'origine</button>
+      <button value="cancel">Annuler</button>
+    </div>
+  </form>
+</dialog>
+<script src="content.js"></script>
+<script src="twitch.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -21,3 +21,5 @@ Des mini-jeux pour le chat Twitch. Indépendant du site Baldoria : rien à insta
 - Twitch bloque un message identique renvoyé en moins de 30 s : `A!` ou `!a` marchent aussi.
 - Joueurs, scores et questions sont gardés dans le navigateur.
 - Le thème (culture, logique) et le niveau du quiz se règlent en bas de l'écran.
+- `bank.js` contient la grande réserve de questions ; elle se désactive dans « Questions et mots ».
+- Les questions déjà posées sont retenues d'un live à l'autre et ne reviennent qu'une fois la réserve épuisée.

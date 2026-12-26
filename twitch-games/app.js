@@ -17,6 +17,7 @@ const players = new Map(store.get('players', []).map(p => [p.login, p]));
 const banned = new Set();
 let isOpen = true;
 let questionText = store.get('questions', DEFAULT_QUESTIONS);
+let useBank = store.get('useBank', true);
 let wordText = store.get('words', DEFAULT_WORDS);
 
 /* ---------- Joueurs ---------- */
@@ -103,8 +104,8 @@ async function play(key) {
     $('notice').textContent = `Il faut au moins ${plural(def.min, 'joueur')} pour lancer ce jeu.`;
     return;
   }
-  if (key === 'quiz' && !parseQuestions(questionText).some(x =>
-    ['MIX', x.theme].includes($('theme').value) && ['MIX', x.level].includes($('level').value))) {
+  if (key === 'quiz' && !questionPool($('theme').value).some(x =>
+    ['MIX', x.level].includes($('level').value))) {
     $('notice').textContent = 'Aucune question pour ce thème et ce niveau. Ajoutes-en avec « Questions et mots ».';
     return;
   }
@@ -227,7 +228,6 @@ async function runRace() {
 /* ---------- Jeu 3 : Quiz ---------- */
 const LEVELS = { FACILE: { name: 'Facile', points: 10 }, MOYEN: { name: 'Moyen', points: 15 }, DIFFICILE: { name: 'Difficile', points: 20 } };
 const THEMES = { CULTURE: 'Culture générale', LOGIQUE: 'Logique' };
-const QUIZ_LENGTH = 8;
 
 function parseQuestions(text) {
   let theme = 'CULTURE', level = 'FACILE', n = 0;
@@ -241,25 +241,52 @@ function parseQuestions(text) {
     n++;
     const parts = line.split('|').map(s => s.trim());
     if (parts.length < 5 || parts.length > 6 || parts.some(s => !s)) throw new Error(`Question ${n} : il faut une question et 4 réponses séparées par |`);
-    list.push({ q: parts[0], good: parts[1], all: parts.slice(1, 5), why: parts[5] || '', theme, level });
+    list.push({ q: parts[0], good: parts[1], all: parts.slice(1, 5), why: parts[5] || '', theme, level, kind: '' });
   }
   return list;
 }
 
-// Évite de reposer une question tant que les autres ne sont pas passées.
-const asked = new Set();
+// Tout ce qui peut sortir pour le thème choisi : tes questions, puis la réserve de bank.js.
+function questionPool(theme) {
+  const all = [...parseQuestions(questionText), ...(useBank ? [...bankQuestions(), ...logicQuestions()] : [])];
+  const unique = [...new Map(all.reverse().map(x => [x.q, x])).values()]; // en cas de doublon, ta version gagne
+  return unique.filter(x => theme === 'MIX' || x.theme === theme);
+}
+
+// Les questions déjà posées sont retenues d'un live à l'autre.
+let asked = new Set(store.get('asked', []));
+
 function draftQuestions() {
-  const theme = $('theme').value, level = $('level').value;
-  const all = shuffle(parseQuestions(questionText).filter(x => theme === 'MIX' || x.theme === theme));
+  const level = $('level').value, total = Number($('length').value);
+  const pool = questionPool($('theme').value);
+  const used = {}; // pour varier les sujets dans une même partie
   const take = (lv, n) => {
-    const pool = all.filter(x => x.level === lv);
-    const fresh = pool.filter(x => !asked.has(x.q));
-    if (fresh.length < n) pool.forEach(x => asked.delete(x.q));
-    const chosen = [...fresh, ...pool.filter(x => !fresh.includes(x))].slice(0, n);
+    const mine = pool.filter(x => x.level === lv);
+    let left = mine.filter(x => !asked.has(x.q));
+    const chosen = [];
+    while (chosen.length < Math.min(n, mine.length)) {
+      if (!left.length) { // tout est passé : on repart à zéro pour ce niveau
+        mine.forEach(x => asked.delete(x.q));
+        left = mine.filter(x => !chosen.includes(x));
+      }
+      const kinds = [...new Set(left.map(x => x.kind))];
+      const weights = kinds.map(k => (k ? 1 : 6) / (1 + (k ? 4 : 1) * (used[k] || 0)));
+      let dice = Math.random() * weights.reduce((a, b) => a + b, 0), k = 0;
+      while (k < kinds.length - 1 && (dice -= weights[k]) > 0) k++;
+      const options = left.filter(x => x.kind === kinds[k]);
+      const item = options[rand(options.length)];
+      used[item.kind] = (used[item.kind] || 0) + 1;
+      chosen.push(item);
+      left = left.filter(x => x !== item);
+    }
     chosen.forEach(x => asked.add(x.q));
     return chosen;
   };
-  return level === 'MIX' ? [...take('FACILE', 3), ...take('MOYEN', 3), ...take('DIFFICILE', 2)] : take(level, QUIZ_LENGTH);
+  const third = Math.ceil(total * 3 / 8);
+  const list = level === 'MIX' ? [...take('FACILE', third), ...take('MOYEN', third), ...take('DIFFICILE', total - 2 * third)] : take(level, total);
+  asked = new Set([...asked].slice(-5000));
+  store.set('asked', [...asked]);
+  return list;
 }
 
 async function runQuiz() {
@@ -402,7 +429,7 @@ $('board').onclick = e => {
 $('zero').onclick = () => { if (confirm('Remettre tous les scores à zéro ?')) { players.forEach(p => { p.score = 0; }); refreshPlayers(); } };
 $('clear').onclick = () => { if (confirm('Retirer tous les joueurs et leurs scores ?')) { players.clear(); banned.clear(); refreshPlayers(); } };
 
-$('edit').onclick = () => { $('qText').value = questionText; $('wText').value = wordText; $('editError').textContent = ''; $('editor').showModal(); };
+$('edit').onclick = () => { $('qText').value = questionText; $('wText').value = wordText; $('useBank').checked = useBank; $('editError').textContent = ''; $('editor').showModal(); };
 $('defaults').onclick = () => { $('qText').value = DEFAULT_QUESTIONS; $('wText').value = DEFAULT_WORDS; };
 $('save').onclick = () => {
   try {
@@ -410,11 +437,12 @@ $('save').onclick = () => {
   } catch (e) { $('editError').textContent = e.message; return; }
   questionText = $('qText').value; wordText = $('wText').value;
   store.set('questions', questionText); store.set('words', wordText);
+  useBank = $('useBank').checked; store.set('useBank', useBank);
   $('editor').close();
 };
 
-for (const id of ['theme', 'level']) {
-  $(id).value = store.get(id, 'MIX');
+for (const [id, fallback] of [['theme', 'MIX'], ['level', 'MIX'], ['length', '8']]) {
+  $(id).value = store.get(id, fallback);
   $(id).onchange = () => store.set(id, $(id).value);
 }
 showMenu();

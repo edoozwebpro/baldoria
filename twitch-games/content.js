@@ -1,5 +1,29 @@
 // Contenu d'origine. Modifiable aussi depuis le bouton « Questions et mots ».
 const DEFAULT_QUESTIONS = `# Culture / Facile
+Combien de jours compte une année bissextile ? | 366 | 365 | 364 | 360
+De quelle couleur est une émeraude ? | Verte | Bleue | Rouge | Jaune
+Quel animal est Simba ? | Un lion | Un tigre | Un ours | Un singe
+Combien de pattes a une araignée ? | 8 | 6 | 10 | 12
+Quel insecte fabrique le miel ? | L'abeille | La guêpe | La fourmi | Le papillon
+Quel est le plus grand animal du monde ? | La baleine bleue | L'éléphant d'Afrique | La girafe | Le requin-baleine
+Quelle couleur obtient-on en mélangeant du bleu et du jaune ? | Vert | Violet | Orange | Marron
+Dans quel pays se trouve la ville de Venise ? | L'Italie | L'Espagne | La Grèce | La France
+Quel est le prénom du sorcier Potter ? | Harry | Ron | Neville | Drago
+Combien de couleurs a le drapeau français ? | 3 | 2 | 4 | 5
+Quel sport pratique Kylian Mbappé ? | Le football | Le basket | Le tennis | Le rugby
+Avec quoi fait-on du pain ? | De la farine | Du riz | Des pommes de terre | Du sucre
+Quel gaz respirons-nous pour vivre ? | L'oxygène | L'hélium | Le néon | Le méthane
+Quel est l'ami étoile de mer de Bob l'éponge ? | Patrick | Carlo | Sandy | Gary
+Combien y a-t-il de lettres dans l'alphabet français ? | 26 | 24 | 25 | 28
+Quel astre éclaire la Terre le jour ? | Le Soleil | La Lune | Vénus | L'étoile Polaire
+Quel super-héros vient de Krypton ? | Superman | Batman | Iron Man | Spider-Man
+Quel est le patron des Minions ? | Gru | Shrek | Buzz l'Éclair | Woody
+Dans quel sport marque-t-on des paniers ? | Le basket | Le handball | Le volley | Le hockey
+Que mange surtout le panda géant ? | Du bambou | De l'eucalyptus | Du poisson | Des fourmis
+Quel continent abrite l'Égypte ? | L'Afrique | L'Europe | L'Amérique | L'Océanie
+Comment s'appelle le chien de Tintin ? | Milou | Idéfix | Rantanplan | Snoopy
+Comment s'appelle le chien d'Obélix ? | Idéfix | Milou | Rantanplan | Pif
+Combien de minutes y a-t-il dans deux heures ? | 120 | 100 | 60 | 200
 Dans quel jeu trouve-t-on un Creeper ? | Minecraft | Fortnite | Terraria | Roblox
 Quelle planète est la plus grande du système solaire ? | Jupiter | Saturne | Neptune | La Terre
 Comment s'appelle le frère de Mario ? | Luigi | Wario | Toad | Yoshi
@@ -16,6 +40,30 @@ Quelle planète surnomme-t-on la planète rouge ? | Mars | Vénus | Mercure | Ju
 Quelle est la capitale de l'Espagne ? | Madrid | Barcelone | Séville | Lisbonne
 
 # Culture / Moyen
+Quel est l'organe le plus lourd du corps humain ? | La peau | Le foie | Le cerveau | Les poumons
+Combien de cordes a un violon ? | 4 | 5 | 6 | 8
+Quelle planète a les anneaux les plus visibles ? | Saturne | Mars | Mercure | Vénus
+Quel est le plus haut sommet du monde ? | L'Everest | Le K2 | Le mont Blanc | Le Kilimandjaro
+Combien de joueurs une équipe de rugby à XV a-t-elle sur le terrain ? | 15 | 13 | 11 | 16
+Combien de points vaut un essai au rugby à XV, sans transformation ? | 5 | 3 | 7 | 4
+Quel est le plus grand désert chaud du monde ? | Le Sahara | Le Kalahari | Le Gobi | Le Sonora
+Quel fleuve traverse Londres ? | La Tamise | La Seine | Le Danube | Le Rhin
+Quel pays a offert la statue de la Liberté aux États-Unis ? | La France | Le Royaume-Uni | L'Espagne | L'Italie
+Quelle ville est surnommée la Ville Éternelle ? | Rome | Athènes | Paris | Jérusalem
+Quel est le seul mammifère capable de voler activement ? | La chauve-souris | L'écureuil volant | L'ornithorynque | Le lémurien
+Quel scientifique est célèbre pour E = mc² ? | Albert Einstein | Isaac Newton | Galilée | Niels Bohr
+Qui a mis au point le vaccin contre la rage ? | Louis Pasteur | Marie Curie | Alexander Fleming | Robert Koch
+Combien de touches a un piano classique ? | 88 | 76 | 92 | 100
+Quel est le plus long fleuve de France ? | La Loire | La Seine | Le Rhône | La Garonne
+À quelle température l'eau bout-elle au niveau de la mer ? | 100 °C | 90 °C | 110 °C | 120 °C
+Combien de dents a un adulte, dents de sagesse comprises ? | 32 | 28 | 30 | 36
+Quelle épice est la plus chère du monde ? | Le safran | La vanille | La cannelle | Le poivre
+Quelle entreprise a créé la PlayStation ? | Sony | Nintendo | Sega | Microsoft
+Combien de cases compte un échiquier ? | 64 | 48 | 81 | 100
+Quel roi de France était surnommé le Roi-Soleil ? | Louis XIV | Louis XVI | François Ier | Henri IV
+Quel instrument mesure la pression de l'air ? | Le baromètre | Le thermomètre | L'anémomètre | L'hygromètre
+Combien d'anneaux y a-t-il sur le drapeau olympique ? | 5 | 4 | 6 | 7
+Dans quel pays est né le sushi tel qu'on le connaît ? | Le Japon | La Chine | La Corée du Sud | La Thaïlande
 Quelle est la capitale de l'Australie ? | Canberra | Sydney | Melbourne | Perth
 Quelle est la capitale du Canada ? | Ottawa | Toronto | Montréal | Vancouver
 Combien de cœurs possède une pieuvre ? | 3 | 1 | 2 | 8
@@ -32,6 +80,30 @@ Combien d'os compte environ un corps adulte ? | 206 | 106 | 306 | 406
 Qui a écrit « Je pense, donc je suis » ? | Descartes | Voltaire | Rousseau | Pascal
 
 # Culture / Difficile
+Quelle est la plus grande île du monde ? | Le Groenland | Madagascar | Bornéo | La Nouvelle-Guinée
+Quelle est la fosse océanique la plus profonde ? | La fosse des Mariannes | La fosse de Porto Rico | La fosse du Japon | La fosse des Tonga
+Combien de vertèbres cervicales a une girafe ? | 7 | 12 | 14 | 21
+Quel métal est liquide à température ambiante ? | Le mercure | Le plomb | L'étain | Le zinc
+Qui était le premier empereur romain ? | Auguste | Jules César | Néron | Trajan
+Quel mathématicien a démontré le dernier théorème de Fermat ? | Andrew Wiles | Grigori Perelman | Henri Poincaré | Terence Tao
+Quelle est la plus grande lune de Saturne ? | Titan | Europe | Ganymède | Encelade
+Quelle est la plus grande lune du système solaire ? | Ganymède | Titan | La Lune | Callisto
+Quel compositeur a écrit Les Quatre Saisons ? | Antonio Vivaldi | Jean-Sébastien Bach | Joseph Haydn | Georg Friedrich Haendel
+Dans quel pays se trouve le site de Pétra ? | La Jordanie | L'Égypte | Israël | La Syrie
+Combien d'États composent les États-Unis ? | 50 | 48 | 51 | 52
+Quelle unité mesure la résistance électrique ? | L'ohm | Le volt | L'ampère | Le watt
+Qui a découvert la pénicilline ? | Alexander Fleming | Louis Pasteur | Edward Jenner | Robert Koch
+Quel roi de France a été assassiné par Ravaillac ? | Henri IV | Henri III | Louis XIII | Charles IX
+Quel pays a le plus de fuseaux horaires, territoires d'outre-mer compris ? | La France | La Russie | Les États-Unis | La Chine
+Quel os de l'avant-bras se trouve du côté du pouce ? | Le radius | Le cubitus | L'humérus | La clavicule
+Quel était le premier long métrage d'animation de Pixar ? | Toy Story | 1001 Pattes | Monstres et Cie | Le Monde de Nemo
+Qui a créé Tetris ? | Alekseï Pajitnov | Shigeru Miyamoto | Tōru Iwatani | Hideo Kojima
+Dans quelle ville a eu lieu la première édition des Jeux olympiques modernes ? | Athènes | Paris | Londres | Rome
+Comment s'appelle la peur des araignées ? | L'arachnophobie | L'ophiophobie | L'agoraphobie | L'acrophobie
+Quel pays a pour langue officielle l'amharique ? | L'Éthiopie | La Somalie | Le Kenya | L'Arménie
+Quelle bataille Napoléon gagne-t-il le 2 décembre 1805 ? | Austerlitz | Iéna | Wagram | Marengo
+Quelle est la vitesse approximative de la lumière ? | 300 000 km/s | 30 000 km/s | 3 000 km/s | 3 000 000 km/s
+Qui a peint le plafond de la chapelle Sixtine ? | Michel-Ange | Raphaël | Léonard de Vinci | Le Caravage
 Quelle est la capitale du Kazakhstan ? | Astana | Almaty | Tachkent | Bichkek
 Quelle est la capitale de la Nouvelle-Zélande ? | Wellington | Auckland | Christchurch | Hamilton
 Quel élément chimique a pour symbole W ? | Le tungstène | Le titane | Le vanadium | Le zinc
@@ -48,6 +120,14 @@ Combien de temps met la lumière du Soleil pour arriver sur Terre ? | Environ 8 
 Quel est le numéro atomique du carbone ? | 6 | 8 | 12 | 14
 
 # Logique / Facile
+Rouge, vert, bleu… Quel mot n'a rien à faire avec eux ? | Chaise | Jaune | Violet | Orange | Ce n'est pas une couleur.
+Main est à gant ce que pied est à… | Chaussette | Chapeau | Écharpe | Ceinture
+Oiseau est à nid ce qu'abeille est à… | Ruche | Fleur | Miel | Terrier
+Plus il y en a, moins on voit. Qu'est-ce que c'est ? | L'obscurité | La lumière | Les lunettes | Les fenêtres
+Qu'est-ce qui se mouille en séchant ? | Une serviette | Le soleil | Un parapluie | Un poisson
+Qu'est-ce qui a des dents mais ne mord pas ? | Un peigne | Un chien | Un requin | Un vampire
+Un coq pond un œuf sur un toit pointu. De quel côté tombe-t-il ? | Aucun | À gauche | À droite | Des deux côtés | Un coq ne pond pas.
+Quel mot s'écrit à l'envers comme à l'endroit ? | RADAR | ROUTE | TABLE | LIVRE
 Complète la suite : 2, 4, 6, 8… | 10 | 9 | 12 | 16
 Complète la suite : 1, 2, 4, 8… | 16 | 10 | 12 | 14 | On double à chaque fois.
 Complète la suite : A, C, E, G… | I | H | J | F | On saute une lettre à chaque fois.
@@ -62,6 +142,14 @@ Combien de pattes ont en tout 3 chiens et 2 poules ? | 16 | 14 | 18 | 20 | 12 po
 Si demain c'est vendredi, quel jour était-ce hier ? | Mercredi | Jeudi | Mardi | Samedi | Aujourd'hui, c'est jeudi.
 
 # Logique / Moyen
+Plus on en enlève, plus il est grand. Qu'est-ce que c'est ? | Un trou | Un gâteau | Un nuage | Une montagne
+Le père de Paul est le fils unique de mon père. Qui suis-je pour Paul, si je suis un homme ? | Son père | Son oncle | Son grand-père | Son frère
+Il t'appartient, mais les autres l'utilisent plus que toi. Qu'est-ce que c'est ? | Ton prénom | Ton téléphone | Ton argent | Ton lit
+Un avion s'écrase pile sur une frontière. Où enterre-t-on les survivants ? | Nulle part | Dans le pays de départ | Dans le pays d'arrivée | Des deux côtés | Les survivants sont vivants !
+Tu as une seule allumette, une bougie, une lampe à huile et une cheminée. Qu'allumes-tu en premier ? | L'allumette | La bougie | La lampe | La cheminée
+Combien de coupes faut-il pour couper une bûche en 5 morceaux ? | 4 | 5 | 6 | 3
+Si 3 chats ont 3 maisons et que chaque maison a 3 lits, combien de lits en tout ? | 9 | 27 | 6 | 3
+Un médecin te donne 3 pilules à prendre une toutes les 30 minutes. Combien de temps durent-elles ? | 1 heure | 1 h 30 | 2 heures | 30 minutes | La première se prend tout de suite.
 Complète la suite : 1, 1, 2, 3, 5, 8… | 13 | 11 | 12 | 15 | On additionne les deux derniers nombres.
 Complète la suite : 1, 4, 9, 16… | 25 | 20 | 24 | 32 | Ce sont les carrés : 5 × 5 = 25.
 Complète la suite : 3, 6, 11, 18… | 27 | 25 | 29 | 24 | On ajoute 3, puis 5, puis 7, puis 9.
@@ -77,6 +165,14 @@ Un escargot grimpe un mur de 10 m. Il monte de 3 m le jour et glisse de 2 m la n
 J'ai 4 ans et ma sœur a la moitié de mon âge. Quel âge aura-t-elle quand j'aurai 100 ans ? | 98 | 50 | 96 | 102 | Elle a toujours 2 ans de moins.
 
 # Logique / Difficile
+Derrière 3 portes : une voiture et 2 chèvres. Tu choisis une porte, et l'animateur, qui sait tout, en ouvre une autre sur une chèvre. Quelle est ta chance de gagner si tu changes ? | 2 sur 3 | 1 sur 2 | 1 sur 3 | 3 sur 4 | Ton premier choix n'était bon qu'une fois sur trois.
+Si « tous les corbeaux sont noirs » est vrai, qu'est-ce qui est forcément vrai ? | Ce qui n'est pas noir n'est pas un corbeau | Tout ce qui est noir est un corbeau | Aucun autre oiseau n'est noir | Certains corbeaux sont gris
+« Il pleut, donc le sol est mouillé » est vrai. Le sol est mouillé. Que sait-on ? | Rien de sûr sur la pluie | Il pleut | Il ne pleut pas | Il a plu hier | Le sol peut être mouillé pour une autre raison.
+Quel est le nombre minimum de personnes pour être sûr que deux sont nées le même mois ? | 13 | 12 | 24 | 7 | Avec 12, elles peuvent toutes avoir un mois différent.
+On lance deux dés. Quelle somme a le plus de chances de sortir ? | 7 | 6 | 8 | 12 | Il y a 6 façons de faire 7.
+On lance 2 pièces. Quelle chance d'avoir au moins une fois pile ? | 3 sur 4 | 1 sur 2 | 2 sur 3 | 1 sur 4 | Seul face-face échoue.
+Un train de 100 m roule à 100 m par minute et traverse un tunnel de 100 m. Combien de temps pour le traverser en entier ? | 2 minutes | 1 minute | 3 minutes | 1 min 30 | L'arrière du train doit sortir aussi.
+Un livre a 100 pages numérotées de 1 à 100. Combien de chiffres a-t-on imprimés ? | 192 | 100 | 199 | 200 | 9 + 180 + 3.
 Des nénuphars doublent de surface chaque jour et couvrent le lac en 48 jours. Quel jour en couvrent-ils la moitié ? | Le 47e | Le 24e | Le 46e | Le 36e | Ils doublent le dernier jour.
 Complète la suite : 2, 6, 12, 20, 30… | 42 | 40 | 44 | 36 | 1×2, 2×3, 3×4… puis 6×7.
 Complète la suite : 1, 11, 21, 1211… | 111221 | 1231 | 112211 | 12211 | On décrit le nombre d'avant : un 1, un 2, deux 1.

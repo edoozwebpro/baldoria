@@ -1,0 +1,407 @@
+1
+00:00:00,250 --> 00:00:01,010
+Bon.
+
+2
+00:00:01,010 --> 00:00:03,090
+Et si on creusait un trou à travers la Terre ?
+
+3
+00:00:03,090 --> 00:00:04,750
+Genre, de part en part.
+
+4
+00:00:04,750 --> 00:00:05,810
+Tu sautes dedans à Paris,
+
+5
+00:00:05,810 --> 00:00:07,080
+et tu ressors de l'autre côté,
+
+6
+00:00:07,080 --> 00:00:08,790
+38 minutes plus tard.
+
+7
+00:00:08,790 --> 00:00:10,590
+Sans moteur, sans rien.
+
+8
+00:00:10,590 --> 00:00:12,250
+Et ça, c'est pas une blague,
+
+9
+00:00:12,250 --> 00:00:13,250
+c'est de la physique.
+
+10
+00:00:13,250 --> 00:00:14,430
+Sauf que pour y arriver,
+
+11
+00:00:14,430 --> 00:00:15,690
+y a deux ou trois petits problèmes.
+
+12
+00:00:16,140 --> 00:00:17,960
+Premier problème : tu ressors où ?
+
+13
+00:00:17,960 --> 00:00:20,040
+Tout le monde dit : en Chine.
+
+14
+00:00:20,040 --> 00:00:20,780
+Eh ben non.
+
+15
+00:00:20,780 --> 00:00:22,060
+L'opposé exact de Paris,
+
+16
+00:00:22,060 --> 00:00:23,260
+c'est en plein océan,
+
+17
+00:00:23,260 --> 00:00:24,620
+au large de la Nouvelle-Zélande.
+
+18
+00:00:24,620 --> 00:00:26,200
+Juste à côté, y a des îles,
+
+19
+00:00:26,200 --> 00:00:27,460
+elles s'appellent, je te jure,
+
+20
+00:00:27,460 --> 00:00:28,540
+les îles des Antipodes.
+
+21
+00:00:28,540 --> 00:00:29,740
+Donc prends un maillot.
+
+22
+00:00:29,740 --> 00:00:31,620
+Et si tu veux vraiment ressortir en Chine,
+
+23
+00:00:31,620 --> 00:00:32,820
+faut partir d'Argentine.
+
+24
+00:00:33,220 --> 00:00:35,860
+Deuxième problème : creuser.
+
+25
+00:00:35,860 --> 00:00:37,420
+En 1970,
+
+26
+00:00:37,420 --> 00:00:38,420
+les Soviétiques se lancent,
+
+27
+00:00:38,420 --> 00:00:40,420
+tout au nord de la Russie.
+
+28
+00:00:40,420 --> 00:00:42,600
+Ils y passent presque vingt ans.
+
+29
+00:00:42,600 --> 00:00:44,660
+Résultat : douze kilomètres.
+
+30
+00:00:44,660 --> 00:00:46,240
+C'est le trou le plus profond du monde,
+
+31
+00:00:46,240 --> 00:00:47,920
+et il est large comme une assiette.
+
+32
+00:00:48,070 --> 00:00:49,410
+Sauf que la Terre,
+
+33
+00:00:49,410 --> 00:00:51,630
+elle fait 12 700 kilomètres.
+
+34
+00:00:51,630 --> 00:00:53,170
+Si la Terre était une pomme,
+
+35
+00:00:53,170 --> 00:00:55,270
+ils auraient même pas percé la peau.
+
+36
+00:00:55,270 --> 00:00:55,720
+Et au fond,
+
+37
+00:00:55,720 --> 00:00:57,830
+il faisait déjà 180 degrés.
+
+38
+00:00:58,180 --> 00:01:00,280
+Et nous, on veut aller au bout.
+
+39
+00:01:00,280 --> 00:01:01,560
+D'abord, t'as la croûte :
+
+40
+00:01:01,560 --> 00:01:03,540
+une trentaine de kilomètres.
+
+41
+00:01:03,540 --> 00:01:04,820
+Ensuite le manteau :
+
+42
+00:01:04,820 --> 00:01:07,360
+presque 3 000 kilomètres de roche brûlante.
+
+43
+00:01:07,360 --> 00:01:09,180
+Puis du fer liquide.
+
+44
+00:01:09,180 --> 00:01:10,160
+Et tout au centre,
+
+45
+00:01:10,160 --> 00:01:11,480
+une boule de fer solide,
+
+46
+00:01:11,480 --> 00:01:13,390
+aussi chaude que la surface du Soleil.
+
+47
+00:01:13,840 --> 00:01:15,340
+Bon, admettons.
+
+48
+00:01:15,340 --> 00:01:16,860
+On a une foreuse magique.
+
+49
+00:01:16,860 --> 00:01:18,900
+Troisième problème : l'air.
+
+50
+00:01:18,900 --> 00:01:19,900
+Au fond du trou,
+
+51
+00:01:19,900 --> 00:01:21,280
+il serait tellement écrasé qu'il
+
+52
+00:01:21,280 --> 00:01:23,160
+deviendrait épais comme un liquide.
+
+53
+00:01:23,160 --> 00:01:24,820
+Donc on enlève l'air.
+
+54
+00:01:25,120 --> 00:01:27,160
+Et puis la Terre, elle tourne.
+
+55
+00:01:27,160 --> 00:01:29,100
+Paris file à 1 100 kilomètres heure,
+
+56
+00:01:29,100 --> 00:01:31,420
+mais le centre, lui, il bouge pas.
+
+57
+00:01:31,420 --> 00:01:32,740
+Du coup, en tombant,
+
+58
+00:01:32,740 --> 00:01:34,460
+tu t'écrases contre la paroi.
+
+59
+00:01:34,460 --> 00:01:35,560
+Le seul trou qui marche,
+
+60
+00:01:35,560 --> 00:01:36,900
+c'est d'un pôle à l'autre.
+
+61
+00:01:36,900 --> 00:01:38,180
+Mais nous, on triche.
+
+62
+00:01:38,730 --> 00:01:39,490
+Allez.
+
+63
+00:01:39,490 --> 00:01:40,150
+Tu sautes.
+
+64
+00:01:40,150 --> 00:01:41,110
+En cinquante secondes,
+
+65
+00:01:41,110 --> 00:01:42,370
+t'as déjà battu les Russes.
+
+66
+00:01:42,370 --> 00:01:43,610
+Au bout de dix minutes,
+
+67
+00:01:43,610 --> 00:01:45,450
+tu fais plus de 20 000 kilomètres heure.
+
+68
+00:01:45,450 --> 00:01:47,010
+Et pourtant, tu sens rien.
+
+69
+00:01:47,010 --> 00:01:47,740
+Tu flottes.
+
+70
+00:01:48,060 --> 00:01:49,040
+19 minutes :
+
+71
+00:01:49,040 --> 00:01:50,170
+le centre de la Terre.
+
+72
+00:01:50,170 --> 00:01:52,340
+35 000 kilomètres heure.
+
+73
+00:01:52,340 --> 00:01:52,800
+Ici,
+
+74
+00:01:52,800 --> 00:01:54,500
+la Terre t'attire de tous les côtés à la fois,
+
+75
+00:01:54,500 --> 00:01:56,640
+donc... elle t'attire plus du tout.
+
+76
+00:01:56,640 --> 00:01:58,800
+Mais t'as tellement d'élan que tu continues.
+
+77
+00:01:58,800 --> 00:02:00,170
+Et là, tu remontes.
+
+78
+00:02:00,270 --> 00:02:01,870
+Tu ralentis, tu ralentis...
+
+79
+00:02:01,870 --> 00:02:02,830
+et à 38 minutes,
+
+80
+00:02:02,830 --> 00:02:04,210
+tu arrives pile au bord.
+
+81
+00:02:04,210 --> 00:02:05,790
+Vitesse : zéro.
+
+82
+00:02:05,790 --> 00:02:07,450
+T'as une seconde pour t'accrocher.
+
+83
+00:02:07,450 --> 00:02:08,890
+Parce que si tu rates le bord,
+
+84
+00:02:08,890 --> 00:02:09,650
+tu retombes.
+
+85
+00:02:09,650 --> 00:02:10,810
+Et tu refais tout le trajet,
+
+86
+00:02:10,810 --> 00:02:11,830
+dans l'autre sens.
+
+87
+00:02:11,830 --> 00:02:14,270
+19 allers-retours par jour.
+
+88
+00:02:14,270 --> 00:02:15,080
+Pour toujours.
+
+89
+00:02:15,630 --> 00:02:16,530
+Mais le plus fou,
+
+90
+00:02:16,530 --> 00:02:17,510
+c'est que t'es même pas obligé
+
+91
+00:02:17,510 --> 00:02:19,070
+de passer par le centre.
+
+92
+00:02:19,070 --> 00:02:20,310
+Un tunnel tout droit,
+
+93
+00:02:20,310 --> 00:02:22,350
+Paris-New York, ou Paris-Tokyo :
+
+94
+00:02:22,350 --> 00:02:24,930
+ça prend toujours une quarantaine de minutes.
+
+95
+00:02:24,930 --> 00:02:26,590
+Quelle que soit la distance.
+
+96
+00:02:26,590 --> 00:02:28,080
+Sans une goutte d'essence.
+
+97
+00:02:28,430 --> 00:02:29,690
+Un physicien l'a publié,
+
+98
+00:02:29,690 --> 00:02:30,690
+très sérieusement,
+
+99
+00:02:30,690 --> 00:02:32,130
+en 1966.
+
+100
+00:02:32,130 --> 00:02:32,950
+Donc bon...
+
+101
+00:02:32,950 --> 00:02:34,630
+techniquement, tout est prêt.
+
+102
+00:02:34,630 --> 00:02:35,780
+Il manque juste le trou.

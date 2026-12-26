@@ -15,7 +15,7 @@ const store = {
 };
 const players = new Map(store.get('players', []).map(p => [p.login, p]));
 const banned = new Set();
-let isOpen = true;
+let isOpen = false; // ouvert par « Lancer ma salle d'attente », fermé au lancement d'un jeu
 let questionText = store.get('questions', DEFAULT_QUESTIONS);
 let useBank = store.get('useBank', true);
 let wordText = store.get('words', DEFAULT_WORDS);
@@ -42,6 +42,8 @@ function refreshPlayers() {
   sideTimer = setTimeout(() => {
     store.set('players', [...players.values()].filter(p => !p.bot));
     $('count').textContent = plural(players.size, 'joueur');
+    if (players.size) $('notice').textContent = '';
+    $('lobby').innerHTML = players.size ? chips([...players.values()].reverse(), 120) : '<p class="lead">Personne pour le moment. Les pseudos apparaîtront ici.</p>';
     const ranked = [...players.values()].sort((a, b) => b.score - a.score);
     $('board').innerHTML = ranked.length
       ? ranked.slice(0, 100).map(p => `<li><button data-login="${esc(p.login)}" title="Retirer ce joueur">${dot(p)}<span class="n">${esc(p.name)}</span><b>${p.score}</b></button></li>`).join('')
@@ -68,8 +70,10 @@ const pick = (text, allowed) => { const m = text.match(/^!?\s*(\w)\s*[!.?]*$/); 
 class Stopped extends Error {}
 let current = null;
 
-function wait(seconds, label, { until, tick } = {}) {
+function wait(seconds, label, { until, tick, button = "Passer l'attente" } = {}) {
   const game = current;
+  $('timer').classList.remove('manual');
+  $('skip').textContent = button;
   return new Promise((resolve, reject) => {
     const start = performance.now();
     let skipped = false;
@@ -86,6 +90,18 @@ function wait(seconds, label, { until, tick } = {}) {
     };
     const id = setInterval(step, 100);
     step();
+  });
+}
+
+// Attend que le streamer clique : rien n'avance tout seul.
+function waitForClick(label, button) {
+  return new Promise((resolve, reject) => {
+    $('timer').hidden = false;
+    $('timer').classList.add('manual');
+    $('timerLabel').textContent = label;
+    $('skip').textContent = button;
+    current.skip = resolve;
+    current.abort = () => reject(new Stopped());
   });
 }
 
@@ -110,21 +126,24 @@ async function play(key) {
     return;
   }
   current = { botMove: def.botMove };
-  $('skip').disabled = $('stop').disabled = false;
-  $('clear').disabled = true;
+  $('notice').textContent = '';
+  $('stop').disabled = false;
+  $('room').hidden = true;
+  stage.hidden = false;
+  setOpen(false);
   try { showResult(def.title, await def.run()); }
-  catch (e) { showMenu(); if (!(e instanceof Stopped)) throw e; }
+  catch (e) { showRoom(); if (!(e instanceof Stopped)) throw e; }
   finally {
     current = null; onAnswer = null;
     $('timer').hidden = true;
-    $('skip').disabled = $('stop').disabled = true;
-    $('clear').disabled = false;
+    $('stop').disabled = true;
   }
 }
 
 // Limite les rendus quand beaucoup de messages arrivent d'un coup.
 function throttled(fn) { let t; return () => { if (!t) t = setTimeout(() => { t = null; if (onAnswer) fn(); }, 120); }; }
 const delay = () => Number($('delay').value);
+const percent = (n, total) => total ? Math.round(n / total * 100) : 0;
 const present = list => list.filter(p => players.has(p.login));
 
 /* ---------- Jeu 1 : Plancher piégé ---------- */
@@ -246,6 +265,8 @@ function parseQuestions(text) {
   return list;
 }
 
+const quizLength = () => Math.min(100, Math.max(1, Math.round(Number($('length').value)) || 8));
+
 // Tout ce qui peut sortir pour le thème choisi : tes questions, puis la réserve de bank.js.
 function questionPool(theme) {
   const all = [...parseQuestions(questionText), ...(useBank ? [...bankQuestions(), ...logicQuestions()] : [])];
@@ -257,7 +278,7 @@ function questionPool(theme) {
 let asked = new Set(store.get('asked', []));
 
 function draftQuestions() {
-  const level = $('level').value, total = Number($('length').value);
+  const level = $('level').value, total = quizLength();
   const pool = questionPool($('theme').value);
   const used = {}; // pour varier les sujets dans une même partie
   const take = (lv, n) => {
@@ -282,8 +303,9 @@ function draftQuestions() {
     chosen.forEach(x => asked.add(x.q));
     return chosen;
   };
-  const third = Math.ceil(total * 3 / 8);
-  const list = level === 'MIX' ? [...take('FACILE', third), ...take('MOYEN', third), ...take('DIFFICILE', total - 2 * third)] : take(level, total);
+  const third = Math.min(Math.ceil(total * 3 / 8), Math.floor(total / 2));
+  const first = total === 1 ? 1 : third;
+  const list = level === 'MIX' ? [...take('FACILE', first), ...take('MOYEN', third), ...take('DIFFICILE', total - first - third)] : take(level, total);
   asked = new Set([...asked].slice(-5000));
   store.set('asked', [...asked]);
   return list;
@@ -296,33 +318,45 @@ async function runQuiz() {
     const { name: levelName, points } = LEVELS[item.level];
     const options = shuffle(item.all.map((text, k) => ({ text, good: k === 0 })));
     const answers = new Map();
-    const draw = reveal => {
-      const counts = [0, 0, 0, 0];
-      answers.forEach(v => counts['ABCD'.indexOf(v)]++);
-      stage.innerHTML = `<p class="tags"><span class="tag ${item.level.toLowerCase()}">${levelName}, ${points} points</span><span class="tag">${THEMES[item.theme]}</span><span>Question ${i + 1} sur ${list.length}</span></p>
-        <p class="lead">Écris A, B, C ou D : ta première réponse compte. ${answers.size} sur ${players.size} ont répondu.</p>
-        <h2>${esc(item.q)}</h2><div class="answers">${options.map((o, k) =>
-          `<div class="answer ${reveal ? (o.good ? 'good' : 'bad') : ''}"><b>${'ABCD'[k]}</b><span>${esc(o.text)}</span>${reveal ? `<em>${counts[k]} vote${counts[k] > 1 ? 's' : ''}</em>` : ''}</div>`).join('')}</div>
-        <p class="lead" id="quizFirst"></p>`;
-    };
-    draw(false);
-    const redraw = throttled(() => draw(false));
+    const head = `<p class="tags"><span class="tag ${item.level.toLowerCase()}">${levelName}, ${points} points</span><span class="tag">${THEMES[item.theme]}</span><span>Question ${i + 1} sur ${list.length}</span></p>`;
+    stage.innerHTML = `${head}<p class="lead">Écris A, B, C ou D : ta première réponse compte. <b id="answered"></b></p>
+      <h2>${esc(item.q)}</h2><div class="answers">${options.map((o, k) =>
+        `<div class="answer"><b>${'ABCD'[k]}</b><span>${esc(o.text)}</span></div>`).join('')}</div>`;
+    const showCount = () => { $('answered').textContent = `${answers.size} sur ${players.size} ont répondu (${percent(answers.size, players.size)} %).`; };
+    showCount();
     // 25 s minimum : Twitch bloque un message identique renvoyé en moins de 30 s.
     await collect(Math.max(item.theme === 'LOGIQUE' ? 35 : 25, delay()), 'Réponses', (p, text) => {
       const v = pick(text, 'ABCD');
-      if (v && !answers.has(p)) { answers.set(p, v); redraw(); }
-    }, { until: () => players.size > 0 && answers.size >= players.size });
-    draw(true);
+      if (v && !answers.has(p)) { answers.set(p, v); showCount(); }
+    }, { until: () => players.size > 0 && answers.size >= players.size, button: 'Voir la réponse' });
+
     const right = 'ABCD'[options.findIndex(o => o.good)];
-    const winners = present([...answers].filter(([, v]) => v === right).map(([p]) => p));
-    winners.forEach((p, k) => totals.set(p, (totals.get(p) || 0) + points + (k === 0 ? 5 : 0)));
-    $('quizFirst').textContent = winners.length
-      ? `${plural(winners.length, 'bonne')} réponse${winners.length > 1 ? 's' : ''}. Bonus de rapidité pour ${winners[0].name}.`
-      : 'Personne n\'a trouvé.';
-    if (item.why) $('quizFirst').textContent += ' ' + item.why;
-    await wait(item.why ? 10 : 7, i + 1 < list.length ? 'Question suivante' : 'Résultats');
+    const voters = present([...answers.keys()]);
+    const winners = voters.filter(p => answers.get(p) === right);
+    const losers = voters.filter(p => answers.get(p) !== right);
+    const silent = [...players.values()].filter(p => !answers.has(p));
+    const gains = new Map(winners.map((p, k) => [p, points + (k === 0 ? 5 : 0)]));
+    gains.forEach((n, p) => { award(p, n); totals.set(p, (totals.get(p) || 0) + n); });
+
+    const group = (cls, title, people) => `<section class="group ${cls}"><h3>${title} : ${people.length}</h3>${chips(people, 18)}</section>`;
+    const ranked = [...players.values()].sort((x, y) => y.score - x.score).slice(0, 6);
+    stage.innerHTML = `${head}<h2 class="small">${esc(item.q)}</h2>
+      <div class="answers reveal">${options.map((o, k) => {
+        const n = voters.filter(p => answers.get(p) === 'ABCD'[k]).length, pc = percent(n, voters.length);
+        return `<div class="answer ${o.good ? 'good' : 'bad'}"><i class="fill" style="width:${pc}%"></i><b>${'ABCD'[k]}</b><span>${esc(o.text)}</span><em>${pc} %</em></div>`;
+      }).join('')}</div>
+      ${item.why ? `<p class="lead">${esc(item.why)}</p>` : ''}
+      <div class="review">
+        <div>${group('right', 'Ont juste', winners)}${group('wrong', 'Ont faux', losers)}${silent.length ? group('silent', 'Sans réponse', silent) : ''}</div>
+        <section class="group"><h3>Classement</h3><ol class="live">${ranked.map((p, k) =>
+          `<li><b>${k + 1}</b>${dot(p)}<span>${esc(p.name)}</span>${gains.has(p) ? `<em>+${gains.get(p)}</em>` : ''}<strong>${p.score}</strong></li>`).join('')}</ol></section>
+      </div>`;
+    const last = i + 1 === list.length;
+    await waitForClick(winners.length ? `Le plus rapide : ${winners[0].name}` : "Personne n'a trouvé", last ? 'Voir le podium' : 'Question suivante');
   }
-  return [...totals].map(([p, points]) => ({ p, points })).sort((a, b) => b.points - a.points);
+  const results = [...totals].map(([p, points]) => ({ p, points })).sort((a, b) => b.points - a.points);
+  results.paid = true; // les points ont déjà été donnés après chaque question
+  return results;
 }
 
 /* ---------- Jeu 4 : Mot mélangé ---------- */
@@ -365,25 +399,43 @@ async function runWords() {
 const GAMES = {
   floor: { title: 'Plancher piégé', min: 2, run: runFloor, botMove: () => 'ABCDEF'[rand(6)], text: 'Choisis une dalle et prie. À chaque manche, certaines s\'effondrent. Le dernier debout gagne.', cmd: 'A à F' },
   race: { title: 'La course', min: 2, run: runRace, botMove: () => '123'[rand(3)], text: 'Marcher, courir ou sauter : plus tu prends de risques, plus tu avances… ou tu tombes.', cmd: '1, 2 ou 3' },
-  quiz: { title: 'Le quiz', min: 1, run: runQuiz, botMove: () => 'ABCD'[rand(4)], text: 'Culture générale et logique, en facile, moyen ou difficile. Règle le thème et le niveau en bas de l\'écran.', cmd: 'A, B, C ou D' },
+  quiz: { title: 'Le quiz', min: 1, run: runQuiz, botMove: () => 'ABCD'[rand(4)], text: 'Culture générale et logique, en facile, moyen ou difficile.', cmd: 'A, B, C ou D' },
   words: { title: 'Mot mélangé', min: 1, run: runWords, botMove: () => rand(12) ? 'euh' : current.word, text: 'Les lettres sont dans le désordre. Le premier à écrire le bon mot gagne.', cmd: 'le mot' },
 };
 
-function showMenu() {
-  stage.innerHTML = `<h2>À quoi on joue ?</h2><p id="notice" class="lead" role="status">Attends que le chat soit entré, puis lance un jeu.</p>
-    <div class="games">${Object.entries(GAMES).map(([key, g]) =>
-      `<button class="game" data-game="${key}"><h3>${g.title}</h3><span>${g.text}</span><kbd>Le chat écrit ${g.cmd}</kbd></button>`).join('')}</div>`;
+function setOpen(open) {
+  isOpen = open;
+  $('toggle').textContent = open ? 'Fermer les inscriptions' : 'Ouvrir les inscriptions';
+  $('ticketTop').textContent = open ? 'Pour jouer, écris dans le chat' : 'Inscriptions fermées';
+  $('ticket').classList.toggle('closed', !open);
+  $('roomText').textContent = open ? 'Écris !entrer dans le chat pour participer.' : 'Les inscriptions sont fermées.';
+}
+
+function showHome() {
+  $('room').hidden = true;
+  stage.hidden = false;
+  stage.innerHTML = `<div class="home"><h2>Prêts à jouer ?</h2>
+    <p class="lead">Ouvre la salle d'attente : le chat pourra alors écrire !entrer pour participer.</p>
+    <button id="openRoom" class="primary big">Lancer ma salle d'attente</button></div>`;
+  $('openRoom').onclick = showRoom;
+}
+
+function showRoom() {
+  stage.hidden = true;
+  $('room').hidden = false;
+  setOpen(true);
 }
 
 function showResult(title, results) {
+  const { paid } = results;
   results = results.filter(r => players.has(r.p.login));
-  results.forEach(r => award(r.p, r.points));
+  if (!paid) results.forEach(r => award(r.p, r.points));
   const n = results.filter(r => r.points === results[0].points).length;
   stage.innerHTML = `<h2>${title} : ${!results.length ? 'personne ne marque' : n > 1 ? `${n} gagnants à égalité` : `victoire de ${esc(results[0].p.name)}`}</h2>
     <ol class="podium">${results.slice(0, 5).map(r => `<li>${dot(r.p)}<span>${esc(r.p.name)}</span><b>+${r.points}</b></li>`).join('')}</ol>
     ${results.length > 5 ? `<p class="lead">Et ${plural(results.length - 5, 'autre')} dans les points.</p>` : ''}
-    <div class="row"><button id="back">Choisir un autre jeu</button></div>`;
-  $('back').onclick = showMenu;
+    <div class="row"><button id="back" class="primary">Retour à la salle d'attente</button></div>`;
+  $('back').onclick = showRoom;
 }
 
 /* ---------- Commandes du streamer ---------- */
@@ -401,15 +453,13 @@ $('connect').onsubmit = e => {
   store.set('channel', name);
   chat.connect(name);
 };
-stage.addEventListener('click', e => { const b = e.target.closest('[data-game]'); if (b) play(b.dataset.game); });
+$('gameChoice').insertAdjacentHTML('beforeend', ['quiz', 'floor', 'race', 'words'].map((key, i) =>
+  `<label class="pickGame"><input type="radio" name="game" value="${key}" ${i ? '' : 'checked'}><span><b>${GAMES[key].title}</b><span class="about">${GAMES[key].text}</span></span></label>`).join(''));
+$('gameChoice').onchange = () => { $('quizSetup').hidden = $('setup').elements.game.value !== 'quiz'; $('notice').textContent = ''; };
+$('setup').onsubmit = e => { e.preventDefault(); play($('setup').elements.game.value); };
 $('skip').onclick = () => current?.skip?.();
 $('stop').onclick = () => current?.abort?.();
-$('toggle').onclick = () => {
-  isOpen = !isOpen;
-  $('toggle').textContent = isOpen ? 'Fermer les inscriptions' : 'Ouvrir les inscriptions';
-  $('ticketTop').textContent = isOpen ? 'Pour jouer, écris dans le chat' : 'Inscriptions fermées';
-  $('ticket').classList.toggle('closed', !isOpen);
-};
+$('toggle').onclick = () => setOpen(!isOpen);
 let botCount = 0;
 $('bots').onclick = () => {
   for (let i = 0; i < 10; i++) {
@@ -427,7 +477,7 @@ $('board').onclick = e => {
   }
 };
 $('zero').onclick = () => { if (confirm('Remettre tous les scores à zéro ?')) { players.forEach(p => { p.score = 0; }); refreshPlayers(); } };
-$('clear').onclick = () => { if (confirm('Retirer tous les joueurs et leurs scores ?')) { players.clear(); banned.clear(); refreshPlayers(); } };
+$('clear').onclick = () => { if (confirm('Vider la salle d\'attente ? Tous les joueurs et leurs scores seront retirés.')) { players.clear(); banned.clear(); refreshPlayers(); } };
 
 $('edit').onclick = () => { $('qText').value = questionText; $('wText').value = wordText; $('useBank').checked = useBank; $('editError').textContent = ''; $('editor').showModal(); };
 $('defaults').onclick = () => { $('qText').value = DEFAULT_QUESTIONS; $('wText').value = DEFAULT_WORDS; };
@@ -445,7 +495,8 @@ for (const [id, fallback] of [['theme', 'MIX'], ['level', 'MIX'], ['length', '8'
   $(id).value = store.get(id, fallback);
   $(id).onchange = () => store.set(id, $(id).value);
 }
-showMenu();
+setOpen(false);
+showHome();
 refreshPlayers();
 $('channel').value = store.get('channel', '');
 if ($('channel').value) $('connect').requestSubmit();

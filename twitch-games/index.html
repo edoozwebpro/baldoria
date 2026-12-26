@@ -29,14 +29,33 @@
       <span id="timerLabel"></span>
       <div class="track"><i id="timerFill"></i></div>
       <b id="timerNum"></b>
+      <button id="skip" class="primary">Passer l'attente</button>
     </div>
+    <section id="room" hidden>
+      <h2>Salle d'attente</h2>
+      <p class="lead" id="roomText"></p>
+      <div class="roomGrid">
+        <div class="lobby" id="lobby"></div>
+        <form id="setup">
+          <fieldset id="gameChoice"><legend>Jeu</legend></fieldset>
+          <fieldset id="quizSetup"><legend>Réglages du quiz</legend>
+            <label>Nombre de questions <input id="length" type="number" min="1" max="100" value="8" required></label>
+            <label>Thème <select id="theme"><option value="MIX">Culture et logique</option><option value="CULTURE">Culture générale</option><option value="LOGIQUE">Logique</option></select></label>
+            <label>Niveau <select id="level"><option value="MIX">De facile à difficile</option><option value="FACILE">Facile</option><option value="MOYEN">Moyen</option><option value="DIFFICILE">Difficile</option></select></label>
+          </fieldset>
+          <p id="notice" role="alert"></p>
+          <button class="primary big">Lancer la partie</button>
+          <button type="button" id="clear">Reset la salle d'attente</button>
+        </form>
+      </div>
+    </section>
     <section id="stage"></section>
   </main>
 
   <aside>
     <div class="ticket" id="ticket">
       <span id="ticketTop">Pour jouer, écris dans le chat</span>
-      <strong>!enter</strong>
+      <strong>!entrer</strong>
       <span id="count">0 joueur</span>
     </div>
     <h2>Classement</h2>
@@ -46,21 +65,14 @@
 </div>
 
 <footer>
-  <button id="skip" disabled>Passer l'attente</button>
   <button id="stop" disabled>Arrêter le jeu</button>
   <button id="toggle">Fermer les inscriptions</button>
   <label>Temps pour répondre
     <select id="delay"><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option></select>
   </label>
-  <label>Quiz
-    <select id="theme" aria-label="Thème du quiz"><option value="MIX">Culture et logique</option><option value="CULTURE">Culture générale</option><option value="LOGIQUE">Logique</option></select>
-    <select id="level" aria-label="Niveau du quiz"><option value="MIX">De facile à difficile</option><option value="FACILE">Facile</option><option value="MOYEN">Moyen</option><option value="DIFFICILE">Difficile</option></select>
-    <select id="length" aria-label="Nombre de questions"><option value="8">8 questions</option><option value="15">15 questions</option><option value="30">30 questions</option></select>
-  </label>
   <button id="edit">Questions et mots</button>
   <button id="bots">Ajouter 10 faux joueurs</button>
   <button id="zero">Scores à zéro</button>
-  <button id="clear">Vider la liste</button>
 </footer>
 
 <dialog id="editor">

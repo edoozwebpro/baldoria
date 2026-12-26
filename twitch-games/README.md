@@ -5,7 +5,9 @@ Des mini-jeux pour le chat Twitch. Indépendant du site Baldoria : rien à insta
 1. Ouvrir `index.html` dans Chrome, Edge ou Firefox (garder tous les fichiers dans le même dossier).
 2. Écrire le nom de la chaîne, puis « Connecter ». Aucun mot de passe : le chat est seulement lu.
 3. Dans OBS, ajouter une « Capture de fenêtre » du navigateur.
-4. Les viewers écrivent `!enter`, puis lancer un jeu. `!quitter` pour sortir.
+4. « Lancer ma salle d'attente » : les viewers écrivent `!entrer` (ou `!enter`), `!quitter` pour sortir.
+5. Choisir le jeu et le nombre de questions, puis « Lancer la partie ». Les inscriptions se ferment.
+6. Quiz : « Voir la réponse » affiche les %, qui a juste ou faux et le classement ; « Question suivante » continue.
 
 | Jeu | Le chat écrit | Gain |
 | --- | --- | --- |
@@ -20,6 +22,6 @@ Des mini-jeux pour le chat Twitch. Indépendant du site Baldoria : rien à insta
 - Avec beaucoup de retard sur le stream, choisir 30 s.
 - Twitch bloque un message identique renvoyé en moins de 30 s : `A!` ou `!a` marchent aussi.
 - Joueurs, scores et questions sont gardés dans le navigateur.
-- Le thème (culture, logique) et le niveau du quiz se règlent en bas de l'écran.
+- Le thème (culture, logique) et le niveau du quiz se règlent dans la salle d'attente.
 - `bank.js` contient la grande réserve de questions ; elle se désactive dans « Questions et mots ».
 - Les questions déjà posées sont retenues d'un live à l'autre et ne reviennent qu'une fois la réserve épuisée.

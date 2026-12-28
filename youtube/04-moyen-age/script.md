@@ -55,4 +55,6 @@ Et demain matin, quand tu te réveilles dans ton lit, pense à ça. T'as de l'ea
 - Espérance de vie : environ 31 ans à la naissance, encore 25 ans à vivre à l'âge adulte. Chiffres de familles anglaises de propriétaires terriens, vers 1300 : https://www.sc.edu/uofsc/posts/2022/08/conversation-old-age-is-not-a-modern-phenomenon.php
 - Peste à Paris, un tiers à la moitié de la ville : https://en.wikipedia.org/wiki/Black_Death_in_France
 - Plusieurs malades par lit à l'Hôtel-Dieu : https://www.universalis.fr/encyclopedie/hotel-dieu/
-- Moins sûr : « rouè » pour « roi » et l'origine de « couvre-feu » viennent de connaissances générales, sans source consultée. « Quelques jours » et « quelques années » sont notre avis, et la vidéo le dit.
+- « Couvre-feu » vient bien de « couvrir le feu », mot du 13e siècle, avec une cloche le soir : https://dictionnaire-academie.fr/article/A9C4722
+- « Rouè » pour « roi » : simplification. En ancien français, le son « oi » a évolué vers « oé », mais la date exacte à Paris n'est pas vérifiée : https://en.wikipedia.org/wiki/Phonological_history_of_French
+- « Quelques jours » et « quelques années » sont notre avis, et la vidéo le dit.

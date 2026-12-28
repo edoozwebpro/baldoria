@@ -102,3 +102,50 @@ Voix générée par IA.
 
 **Commentaire à épingler**
 Tu t'accroches à quoi en premier ? 👇
+
+## 6. Vidéo : le Moyen Âge
+
+**Titre**
+Et si tu te réveillais au Moyen Âge demain matin ?
+
+**Description**
+Paris, an 1300. T'es en pyjama, personne te comprend, et y a même pas de patates. Tu tiens combien de temps ?
+
+Au programme : des bains publics, un prince tué à cause d'un cochon, des lits à trois, et tout ce qu'on t'a raconté de faux sur le Moyen Âge.
+
+Images :
+Charles Marville, rue du Chat-qui-Pêche, vers 1868 (The Met)
+Notre-Dame et Carcassonne, vers 1890 (Library of Congress)
+Très Riches Heures du duc de Berry, 15e siècle
+Heures de Jeanne d'Évreux, vers 1325 (The Met)
+Pieter Bruegel : Les Moissonneurs (The Met), Le Triomphe de la Mort
+Puce et bactérie de la peste : CDC
+Voie lactée : ESO/S. Brunier, licence CC BY 4.0
+Ignaz Semmelweis, 1860
+
+Voix générée par IA.
+
+#EtSi #Histoire #MoyenÂge
+
+**Tags**
+et si, moyen âge, histoire, paris médiéval, vie au moyen âge, survivre au moyen âge, peste noire, 1300, idées reçues, vulgarisation
+
+**Commentaire à épingler**
+Tu tiendrais combien de temps, toi ? 👇
+
+## 7. Short : le Moyen Âge
+
+**Titre**
+Tu te réveilles à Paris en l'an 1300 🐷 #shorts
+
+**Description**
+En pyjama, sans téléphone, et avec des cochons partout. Un prince en est même mort. La suite est dans la vidéo complète.
+Images : Charles Marville, vers 1868 (The Met). Très Riches Heures, vers 1485.
+Voix générée par IA.
+
+#EtSi #Histoire #MoyenÂge
+
+**Vidéo associée** : choisir la vidéo 6.
+
+**Commentaire à épingler**
+Le pire : pas de café, ou pas de toilettes ? 👇

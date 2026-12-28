@@ -18,6 +18,7 @@ const banned = new Set();
 let isOpen = false; // ouvert par « Lancer ma salle d'attente », fermé au lancement d'un jeu
 let questionText = store.get('questions', DEFAULT_QUESTIONS);
 let useBank = store.get('useBank', true);
+let useOnline = store.get('useOnline', true);
 let wordText = store.get('words', DEFAULT_WORDS);
 
 /* ---------- Joueurs ---------- */
@@ -272,8 +273,8 @@ const quizLength = () => Math.min(100, Math.max(1, Math.round(Number($('length')
 
 // Tout ce qui peut sortir pour le thème choisi : tes questions, puis la réserve de bank.js.
 function questionPool(theme) {
-  const all = [...parseQuestions(questionText), ...(useBank ? [...bankQuestions(), ...logicQuestions()] : [])];
-  const unique = [...new Map(all.reverse().map(x => [x.q, x])).values()]; // en cas de doublon, ta version gagne
+  const all = [...parseQuestions(questionText), ...(useBank ? [...bankQuestions(), ...logicQuestions(), ...OPENQUIZZDB] : []), ...(useOnline ? onlineQuestions : [])];
+  const unique = [...new Map(all.reverse().map(x => [plain(x.q).replace(/[^A-Z0-9+×−-]+/g, ' ').trim(), x])).values()]; // en cas de doublon, ta version gagne
   return unique.filter(x => theme === 'MIX' || x.theme === theme);
 }
 
@@ -294,7 +295,7 @@ function draftQuestions() {
         left = mine.filter(x => !chosen.includes(x));
       }
       const kinds = [...new Set(left.map(x => x.kind))];
-      const weights = kinds.map(k => (k ? 1 : 6) / (1 + (k ? 4 : 1) * (used[k] || 0)));
+      const weights = kinds.map(k => (!k ? 6 : k.startsWith('oqdb ') ? .25 : 1) / (1 + (k ? 4 : 1) * (used[k] || 0)));
       let dice = Math.random() * weights.reduce((a, b) => a + b, 0), k = 0;
       while (k < kinds.length - 1 && (dice -= weights[k]) > 0) k++;
       const options = left.filter(x => x.kind === kinds[k]);
@@ -429,6 +430,7 @@ function showRoom() {
   stage.hidden = true;
   $('room').hidden = false;
   setOpen(true);
+  if (useOnline) loadOnline();
 }
 
 function showResult(title, results) {
@@ -484,7 +486,7 @@ $('board').onclick = e => {
 $('zero').onclick = () => { if (confirm('Remettre tous les scores à zéro ?')) { players.forEach(p => { p.score = 0; }); refreshPlayers(); } };
 $('clear').onclick = () => { if (confirm('Vider la salle d\'attente ? Tous les joueurs et leurs scores seront retirés.')) { players.clear(); banned.clear(); refreshPlayers(); } };
 
-$('edit').onclick = () => { $('qText').value = questionText; $('wText').value = wordText; $('useBank').checked = useBank; $('editError').textContent = ''; $('editor').showModal(); };
+$('edit').onclick = () => { $('qText').value = questionText; $('wText').value = wordText; $('useBank').checked = useBank; $('useOnline').checked = useOnline; $('editError').textContent = ''; $('editor').showModal(); };
 $('defaults').onclick = () => { $('qText').value = DEFAULT_QUESTIONS; $('wText').value = DEFAULT_WORDS; };
 $('save').onclick = () => {
   try {
@@ -493,6 +495,8 @@ $('save').onclick = () => {
   questionText = $('qText').value; wordText = $('wText').value;
   store.set('questions', questionText); store.set('words', wordText);
   useBank = $('useBank').checked; store.set('useBank', useBank);
+  useOnline = $('useOnline').checked; store.set('useOnline', useOnline);
+  if (useOnline) loadOnline(); else $('onlineStatus').textContent = '';
   $('editor').close();
 };
 

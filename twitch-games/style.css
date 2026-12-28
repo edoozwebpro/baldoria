@@ -147,3 +147,5 @@ legend{font-weight:800;padding:0 .3em}
 .worth{display:flex;flex-wrap:wrap;gap:.2rem .7rem;align-items:baseline;font-size:1.15rem;font-weight:600}
 .worth b{font:400 1.7rem/1 var(--display);color:var(--red);margin-right:.5rem}
 .worth span{font-weight:400}
+#onlineStatus,.credits{font-size:.9rem}
+.credits a{color:inherit}

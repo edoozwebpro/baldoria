@@ -25,3 +25,5 @@ Des mini-jeux pour le chat Twitch. Indépendant du site Baldoria : rien à insta
 - Le thème (culture, logique) et le niveau du quiz se règlent dans la salle d'attente.
 - `bank.js` contient la grande réserve de questions ; elle se désactive dans « Questions et mots ».
 - Les questions déjà posées sont retenues d'un live à l'autre et ne reviennent qu'une fois la réserve épuisée.
+- `openquizzdb.js` : questions d'[OpenQuizzDB.org](https://www.openquizzdb.org), sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr) (sélection, niveaux ajoutés). Ce fichier garde cette licence.
+- `online.js` : questions chargées en direct depuis [QuizzAPI](https://quizzapi.fr) à l'ouverture de la salle d'attente. Sans connexion, le jeu utilise ses propres questions.

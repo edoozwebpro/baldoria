@@ -42,6 +42,7 @@
             <label>Nombre de questions <input id="length" type="number" min="1" max="100" value="8" required></label>
             <label>Thème <select id="theme"><option value="MIX">Culture et logique</option><option value="CULTURE">Culture générale</option><option value="LOGIQUE">Logique</option></select></label>
             <label>Niveau <select id="level"><option value="MIX">De facile à difficile</option><option value="FACILE">Facile</option><option value="MOYEN">Moyen</option><option value="DIFFICILE">Difficile</option></select></label>
+            <p id="onlineStatus" role="status"></p>
           </fieldset>
           <p id="notice" role="alert"></p>
           <button class="primary big">Lancer la partie</button>
@@ -82,10 +83,12 @@
       <code>Question | bonne | fausse | fausse | fausse | explication (facultative)</code><br>
       Un titre comme <code># Logique / Moyen</code> range les questions qui suivent. Thèmes : Culture, Logique. Niveaux : Facile, Moyen, Difficile.</label>
     <textarea id="qText" rows="11" spellcheck="false"></textarea>
-    <label><input type="checkbox" id="useBank"> Ajouter la grande réserve (capitales, films, jeux vidéo, logique calculée…)</label>
+    <label><input type="checkbox" id="useBank"> Ajouter la grande réserve (capitales, films, jeux vidéo, logique calculée, OpenQuizzDB…)</label>
+    <label><input type="checkbox" id="useOnline"> Ajouter des questions en ligne (QuizzAPI)</label>
     <label for="wText">Mots mélangés : un mot par ligne (4 à 14 lettres)</label>
     <textarea id="wText" rows="6" spellcheck="false"></textarea>
     <p id="editError" role="alert"></p>
+    <p class="credits">Certaines questions viennent d'<a href="https://www.openquizzdb.org" target="_blank" rel="noopener">OpenQuizzDB.org</a>, sous licence <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a> (sélection, niveaux ajoutés), et de <a href="https://quizzapi.fr" target="_blank" rel="noopener">QuizzAPI</a>.</p>
     <div class="row">
       <button id="save" type="button">Enregistrer</button>
       <button id="defaults" type="button">Remettre la liste d'origine</button>
@@ -95,6 +98,8 @@
 </dialog>
 <script src="content.js"></script>
 <script src="bank.js"></script>
+<script src="openquizzdb.js"></script>
+<script src="online.js"></script>
 <script src="twitch.js"></script>
 <script src="app.js"></script>
 </body>

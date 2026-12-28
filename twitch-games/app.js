@@ -22,10 +22,10 @@ let wordText = store.get('words', DEFAULT_WORDS);
 
 /* ---------- Joueurs ---------- */
 const dot = p => `<i class="dot" style="background:${p.color}"></i>`;
-const chip = p => `<span class="chip">${dot(p)}<span>${esc(p.name)}</span></span>`;
+const chip = (p, before = '') => `<span class="chip">${dot(p)}<span>${before}${esc(p.name)}</span></span>`;
 
-function chips(list, max) {
-  return `<div class="chips">${list.slice(0, max).map(chip).join('')}${list.length > max ? `<span class="chip">+${list.length - max}</span>` : ''}</div>`;
+function chips(list, max, label = () => '') {
+  return `<div class="chips">${list.slice(0, max).map((p, k) => chip(p, label(p, k))).join('')}${list.length > max ? `<span class="chip">+${list.length - max}</span>` : ''}</div>`;
 }
 
 function addPlayer(msg, bot = false) {
@@ -246,12 +246,9 @@ async function runRace() {
 
 /* ---------- Jeu 3 : Quiz ---------- */
 const LEVELS = { FACILE: { name: 'Facile', points: 20 }, MOYEN: { name: 'Moyen', points: 30 }, DIFFICILE: { name: 'Difficile', points: 40 } };
-// Copier sur le tchat coûte cher : le maximum pendant quelques secondes (lecture, retard du stream), puis ça baisse jusqu'au quart.
-const FULL_POINTS_SECONDS = 6;
-function speedPoints(max, elapsed, seconds) {
-  const late = Math.min(1, Math.max(0, (elapsed - FULL_POINTS_SECONDS) / (seconds - FULL_POINTS_SECONDS)));
-  return Math.round(max * (1 - .75 * late));
-}
+// Points selon la place parmi les bonnes réponses : 10 % de moins par place, jamais sous le quart.
+const placePoints = (max, place) => Math.round(max * Math.max(.25, 1 - .1 * (place - 1)));
+const ordinal = n => n === 1 ? '1er' : n + 'e';
 const THEMES = { CULTURE: 'Culture générale', LOGIQUE: 'Logique' };
 
 function parseQuestions(text) {
@@ -323,13 +320,11 @@ async function runQuiz() {
   for (const [i, item] of list.entries()) {
     const { name: levelName, points } = LEVELS[item.level];
     const options = shuffle(item.all.map((text, k) => ({ text, good: k === 0 })));
-    const answers = new Map(), worth = new Map(); // réponse, et points qu'elle vaut si elle est juste
+    const answers = new Map(); // dans l'ordre d'arrivée
     const seconds = Math.max(item.theme === 'LOGIQUE' ? 35 : 25, delay());
-    const started = performance.now();
-    const value = () => speedPoints(points, (performance.now() - started) / 1000, seconds);
     const head = `<p class="tags"><span class="tag ${item.level.toLowerCase()}">${levelName}, jusqu'à ${points} points</span><span class="tag">${THEMES[item.theme]}</span><span>Question ${i + 1} sur ${list.length}</span></p>`;
-    stage.innerHTML = `${head}<p class="lead">Écris A, B, C ou D : ta première réponse compte, et plus tu es rapide, plus tu gagnes. <b id="answered"></b></p>
-      <p class="worth">Une bonne réponse vaut <b id="worth">${points}</b> points</p>
+    stage.innerHTML = `${head}<p class="lead">Écris A, B, C ou D : seule ta première réponse compte. <b id="answered"></b></p>
+      <p class="worth">${[1, 2, 3].map(n => `${ordinal(n)} à trouver : <b>${placePoints(points, n)}</b>`).join(' ')} <span>puis de moins en moins, minimum ${placePoints(points, 99)}</span></p>
       <h2>${esc(item.q)}</h2><div class="answers">${options.map((o, k) =>
         `<div class="answer"><b>${'ABCD'[k]}</b><span>${esc(o.text)}</span></div>`).join('')}</div>`;
     const showCount = () => { $('answered').textContent = `${answers.size} sur ${players.size} ont répondu (${percent(answers.size, players.size)} %).`; };
@@ -337,18 +332,18 @@ async function runQuiz() {
     // 25 s minimum : Twitch bloque un message identique renvoyé en moins de 30 s.
     await collect(seconds, 'Réponses', (p, text) => {
       const v = pick(text, 'ABCD');
-      if (v && !answers.has(p)) { answers.set(p, v); worth.set(p, value()); showCount(); }
-    }, { until: () => players.size > 0 && answers.size >= players.size, button: 'Voir la réponse', tick: () => { $('worth').textContent = value(); } });
+      if (v && !answers.has(p)) { answers.set(p, v); showCount(); }
+    }, { until: () => players.size > 0 && answers.size >= players.size, button: 'Voir la réponse' });
 
     const right = 'ABCD'[options.findIndex(o => o.good)];
     const voters = present([...answers.keys()]);
     const winners = voters.filter(p => answers.get(p) === right);
     const losers = voters.filter(p => answers.get(p) !== right);
     const silent = [...players.values()].filter(p => !answers.has(p));
-    const gains = new Map(winners.map(p => [p, worth.get(p)]));
+    const gains = new Map(winners.map((p, k) => [p, placePoints(points, k + 1)]));
     gains.forEach((n, p) => { award(p, n); totals.set(p, (totals.get(p) || 0) + n); });
 
-    const group = (cls, title, people) => `<section class="group ${cls}"><h3>${title} : ${people.length}</h3>${chips(people, 18)}</section>`;
+    const group = (cls, title, people, label) => `<section class="group ${cls}"><h3>${title} : ${people.length}</h3>${chips(people, 18, label)}</section>`;
     const ranked = [...players.values()].sort((x, y) => y.score - x.score).slice(0, 6);
     stage.innerHTML = `${head}<h2 class="small">${esc(item.q)}</h2>
       <div class="answers reveal">${options.map((o, k) => {
@@ -357,12 +352,12 @@ async function runQuiz() {
       }).join('')}</div>
       ${item.why ? `<p class="lead">${esc(item.why)}</p>` : ''}
       <div class="review">
-        <div>${group('right', 'Ont juste', winners)}${group('wrong', 'Ont faux', losers)}${silent.length ? group('silent', 'Sans réponse', silent) : ''}</div>
+        <div>${group('right', 'Ont juste', winners, (p, k) => `${ordinal(k + 1)} `)}${group('wrong', 'Ont faux', losers)}${silent.length ? group('silent', 'Sans réponse', silent) : ''}</div>
         <section class="group"><h3>Classement</h3><ol class="live">${ranked.map((p, k) =>
           `<li><b>${k + 1}</b>${dot(p)}<span>${esc(p.name)}</span>${gains.has(p) ? `<em>+${gains.get(p)}</em>` : ''}<strong>${p.score}</strong></li>`).join('')}</ol></section>
       </div>`;
     const last = i + 1 === list.length;
-    await waitForClick(winners.length ? `Le plus rapide : ${winners[0].name}` : "Personne n'a trouvé", last ? 'Voir le podium' : 'Question suivante');
+    await waitForClick(winners.length ? `Premier à trouver : ${winners[0].name}` : "Personne n'a trouvé", last ? 'Voir le podium' : 'Question suivante');
   }
   const results = [...totals].map(([p, points]) => ({ p, points })).sort((a, b) => b.points - a.points);
   results.paid = true; // les points ont déjà été donnés après chaque question

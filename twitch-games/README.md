@@ -13,7 +13,7 @@ Des mini-jeux pour le chat Twitch. Indépendant du site Baldoria : rien à insta
 | --- | --- | --- |
 | Plancher piégé | A à F | 50 au dernier debout |
 | La course | 1, 2 ou 3 | 50 / 30 / 15 |
-| Le quiz | A, B, C ou D | Facile 20, moyen 30, difficile 40 ; après 6 s, les points baissent jusqu'au quart |
+| Le quiz | A, B, C ou D | Facile 20, moyen 30, difficile 40 pour le premier à trouver, puis 10 % de moins par place (minimum le quart) |
 | Mot mélangé | le mot | 20 au premier |
 
 « Ajouter 10 faux joueurs » permet d'essayer sans être en live.

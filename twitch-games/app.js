@@ -245,7 +245,13 @@ async function runRace() {
 }
 
 /* ---------- Jeu 3 : Quiz ---------- */
-const LEVELS = { FACILE: { name: 'Facile', points: 10 }, MOYEN: { name: 'Moyen', points: 15 }, DIFFICILE: { name: 'Difficile', points: 20 } };
+const LEVELS = { FACILE: { name: 'Facile', points: 20 }, MOYEN: { name: 'Moyen', points: 30 }, DIFFICILE: { name: 'Difficile', points: 40 } };
+// Copier sur le tchat coûte cher : le maximum pendant quelques secondes (lecture, retard du stream), puis ça baisse jusqu'au quart.
+const FULL_POINTS_SECONDS = 6;
+function speedPoints(max, elapsed, seconds) {
+  const late = Math.min(1, Math.max(0, (elapsed - FULL_POINTS_SECONDS) / (seconds - FULL_POINTS_SECONDS)));
+  return Math.round(max * (1 - .75 * late));
+}
 const THEMES = { CULTURE: 'Culture générale', LOGIQUE: 'Logique' };
 
 function parseQuestions(text) {
@@ -317,25 +323,29 @@ async function runQuiz() {
   for (const [i, item] of list.entries()) {
     const { name: levelName, points } = LEVELS[item.level];
     const options = shuffle(item.all.map((text, k) => ({ text, good: k === 0 })));
-    const answers = new Map();
-    const head = `<p class="tags"><span class="tag ${item.level.toLowerCase()}">${levelName}, ${points} points</span><span class="tag">${THEMES[item.theme]}</span><span>Question ${i + 1} sur ${list.length}</span></p>`;
-    stage.innerHTML = `${head}<p class="lead">Écris A, B, C ou D : ta première réponse compte. <b id="answered"></b></p>
+    const answers = new Map(), worth = new Map(); // réponse, et points qu'elle vaut si elle est juste
+    const seconds = Math.max(item.theme === 'LOGIQUE' ? 35 : 25, delay());
+    const started = performance.now();
+    const value = () => speedPoints(points, (performance.now() - started) / 1000, seconds);
+    const head = `<p class="tags"><span class="tag ${item.level.toLowerCase()}">${levelName}, jusqu'à ${points} points</span><span class="tag">${THEMES[item.theme]}</span><span>Question ${i + 1} sur ${list.length}</span></p>`;
+    stage.innerHTML = `${head}<p class="lead">Écris A, B, C ou D : ta première réponse compte, et plus tu es rapide, plus tu gagnes. <b id="answered"></b></p>
+      <p class="worth">Une bonne réponse vaut <b id="worth">${points}</b> points</p>
       <h2>${esc(item.q)}</h2><div class="answers">${options.map((o, k) =>
         `<div class="answer"><b>${'ABCD'[k]}</b><span>${esc(o.text)}</span></div>`).join('')}</div>`;
     const showCount = () => { $('answered').textContent = `${answers.size} sur ${players.size} ont répondu (${percent(answers.size, players.size)} %).`; };
     showCount();
     // 25 s minimum : Twitch bloque un message identique renvoyé en moins de 30 s.
-    await collect(Math.max(item.theme === 'LOGIQUE' ? 35 : 25, delay()), 'Réponses', (p, text) => {
+    await collect(seconds, 'Réponses', (p, text) => {
       const v = pick(text, 'ABCD');
-      if (v && !answers.has(p)) { answers.set(p, v); showCount(); }
-    }, { until: () => players.size > 0 && answers.size >= players.size, button: 'Voir la réponse' });
+      if (v && !answers.has(p)) { answers.set(p, v); worth.set(p, value()); showCount(); }
+    }, { until: () => players.size > 0 && answers.size >= players.size, button: 'Voir la réponse', tick: () => { $('worth').textContent = value(); } });
 
     const right = 'ABCD'[options.findIndex(o => o.good)];
     const voters = present([...answers.keys()]);
     const winners = voters.filter(p => answers.get(p) === right);
     const losers = voters.filter(p => answers.get(p) !== right);
     const silent = [...players.values()].filter(p => !answers.has(p));
-    const gains = new Map(winners.map((p, k) => [p, points + (k === 0 ? 5 : 0)]));
+    const gains = new Map(winners.map(p => [p, worth.get(p)]));
     gains.forEach((n, p) => { award(p, n); totals.set(p, (totals.get(p) || 0) + n); });
 
     const group = (cls, title, people) => `<section class="group ${cls}"><h3>${title} : ${people.length}</h3>${chips(people, 18)}</section>`;

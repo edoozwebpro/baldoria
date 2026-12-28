@@ -144,3 +144,5 @@ legend{font-weight:800;padding:0 .3em}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.zone.fall{animation:none;opacity:.25}}
 .about{display:block}
 .pickGame input:not(:checked)+span .about{display:none}
+.worth{font-size:1.3rem;font-weight:600}
+.worth b{font:400 2rem/1 var(--display);color:var(--red);font-variant-numeric:tabular-nums}

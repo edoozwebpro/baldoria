@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { C, HALF, BEGIN, place, frame } from './circuits.js';
 import { eau, water, rnd, pick } from './style.js';
-import { rockery, rockMaterial, settle, plants, flows, panorama, PANO_GLSL } from './nature.js';
+import { rockery, rockMaterial, settle, plants, flows, panorama, PANO_GLSL, bodies } from './nature.js';
 import { THEMES } from './mondes.js';
 import { T } from './images.js';
 import CELLS from '../images/banquise.json'; import bearBytes from '../images/ours.bin';
@@ -55,8 +55,7 @@ export function banquise(scene) {
   for (let i = flora.length - 1; i > 0; i--) { const j = floor(rnd(0, i + 1)); [flora[i], flora[j]] = [flora[j], flora[i]]; } const life = plants(scene, flora, { map: T.banquiseElements, cells: CELLS, cols: 3, rows: 2, light: [.94, .95, 1.03] }), all = flora.length;
 
   // Ours polaires, en volume
-  const buf = bearBytes.buffer, o = bearBytes.byteOffset, N = 1302, pos = new Float32Array(new Int16Array(buf.slice(o, o + N * 6))).map(x => x / 60000), uv = new Float32Array(N * 2), g = new THREE.BufferGeometry(); for (let i = 0; i < N; i++) { uv[i * 2] = (2 + pos[i * 3] + .5) / 3; uv[i * 2 + 1] = (pos[i * 3 + 1] + 1.5) / 2; }
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf.slice(o + N * 6, o + N * 6 + 15600)), 1)); g.computeVertexNormals();
+  const [g] = bodies(bearBytes, [[2, 1302, 7800]], 3, 2);
   const herd = new THREE.InstancedMesh(g, bearMat, bears.length); herd.frustumCulled = false; scene.add(herd);
 
   // Cascades de glace

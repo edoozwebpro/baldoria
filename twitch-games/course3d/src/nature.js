@@ -51,32 +51,35 @@ export function flows(cliffs, falls, level) {
 export const panorama = L => ({ far: { value: T[L.image] }, high: { value: new THREE.Color(L.haut) }, box: { value: new THREE.Vector4(L.fois, L.decale, L.bas, L.taille) }, melt: { value: L.fondu || .6 } });
 export const PANO_GLSL = `uniform sampler2D far; uniform vec3 high; uniform vec4 box; uniform float melt;
   vec3 pano(vec3 n){ float v = (degrees(asin(clamp(n.y, -1., 1.))) - box.z) / box.w, w = v < 1. ? v : 2. - v; return mix(textureLod(far, vec2(box.y - atan(n.x, n.z) / 6.28318 * box.x, clamp(w, 0., 1.)), 0.).rgb, high, smoothstep(1., 1. + melt, v)); }`;
+// Le vide de l'espace : la nébuleuse se replie en miroir vers le haut et le bas, avec des étoiles nettes par-dessus
+const NIGHT = `float e = degrees(asin(n.y)), v = abs(mod((e - box.z) / box.w + 1., 2.) - 1.), far1 = smoothstep(48., 78., abs(e)); vec3 k = mix(textureLod(far, vec2(box.y - atan(n.x, n.z) / 6.28318 * box.x, v), 0.).rgb, high, far1);
+        vec3 c = floor(n * 95.), f = fract(n * 95.) - .5; float h = fract(sin(dot(c, vec3(12.9, 78.2, 37.7))) * 43758.5); k += step(.985, h) * smoothstep(.16, .0, length(f)) * (.6 + .4 * sin(time * 2. + h * 900.)) * vec3(.9, .92, 1.);`;
 export function horizon(scene, t) {
   const L = t.lointain, m = new THREE.Mesh(new THREE.SphereGeometry(2600, 32, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { time: { value: 0 }, mist: { value: new THREE.Color(t.brume[0]) }, ...panorama(L) },
     vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform vec3 mist; varying vec3 p;
+    fragmentShader: `uniform vec3 mist; uniform float time; varying vec3 p;
       ${PANO_GLSL}
-      void main(){ vec3 n = normalize(p); float v = (degrees(asin(n.y)) - box.z) / box.w;
-        vec3 k = mix(mist, pano(n), smoothstep(.0, .22, v)); gl_FragColor = vec4(k, 1.);
+      void main(){ vec3 n = normalize(p); ${L.vide ? '' : 'float v = (degrees(asin(n.y)) - box.z) / box.w;'}
+        ${L.vide ? NIGHT : 'vec3 k = mix(mist, pano(n), smoothstep(.0, .22, v));'} gl_FragColor = vec4(k, 1.);
         #include <colorspace_fragment>
       }` })); m.renderOrder = -10; m.frustumCulled = false; scene.add(m); return m;
 }
 
 /* ---------- Plantes et objets découpés dans les photos : toujours tournés vers la caméra ---------- */
-export function plants(scene, items, { map, cells, cols = 4, rows = 4, light = [1, 1, 1], glow = 0, flap = false }) { // « glow » : ce qui est jaune brille ; « flap » : les ailes battent
+export function plants(scene, items, { map, cells, cols = 4, rows = 4, light = [1, 1, 1], glow = 0, flap = false, cell = 512, plat = false, haze = true }) { // « glow » : ce qui est jaune brille ; « flap » : les ailes battent
   const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1, flap ? 8 : 1, 6).translate(0, .5, 0); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
-  const a = new Float32Array(items.length * 4), b = new Float32Array(items.length * 4); items.forEach((o, i) => { const [cell] = cells[o.type]; a.set([o.x, o.y, o.z, o.s], i * 4); b.set([cell, i % 2 ? 1 : -1, o.sway || 0, rnd(.82, 1.12)], i * 4); });
+  const a = new Float32Array(items.length * 4), b = new Float32Array(items.length * 4); items.forEach((o, i) => { const [cell] = cells[o.type]; a.set([o.x, o.y, o.z, o.s], i * 4); b.set([cell, o.dir || (i % 2 ? 1 : -1), o.sway || 0, rnd(.82, 1.12)], i * 4); });
   g.setAttribute('at', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('kind', new THREE.InstancedBufferAttribute(b, 4)); g.instanceCount = items.length;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    alphaToCoverage: true, fog: true, side: THREE.DoubleSide, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...eau, map: { value: map }, light: { value: new THREE.Vector3(...light) }, glow: { value: glow } },
+    alphaToCoverage: true, fog: haze, side: THREE.DoubleSide, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...eau, map: { value: map }, light: { value: new THREE.Vector3(...light) }, glow: { value: glow } },
     vertexShader: `attribute vec4 at, kind; uniform float time; varying vec2 vUv; varying vec3 vWater; varying float shade;
       #include <fog_pars_vertex>
       void main(){
         vec3 to = normalize(cameraPosition - at.xyz), side = normalize(cross(vec3(0., 1., 0.), to)), up = normalize(mix(vec3(0., 1., 0.), cross(to, side), .4)); float h = uv.y, w = h * h * max(kind.z, 0.);
         vec3 p = at.xyz + side * (position.x * kind.y * at.w + w * at.w * .13 * sin(time * 1.1 + at.x * .3 + at.z * .2 + h * 2.)) + up * ((h - .06) * at.w) + vec3(0., max(0., sin(time * 5.5 + at.x * 2.3 + at.z)) * max(-kind.z, 0.), 0.);${flap ? `
         float beat = sin(time * 9. + kind.w * 90.); p += up * (abs(position.x) * at.w * .75 * beat) - side * (position.x * kind.y * at.w * .22 * abs(beat));` : ''}
-        vUv = (vec2(mod(kind.x, ${cols}.), ${rows - 1}. - floor(kind.x / ${cols}.)) + uv) / vec2(${cols}., ${rows}.); vWater = p; shade = kind.w * mix(.62, 1.08, smoothstep(0., .6, h));
+        vUv = (vec2(mod(kind.x, ${cols}.), ${rows - 1}. - floor(kind.x / ${cols}.)) + uv) / vec2(${cols}., ${rows}.); vWater = p; shade = ${plat ? '1.' : 'kind.w * mix(.62, 1.08, smoothstep(0., .6, h))'};
         vec4 mvPosition = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
@@ -84,7 +87,7 @@ export function plants(scene, items, { map, cells, cols = 4, rows = 4, light = [
       ${WATER_GLSL}
       #include <common>
       #include <fog_pars_fragment>
-      void main(){ vec4 k = texture2D(map, vUv); float d = max(length(dFdx(vUv)), length(dFdy(vUv))) * ${cols * 512}., a = k.a * (1. + .3 * max(0., log2(max(d, 1.)))); a = clamp((a - .5) / max(fwidth(a), .02) + .5, 0., 1.); if (a < .02) discard;
+      void main(){ vec4 k = texture2D(map, vUv); float d = max(length(dFdx(vUv)), length(dFdy(vUv))) * ${cols * cell}., a = k.a * (1. + .3 * max(0., log2(max(d, 1.)))); a = clamp((a - .5) / max(fwidth(a), .02) + .5, 0., 1.); if (a < .02) discard;
         gl_FragColor = vec4(k.rgb * shade * (light * 1.12 + .7 * teinte * caustic(vWater)), a); gl_FragColor.rgb = mix(gl_FragColor.rgb, k.rgb * 1.9, glow * smoothstep(.16, .42, k.g - k.b));
         #include <fog_fragment>
       }` })); m.frustumCulled = false; scene.add(m); m.userData.all = items.length; return m;
@@ -108,4 +111,14 @@ export function mist(scene, smokes, { gain = [1.15, .95, .95], plus = [.12, .03,
         gl_FragColor = vec4(${gris ? 'vec3(dot(k.rgb, vec3(.33)))' : 'k.rgb'} * gain + plus, k.a * a);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, .45 * smoothstep(fogNear, fogFar, vFogDepth));
       }` })); smoke.frustumCulled = false; smoke.renderOrder = 2; scene.add(smoke); return smoke;
+}
+
+/* ---------- Corps en volume tirés des photos : un seul bloc fermé, l'image projetée dessus ---------- */
+// « list » : [case dans la planche, nombre de points, nombre d'indices]
+export function bodies(bytes, list, cols, rows) {
+  let at = bytes.byteOffset; return list.map(([cell, n, m]) => {
+    const pos = new Float32Array(new Int16Array(bytes.buffer.slice(at, at + n * 6))).map(x => x / 60000); at += n * 6; const index = new Uint16Array(bytes.buffer.slice(at, at + m * 2)); at += m * 2;
+    const uv = new Float32Array(n * 2), g = new THREE.BufferGeometry(); for (let i = 0; i < n; i++) { uv[i * 2] = (cell % cols + pos[i * 3] + .5) / cols; uv[i * 2 + 1] = (rows - 1 - floor(cell / cols) + pos[i * 3 + 1] + .5) / rows; }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.computeVertexNormals(); return g;
+  });
 }

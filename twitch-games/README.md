@@ -29,7 +29,7 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 `course.html`, à ouvrir par double-clic. Les viewers écrivent `!play`, `!play 5` ou `!play jaune` (100 coureurs au maximum), puis tout se joue seul en deux minutes environ.
 - Six circuits : Minou-Ville, Volcan Griffu, Banquise Polaire, Grand Bleu, Manoir Hanté, Station Croquette.
 - Trois formats : Grand Prix de 6 courses, Grand Prix de 3 courses au hasard, ou une seule course au choix. Points par place : 25, 22, 20, 18, 16, 15… puis 1 pour tous les autres. Un Grand Prix en cours est repris si la page est rouverte.
-- Grand Bleu, Volcan Griffu, Banquise Polaire et Manoir Hanté sont en version réaliste ; les deux autres circuits sont en bande dessinée.
+- Grand Bleu, Volcan Griffu, Banquise Polaire, Manoir Hanté et Station Croquette sont en version réaliste ; Minou-Ville est en bande dessinée.
 - Caméra : automatique, ou libre avec la touche C. En libre : ZQSD pour bouger, clic droit pour tourner, A et E pour descendre et monter, Maj pour aller plus vite, R pour revenir sur la course.
 - Événements surprises toutes les 10 secondes environ, ou avec le bouton.
 - Subs, subs offerts et bits donnent un boost, limité à 10 secondes par joueur et par course. À décocher si la course fait gagner un vrai lot.
@@ -39,4 +39,4 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 
 Les sources sont dans `course3d/src` : `circuits.js` (tracés et obstacles), `simulation.js` (règles), `parcours.js` (piste en 3D), `mondes.js` et `ville.js` (décors), `style.js` (rendu bande dessinée). Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT.
 
-Images des circuits réalistes (`course3d/images`) : sable et rochers de [Poly Haven](https://polyhaven.com) (domaine public, CC0), lave de [ambientCG](https://ambientcg.com) (CC0) ; coraux, plantes, animaux et fond au loin créés avec ChatGPT. Le code est dans `images.js`, `nature.js` (outils communs), `recif.js`, `volcan.js`, `banquise.js` et `manoir.js`.
+Images des circuits réalistes (`course3d/images`) : sable et rochers de [Poly Haven](https://polyhaven.com) (domaine public, CC0), lave de [ambientCG](https://ambientcg.com) (CC0) ; coraux, plantes, animaux et fond au loin créés avec ChatGPT. Le code est dans `images.js`, `nature.js` (outils communs), `recif.js`, `volcan.js`, `banquise.js`, `manoir.js` et `espace.js`.

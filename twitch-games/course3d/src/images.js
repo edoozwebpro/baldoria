@@ -5,6 +5,7 @@ import sable from '../images/sable.webp'; import sableRelief from '../images/sab
 import lave from '../images/lave.webp'; import fumee from '../images/fumee.webp'; import volcanPlantes from '../images/volcan_plantes.webp'; import volcanLointain from '../images/volcan_lointain.webp';
 import banquiseElements from '../images/banquise_elements.webp'; import banquiseLointain from '../images/banquise_lointain.webp';
 import manoirElements from '../images/manoir_elements.webp'; import manoirLointain from '../images/manoir_lointain.webp';
+import espaceElements from '../images/espace_elements.webp'; import espaceLointain from '../images/espace_lointain.webp';
 
 const { RepeatWrapping: R, MirroredRepeatWrapping: MIRROR, ClampToEdgeWrapping: CLAMP } = THREE, waiting = [];
 function load(url, { color = true, wrap = R, mips = true } = {}) {
@@ -17,6 +18,7 @@ export const T = {
   lave: load(lave), fumee: load(fumee, { wrap: CLAMP }), volcanPlantes: load(volcanPlantes, { wrap: CLAMP }), volcanLointain: load(volcanLointain, { mips: false }),
   banquiseElements: load(banquiseElements, { wrap: CLAMP }), banquiseLointain: load(banquiseLointain, { mips: false }),
   manoirElements: load(manoirElements, { wrap: CLAMP }), manoirLointain: load(manoirLointain, { mips: false }),
+  espaceElements: load(espaceElements, { wrap: CLAMP }), espaceLointain: load(espaceLointain, { mips: false }),
 };
 Object.values(T).forEach(t => { t.userData.garder = true; }); // servent à chaque passage sur le circuit
 export const pret = Promise.all(waiting);

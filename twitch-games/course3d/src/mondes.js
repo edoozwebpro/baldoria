@@ -5,6 +5,7 @@ import { recif, lagon } from './recif.js';
 import { volcan } from './volcan.js';
 import { banquise } from './banquise.js';
 import { manoir } from './manoir.js';
+import { espace } from './espace.js';
 import { horizon } from './nature.js';
 import { eau, mat, realiste, solidMat, glowMat, Kit, scatter, canvas, cyl, cone, box, ball, blob, dome, rock, rnd, pick, graine } from './style.js';
 import { buildVille } from './ville.js';
@@ -34,8 +35,8 @@ export const THEMES = {
     piste: { sol: ['#e9d3c0', '#bd9f8b'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#5a4a4c', pilier: '#6d7274', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#8a5be0', '#a67cf0'], boost: ['#ff5a1f', '#fff0d8'] }, build: manoir, flocons: ['#c8ff7a', .8, .4],
   },
   espace: {
-    ciel: ['#05020f', '#0d0730', '#2a0f66', '#0d0730'], etoiles: 2, soleil: [-.7, .45, 1, '#ffffff', 1.1], lumiere: ['#ffffff', 2.6], ambiance: ['#8fa0ff', '#ff4fc3', 1.35], brume: ['#0d0730', 400, 1600], encre: '#070214',
-    piste: { sol: ['#d3dcff', '#bcc8fa', '#ff2fa0'], motif: 'panneaux', bord: ['#00e5ff', '#1a1060'], cote: '#5b3df0', obstacles: ['#ff2fa0', '#00e5ff'], cadre: '#3a1fd0', dalles: ['#00e5ff', '#7df3ff'] }, build: espace,
+    reel: true, reflets: ['#ffe2c0', .22], lointain: { image: 'espaceLointain', vide: true, fois: 3, decale: .5, bas: -20, taille: 42, haut: '#0a0520' }, lumiere: ['#fff3e4', 3], ambiance: ['#d3ccff', '#8a4fb8', 2], brume: ['#1c0f3c', 350, 1700], encre: '#070214',
+    piste: { sol: ['#e6e0e6', '#a9a3ac'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#565a68', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#4fb8ff', '#86d3ff'], boost: ['#ff5a1f', '#fff0d8'] }, build: espace,
   },
 };
 
@@ -75,20 +76,6 @@ function sprinkle(n, d0, d1, make, z0 = BEGIN - 60, z1 = C.END + 120) { const l 
 const plain = (scene, material, y = G) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4200, 4200).rotateX(-PI / 2), material); m.position.set(0, y, C.LENGTH / 2); scene.add(m); return m; };
 const mover = (scene, n, make) => Array.from({ length: n }, (_, i) => { const g = make(i); scene.add(g); return g; });
 const beside = i => (i % 2 ? 1 : -1);
-
-/* ---------- Espace ---------- */
-function espace(scene) {
-  const planet = (x, y, z, r, colors, ring) => { const map = canvas(256, 256, (g, w, h) => { let q = 0; while (q < h) { const s = rnd(10, 34); g.fillStyle = pick(colors); g.beginPath(); g.moveTo(0, q); for (let i = 0; i <= w; i += 8) g.lineTo(i, q + sin(i / w * PI * 4 + q) * 5); g.lineTo(w, h); g.lineTo(0, h); g.fill(); q += s; } }), m = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), mat({ map, fog: false })); m.position.set(x, y, z); m.rotation.z = .4; scene.add(m); if (ring) for (const [a, b, c] of [[1.35, 1.6, ring], [1.66, 1.95, '#ffffff'], [2, 2.1, ring]]) { const q = new THREE.Mesh(new THREE.RingGeometry(r * a, r * b, 72), basic({ color: c, side: THREE.DoubleSide, fog: false })); q.rotation.set(PI / 2 - .35, .35, 0); m.add(q); q.rotation.z = 0; } return m; };
-  const all = [planet(420, 170, C.END + 900, 260, ['#ff7a1f', '#ffb52e', '#ff4f6a', '#ffd76a'], '#ff2fa0'), planet(-700, 60, C.LENGTH * .6, 190, ['#00c2d6', '#00e5ff', '#1f7fff', '#7df3ff']), planet(760, -40, C.LENGTH * .2, 170, ['#8d3dff', '#b14dff', '#5b1fd0'], '#00e5ff'), planet(-420, 300, C.END + 700, 70, ['#d3dcff', '#a8b4e8']), planet(60, -520, C.LENGTH * .5, 330, ['#ff2fa0', '#c41f8f', '#ff6fc0', '#7a1fb0'])];
-  const stone = new Kit(); stone.add(rock(.25), '#8a78d6'); stone.add(blob, '#5b49a8', .5, .55, .5, 0, 0, 0, .28); stone.add(blob, '#5b49a8', -.6, .2, .6, 0, 0, 0, .2); const rocks = scatter(scene, stone.bake(), sprinkle(230, 16, 260, () => ({ s: rnd(2, 15), y: rnd(-90, 70), tilt: rnd(0, 6) })), ['#ffffff', '#ffc9ec', '#bfeaff']);
-  const module = i => { const k = new Kit(), c = ['#ffffff', '#e4eaff', '#ffd400'][i % 3], a = ['#ff2fa0', '#00c8ff', '#5b3df0'][i % 3]; k.add(cyl(7, 7, 26, 18), c, 0, 0); for (const y of [-13, -4, 5, 13]) k.add(cyl(7.7, 7.7, 1.4, 18), a, 0, y); k.add(dome, a, 0, 13.6, 0, 0, 0, 0, 7); k.add(cyl(4, 7, 5, 18), '#5a63b0', 0, -16); k.light(cyl(3.4, 1, 6, 12), '#00e5ff', 0, -21, 0); for (let j = 0; j < 8; j++) for (const y of [0, 9]) k.light(blob, '#ffe14d', sin(j * PI / 4) * 6.8, y, cos(j * PI / 4) * 6.8, 0, 1.25); for (const d of [-1, 1]) { k.add(cyl(.6, .6, 10, 6), '#5a63b0', d * 11, 2, 0, 0, 0, PI / 2); for (let q = 0; q < 3; q++) { k.add(box, '#1f3fd0', d * (20 + q * 8), 2, 0, 0, .5, 0, 7.4, .5, 13); k.add(box, '#7df3ff', d * (20 + q * 8), 2.3, 0, 0, .5, 0, 6, .3, .7); } } k.add(cyl(.25, .25, 12, 5), '#ffffff', 0, 25); k.light(blob, '#ff2430', 0, 31, 0, 0, 1); return k.bake(); };
-  for (let i = 0; i < 3; i++) scatter(scene, module(i), sprinkle(10, 42, 90, (x, z, j) => ({ y: rnd(-24, 12), s: rnd(.8, 1.2), r: rnd(-.5, .5) }), 30 + i * 38, C.END));
-  const jet = new Kit(); for (const x of [-10, 10]) { jet.add(cyl(3, 4, 5, 14), '#5b3df0', x, 0); jet.add(cyl(4.3, 4.3, 1, 14), '#ffffff', x, -2.4); jet.light(cone(3.2, 11, 10), '#00e5ff', x, -8, 0); jet.light(cone(1.7, 7, 8), '#ffffff', x, -6, 0); } const jets = []; for (let s = BEGIN + 14; s < C.END; s += 34) { if (C.gaps.some(g => s > g.a - 5 && s < g.b + 5)) continue; place(V, s, 0, -5.6); jets.push({ x: V.x, y: V.y, z: V.z, r: frame(s).th }); }
-  scatter(scene, jet.bake(), jets);
-  const rocket = i => { const k = new Kit(), c = ['#ff2fa0', '#ffd400', '#00c8ff'][i % 3]; k.add(cyl(2.4, 2.8, 12, 14), '#ffffff', 0, 0); k.add(cone(2.4, 6, 14), c, 0, 9); k.add(blob, '#00c8ff', 0, 2.5, 2.2, 0, 0, 0, 1.3); for (let j = 0; j < 3; j++) k.add(box, c, sin(j * 2.1) * 3.4, -5, cos(j * 2.1) * 3.4, j * 2.1, .35, 0, .6, 6, 3.4); k.light(cone(2, 9, 10), '#ffd400', 0, -11, 0); const g = k.group(), h = new THREE.Group(); g.rotation.x = PI / 2; h.add(g); return h; };
-  const rockets = mover(scene, 9, rocket);
-  return { setLight(on) { rocks.forEach(m => { m.count = on ? Math.ceil(m.instanceMatrix.count / 2) : m.instanceMatrix.count; }); }, update(t, dt) { all.forEach((p, i) => { p.rotation.y = t * .02 * (i + 1); }); rockets.forEach((r, i) => { const s = (i * 170 + t * (32 + i * 3)) % (C.LENGTH + 300) - 150; place(r.position, s, beside(i) * (46 + i % 3 * 16), 14 + i % 4 * 9 + sin(t + i) * 4); r.rotation.set(-cos(t + i) * .08, frame(s).th, sin(t * .7 + i) * .3); }); } };
-}
 
 export function buildWorld(scene, id) {
   graine(7 + id.length * 13); const t = THEMES[id]; realiste(!!t.reel, t.reflets); const dome = (t.lointain ? horizon : t.reel ? lagon : sky)(scene, t), decor = t.build(scene), flakes = t.flocons && drift(scene, t.flocons); if (t.nuages) clouds(scene, t.nuages);

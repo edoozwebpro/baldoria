@@ -31,6 +31,18 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 - Un `!play` vaut pour une seule course, même dans un Grand Prix : il faut le refaire à chaque course. Écrit après le départ, il inscrit pour la suivante. Les points déjà gagnés restent au classement du Grand Prix, même en ayant raté des courses.
 - Trois formats : Grand Prix de 6 courses, Grand Prix de 3 courses au hasard, ou une seule course au choix. Points par place : 25, 22, 20, 18, 16, 15… puis 1 pour tous les autres. Un Grand Prix en cours est repris si la page est rouverte.
 - Grand Bleu, Volcan Griffu, Banquise Polaire, Manoir Hanté et Station Croquette sont en version réaliste ; Minou-Ville est en bande dessinée.
+- Chaque circuit a sa propre piste et ses propres obstacles. Les règles et les tailles sont les mêmes partout, seule l'apparence change :
+
+  | Circuit | Piste | Ce qui tourne | Ce qui se balance | Ce qui écrase | Ce qui fait rebondir |
+  | --- | --- | --- | --- | --- | --- |
+  | Minou-Ville | rue de fête foraine, confettis et marelles | sucres d'orge | maillets | boîtes de pop-corn | cupcakes |
+  | Volcan Griffu | dalles de basalte et lave | troncs brûlés | rochers | idoles de pierre | bulles de lave |
+  | Banquise Polaire | plaques de glace et neige | poissons congelés | bonshommes de neige | glaçons | manchots |
+  | Grand Bleu | cité engloutie et mosaïque | pieuvres | ancres | coffres au trésor | poissons-globes |
+  | Manoir Hanté | damier de marbre et tapis rouge | os | citrouilles | pianos hantés | chaudrons |
+  | Station Croquette | coque de vaisseau et néons | lasers | boulets aimantés | robots | bumpers de flipper |
+
+  Une piste n'utilise pas forcément tous les obstacles de son circuit.
 - Caméra automatique : elle filme la course comme à la télé. Elle repère ce qui se passe (chocs, chutes à plusieurs, `!grab`, événements, duels, dépassements, arrivée) et devine souvent un choc une ou deux secondes avant, pour être déjà en place. Entre deux actions, elle varie les plans et montre aussi ceux qu'on voit peu. Un court ralenti souligne les gros moments, et une bande commente ce qu'on voit (case « Commentaires de la caméra » pour l'enlever).
 - Clique sur un nom du classement pour suivre ce joueur, reclique pour revenir à la réalisation.
 - Quand quelqu'un offre un sub ou des bits, son chat passe à l'écran.
@@ -61,6 +73,6 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 Dans `course3d/entrainement` (avec Node, facultatif) : `apprendre.mjs` entraîne les chats, `equilibrer.mjs` mesure les chutes, `pistes.mjs` trie de nouvelles pistes. Après un changement de règles dans `simulation.js`, relancer `pistes.mjs`.
 
 ### Fichiers
-Les sources sont dans `course3d/src` : `circuits.js` (tracés, obstacles et invention des pistes), `pistes.js` (pistes gardées), `cerveau.js` (décisions des chats), `realisateur.js` (caméra automatique et commentaires), `bilan.js` (statistiques), `simulation.js` (règles et événements), `agrandir.js` (agrandissement de l'image), `forge.js` et `habit_volcan.js` (matières et obstacles du volcan), `surprises.js` (événements en 3D), `sons.js` (bruitages), `parcours.js` (piste en 3D), `mondes.js` et `ville.js` (décors), `style.js` (rendu bande dessinée). Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT. Agrandissement d'après FSR 1.0 d'AMD, licence MIT. Police [Grandstander](https://fonts.google.com/specimen/Grandstander), licence OFL (dans `course3d/police`), incluse dans la page.
+Les sources sont dans `course3d/src` : `circuits.js` (tracés, obstacles et invention des pistes), `pistes.js` (pistes gardées), `cerveau.js` (décisions des chats), `realisateur.js` (caméra automatique et commentaires), `bilan.js` (statistiques), `simulation.js` (règles et événements), `agrandir.js` (agrandissement de l'image), `forge.js` (matières et outils pour fabriquer les obstacles), `habit_ville.js`, `habit_volcan.js`, `habit_banquise.js`, `habit_ocean.js`, `habit_manoir.js` et `habit_espace.js` (piste et obstacles de chaque circuit), `surprises.js` (événements en 3D), `sons.js` (bruitages), `parcours.js` (piste en 3D), `mondes.js` et `ville.js` (décors), `style.js` (rendu bande dessinée). Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT. Agrandissement d'après FSR 1.0 d'AMD, licence MIT. Police [Grandstander](https://fonts.google.com/specimen/Grandstander), licence OFL (dans `course3d/police`), incluse dans la page.
 
 Images des circuits réalistes (`course3d/images`) : sable et rochers de [Poly Haven](https://polyhaven.com) (domaine public, CC0), lave de [ambientCG](https://ambientcg.com) (CC0) ; coraux, plantes, animaux et fond au loin créés avec ChatGPT. Le code est dans `images.js`, `nature.js` (outils communs), `recif.js`, `volcan.js`, `banquise.js`, `manoir.js` et `espace.js`.

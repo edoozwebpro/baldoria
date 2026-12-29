@@ -54,7 +54,7 @@ export const matiereBD = (plus = '') => toon({ vertexColors: true }, { ...ENTETE
 // Le sol d'un monde. « ton » reçoit s (distance), lat (côté, ou hauteur sur les flancs), genre (0 piste, 1 fourche, 2 flancs, 3 passerelle, 4 bordure), bord et remplit ton, haut (relief) et lueur.
 const CARREAUX = `
   vec3 cellules(vec2 p){ vec2 n = floor(p), f = fract(p), mg, mr; float md = 8.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(float(i), float(j)), o = .5 + .36 * sin(6.2831 * vec2(hache(n + g), hache(n + g + 17.))), r = g + o - f; float d = dot(r, r); if (d < md) { md = d; mr = r; mg = g; } }
-    md = 8.; for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) { vec2 g = mg + vec2(float(i), float(j)), o = .5 + .36 * sin(6.2831 * vec2(hache(n + g), hache(n + g + 17.))), r = g + o - f; if (dot(mr - r, mr - r) > 1e-4) md = min(md, dot(.5 * (mr + r), normalize(r - mr))); } return vec3(md, n + mg); }
+    md = 8.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = mg + vec2(float(i), float(j)), o = .5 + .36 * sin(6.2831 * vec2(hache(n + g), hache(n + g + 17.))), r = g + o - f; if (dot(mr - r, mr - r) > 1e-4) md = min(md, dot(.5 * (mr + r), normalize(r - mr))); } return vec3(md, n + mg); }
   vec4 briques(vec2 p, vec2 t){ p /= t; p.x += .5 * mod(floor(p.y), 2.); vec2 f = fract(p), e = min(f, 1. - f) * t; return vec4(min(e.x, e.y), floor(p), 0.); }`; // distance au joint, puis numéro du carreau
 export function solDe({ ton, lumiere = '', rugueux = .8, force = .5, relief = .55, flou = 0, uniforms = {}, head = '', bd = false }) {
   const o = { force, uniforms: { ...FORGE, ...uniforms }, vhead: 'attribute vec4 piste; varying vec4 vPiste;', vertex: 'vPiste = piste;', head: `varying vec4 vPiste;\n${OUTILS}\n${CARREAUX}\n${head}`,
@@ -84,7 +84,8 @@ export function tailler(geo, k = .12) {
   const g = nu(geo), p = g.attributes.position, h = (x, y, z, n) => { const s = sin(x * 12.98 + y * 78.23 + z * 37.72 + n * 9.1) * 43758.5; return s - floor(s) - .5; };
   for (let i = 0; i < p.count; i++) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)].map(q => Math.round(q * 50) / 50); p.setXYZ(i, x + h(x, y, z, 1) * k, y + h(x, y, z, 2) * k, z + h(x, y, z, 3) * k); } g.computeVertexNormals(); return g;
 }
-export function bloc(w, h, d, c = .3) { // un pavé aux arêtes cassées, centré
+export function bloc(w, h, d, c = .3) { // un pavé aux arêtes cassées, centré (trop fines pour se voir : un simple pavé, cinq fois plus léger)
+  if (c <= .06) return facettes(new THREE.BoxGeometry(w, h, d));
   const s = new THREE.Shape(), x = w / 2 - c, y = h / 2 - c, k = c * .8; s.moveTo(-x + k, -y); for (const [a, b] of [[x - k, -y], [x, -y + k], [x, y - k], [x - k, y], [-x + k, y], [-x, y - k], [-x, -y + k]]) s.lineTo(a, b);
   return facettes(new THREE.ExtrudeGeometry(s, { depth: d - c * 2, bevelEnabled: true, bevelSize: c, bevelThickness: c, bevelSegments: 1 }).translate(0, 0, -d / 2 + c));
 }
@@ -102,7 +103,7 @@ export function torsade(L, r, tours, bandes, n = 24) { // un bâton le long de z
 }
 function lisser(g, r) { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) if (abs(n.getZ(i)) < .5) { const x = p.getX(i), y = p.getY(i), d = Math.hypot(x, y) || 1; n.setXYZ(i, x / d, y / d, 0); } }
 export const rayures = (g, ...couleurs) => (x, y, z, i) => couleurs[g.userData.rang[floor(i / 3)] % couleurs.length];
-export const chaine = (k, x, haut, bas, couleur, genre = 1.25, r = .5) => { const n = max(1, Math.round((haut - bas) / (r * 2.04))); for (let i = 0; i < n; i++) k.add(new THREE.TorusGeometry(r, r * .3, 5, 9), couleur, [x, haut - (i + .5) * (haut - bas) / n, 0], [0, i % 2 * PI / 2, 0], [1, 1.45, 1], genre); return k; };
+export const chaine = (k, x, haut, bas, couleur, genre = 1.25, r = .5) => { const n = max(1, Math.round((haut - bas) / (r * 2.3))); for (let i = 0; i < n; i++) k.add(new THREE.TorusGeometry(r, r * .3, 4, 8), couleur, [x, haut - (i + .5) * (haut - bas) / n, 0], [0, i % 2 * PI / 2, 0], [1, 1.6, 1], genre); return k; };
 export const une = f => { let v; return (...a) => v ||= f(...a); }; // fabriqué une seule fois, puis réutilisé
 // Une enseigne : le texte seul, sur fond transparent, visible des deux côtés.
 export function enseigne(texte, { couleurs, contour, police = 'italic 800', taille = 158, w = 31, h = 5.45, y, z, eclat = 1.1 }) {

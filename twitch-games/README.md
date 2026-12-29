@@ -27,10 +27,10 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 
 ## La course 3D
 `course.html`, à ouvrir par double-clic. Les viewers écrivent `!play`, `!play 5` ou `!play jaune` (100 coureurs au maximum), puis tout se joue seul en deux à trois minutes.
-- Six circuits : Minou-Ville, Volcan Griffu, Banquise Polaire, Grand Bleu, Manoir Hanté, Station Croquette.
+- Onze circuits : Minou-Ville, Volcan Griffu, Banquise Polaire, Grand Bleu, Manoir Hanté, Station Croquette, Jungle Perdue, Usine à Bonbons, Far West, Cuisine Géante, Tokyo Néon.
 - Un `!play` vaut pour une seule course, même dans un Grand Prix : il faut le refaire à chaque course. Écrit après le départ, il inscrit pour la suivante. Les points déjà gagnés restent au classement du Grand Prix, même en ayant raté des courses.
-- Trois formats : Grand Prix de 6 courses, Grand Prix de 3 courses au hasard, ou une seule course au choix. Points par place : 25, 22, 20, 18, 16, 15… puis 1 pour tous les autres. Un Grand Prix en cours est repris si la page est rouverte.
-- Grand Bleu, Volcan Griffu, Banquise Polaire, Manoir Hanté et Station Croquette sont en version réaliste ; Minou-Ville est en bande dessinée.
+- Quatre formats : Grand Prix de 6 courses au hasard, de 3 courses au hasard, des 11 circuits, ou une seule course au choix. Le hasard prend d'abord les circuits qui n'ont pas servi depuis longtemps. Points par place : 25, 22, 20, 18, 16, 15… puis 1 pour tous les autres. Un Grand Prix en cours est repris si la page est rouverte.
+- Minou-Ville est en bande dessinée ; les dix autres sont en version réaliste.
 - Chaque circuit a sa propre piste et ses propres obstacles. Les règles et les tailles sont les mêmes partout, seule l'apparence change :
 
   | Circuit | Piste | Ce qui tourne | Ce qui se balance | Ce qui écrase | Ce qui fait rebondir |
@@ -41,6 +41,11 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
   | Grand Bleu | cité engloutie et mosaïque | pieuvres | — | coffres au trésor | poissons-globes |
   | Manoir Hanté | damier de marbre et tapis rouge | os | citrouilles | pianos hantés | chaudrons |
   | Station Croquette | coque de vaisseau et néons | lasers | — | robots | bumpers de flipper |
+  | Jungle Perdue | dalles d'un temple | serpents | plantes carnivores | singes de pierre | grenouilles |
+  | Usine à Bonbons | nappage et vermicelles | sucettes | berlingots | gros biscuits | oursons en gélatine |
+  | Far West | planches et sable | pioches | cloches | coffres-forts | cactus |
+  | Cuisine Géante | nappe à carreaux | cuillère et fourchette | poêles | cocottes | flans |
+  | Tokyo Néon | rue mouillée et néons | baguettes sur un bol de ramen | lanternes | nigiris | chats porte-bonheur |
 
   « — » : ce circuit n'a pas cet obstacle. Son apparence est déjà dessinée (pop-corn, glaçon, ancre, boulet), au cas où on l'ajouterait.
 - Caméra automatique : elle filme la course comme à la télé. Elle repère ce qui se passe (chocs, chutes à plusieurs, `!grab`, événements, duels, dépassements, arrivée) et devine souvent un choc une ou deux secondes avant, pour être déjà en place. Entre deux actions, elle varie les plans et montre aussi ceux qu'on voit peu. Un court ralenti souligne les gros moments, et une bande commente ce qu'on voit (case « Commentaires de la caméra » pour l'enlever).
@@ -48,7 +53,7 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 - Quand quelqu'un offre un sub ou des bits, son chat passe à l'écran.
 - Caméra libre : touche C. En libre : ZQSD pour bouger, clic droit pour tourner, A et E pour descendre et monter, Maj pour aller plus vite, R pour revenir sur la course.
 - Chaque circuit se sépare une fois en deux chemins qui se rejoignent : celui du haut est plus sûr, celui du bas plus court mais plein de pièges. Chaque coureur en prend un au hasard.
-- Événements surprises, annoncés deux secondes avant, ou avec le bouton. Un sur deux est voté par le chat, l'autre est tiré au hasard. Huit sont communs ; chaque circuit a aussi le sien : défilé, éruption, avalanche, requins, fantôme, trou noir. L'échange de places n'arrive jamais dans le dernier tiers.
+- Événements surprises, annoncés deux secondes avant, ou avec le bouton. Un sur deux est voté par le chat, l'autre est tiré au hasard. Huit sont communs ; chaque circuit a aussi le sien : défilé, éruption, avalanche, requins, fantôme, trou noir, boule du temple, bulles de gomme, train, vague de lait, Chat-Zilla. L'échange de places n'arrive jamais dans le dernier tiers.
 - Bruitages fabriqués par le navigateur (aucun fichier, aucun droit d'auteur), avec un réglage « Son ». Ils démarrent après le premier clic sur la page.
 - Subs, subs offerts et bits donnent un boost, limité à 10 secondes par joueur et par course. À décocher si la course fait gagner un vrai lot.
 - Touche H pour cacher les boutons.
@@ -66,13 +71,13 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 « Commandes du chat pendant la course » coupe tout d'un coup, par exemple si la course fait gagner un vrai lot.
 
 ### Pistes nouvelles, statistiques et entraînement
-- « Piste nouvelle à chaque course » : 200 pistes par circuit, inventées par le programme puis essayées en simulation, deux courses chacune. Une piste n'est gardée que si personne ne reste bloqué, si la durée est bonne et si les deux chemins se valent. Décocher pour retrouver les six tracés d'origine.
+- « Piste nouvelle à chaque course » : 150 à 200 pistes par circuit, inventées par le programme puis essayées en simulation, deux courses chacune. Une piste n'est gardée que si personne ne reste bloqué, si la durée est bonne et si les deux chemins se valent. Décocher pour retrouver les onze tracés d'origine.
 - « Statistiques » : ce qui s'est passé dans les dernières courses, et les chutes piège par piège. « Régler la difficulté toute seule » rend les chats un peu plus ou un peu moins prudents devant un piège qui fait trop ou pas assez tomber. Tout reste dans le navigateur, rien n'est envoyé.
 - Les chats cherchent leur chemin en prévoyant où sera chaque obstacle (`cerveau.js`). Leurs réglages (`savoir.js`) viennent d'un entraînement fait à l'avance ; ils n'apprennent pas pendant le live.
 
-Dans `course3d/entrainement` (avec Node, facultatif) : `apprendre.mjs` entraîne les chats, `equilibrer.mjs` mesure les chutes, `pistes.mjs` trie de nouvelles pistes. Après un changement de règles dans `simulation.js`, relancer `pistes.mjs`.
+Dans `course3d/entrainement` (avec Node, facultatif) : `apprendre.mjs` entraîne les chats, `equilibrer.mjs` mesure les chutes, `enseignes.mjs` dessine les enseignes, `pistes.mjs` trie de nouvelles pistes. Après un changement de règles dans `simulation.js`, relancer `pistes.mjs`.
 
 ### Fichiers
-Les sources sont dans `course3d/src` : `circuits.js` (tracés, obstacles et invention des pistes), `pistes.js` (pistes gardées), `cerveau.js` (décisions des chats), `realisateur.js` (caméra automatique et commentaires), `bilan.js` (statistiques), `simulation.js` (règles et événements), `agrandir.js` (agrandissement de l'image), `forge.js` (matières et outils pour fabriquer les obstacles), `habit_ville.js`, `habit_volcan.js`, `habit_banquise.js`, `habit_ocean.js`, `habit_manoir.js` et `habit_espace.js` (piste et obstacles de chaque circuit), `surprises.js` (événements en 3D), `sons.js` (bruitages), `parcours.js` (piste en 3D), `mondes.js` et `ville.js` (décors), `style.js` (rendu bande dessinée). Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT. Agrandissement d'après FSR 1.0 d'AMD, licence MIT. Police [Grandstander](https://fonts.google.com/specimen/Grandstander), licence OFL (dans `course3d/police`), incluse dans la page.
+Les sources sont dans `course3d/src` : `circuits.js` (tracés, obstacles et invention des pistes), `pistes.js` (pistes gardées), `cerveau.js` (décisions des chats), `realisateur.js` (caméra automatique et commentaires), `bilan.js` (statistiques), `simulation.js` (règles et événements), `agrandir.js` (agrandissement de l'image), `forge.js` (matières et outils pour fabriquer les obstacles), `habit_ville.js`, `habit_volcan.js`, `habit_banquise.js`, `habit_ocean.js`, `habit_manoir.js`, `habit_espace.js`, `habit_jungle.js`, `habit_bonbons.js`, `habit_farwest.js`, `habit_cuisine.js` et `habit_tokyo.js` (piste et obstacles de chaque circuit), `surprises.js` et `evenements.js` (événements en 3D), `sons.js` (bruitages), `parcours.js` (piste en 3D), `mondes.js` et `ville.js` (décors), `style.js` (rendu bande dessinée). Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT. Agrandissement d'après FSR 1.0 d'AMD, licence MIT. Police [Grandstander](https://fonts.google.com/specimen/Grandstander), licence OFL (dans `course3d/police`), incluse dans la page.
 
-Images des circuits réalistes (`course3d/images`) : sable et rochers de [Poly Haven](https://polyhaven.com) (domaine public, CC0), lave de [ambientCG](https://ambientcg.com) (CC0) ; coraux, plantes, animaux et fond au loin créés avec ChatGPT. Le code est dans `images.js`, `nature.js` (outils communs), `recif.js`, `volcan.js`, `banquise.js`, `manoir.js` et `espace.js`.
+Images des circuits réalistes (`course3d/images`) : sable et rochers de [Poly Haven](https://polyhaven.com) (domaine public, CC0), lave de [ambientCG](https://ambientcg.com) (CC0). Plantes de la Jungle Perdue et du Far West, et fonds au loin de la Jungle, du Far West, des Bonbons et de la Cuisine : faits à partir d'images de Poly Haven (CC0). Fond de Tokyo Néon : dessiné par programme. Le reste (coraux, plantes, animaux et fonds des premiers circuits) : créé avec ChatGPT. Le code est dans `images.js`, `nature.js` (outils communs), `recif.js`, `volcan.js`, `banquise.js`, `manoir.js`, `espace.js`, `jungle.js`, `bonbons.js`, `farwest.js`, `cuisine.js` et `tokyo.js`. Les enseignes et les écrans de Tokyo Néon sont dessinés par `entrainement/enseignes.mjs`.

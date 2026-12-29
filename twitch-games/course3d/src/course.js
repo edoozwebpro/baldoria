@@ -140,7 +140,7 @@ function shot(name, time) { angle = name; angleTime = time; cut = true; }
 function moveCamera(dt) {
   if (state === 'salle' || state === 'compte') {
     const rows = Math.ceil(race.runners.length / 10), back = Math.min(16, rows * 1.6), sway = Math.sin(performance.now() / 4000) * 3;
-    if (state === 'salle') { place(eyeTo, 17 + back * .6, -12 + sway, 9 + back * .7); place(lookTo, -9 - back, -9, 2); } else { place(eyeTo, -34 - rows * 3.4, 0, 17); place(lookTo, 8, 0, 2); }
+    if (state === 'salle') { place(eyeTo, 24 + back * .6, -8 + sway * .5, 10 + back * .7); place(lookTo, -9 - back, -6.5, 2.5); } else { place(eyeTo, -34 - rows * 3.4, 0, 17); place(lookTo, 8, 0, 2); }
   } else if (state === 'fin') { const t = Math.sin(performance.now() / 5000) * 8; place(eyeTo, PODIUM + 24, t - 3, 11); place(lookTo, PODIUM, -4, 6.5); }
   else {
     const order = race.order, first = order.find(r => !r.place && r.mode !== 'void') || order.find(r => !r.place) || order[0], f = follow && !follow.place ? follow : first; if (!f) return;

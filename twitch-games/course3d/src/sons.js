@@ -41,6 +41,10 @@ const SONS = {
   boost: [.14, () => { air(500, 3600, .4, { v: .2, q: 1.6 }); note(330, 880, .26, { type: 'triangle', v: .1 }); }],
   porte: [.12, () => { note(140, 80, .1, { type: 'square', v: .2, low: 700 }); note(190, 120, .08, { type: 'square', v: .14, at: .07, low: 900 }); }],
   boum: [.1, () => { note(120, 34, .4, { v: .55 }); air(700, 90, .34, { v: .45, type: 'lowpass' }); }],
+  // Le chat
+  patte: [.12, () => { air(700, 2600, .16, { v: .2, q: 2 }); note(260, 820, .2, { type: 'triangle', v: .22, wobble: 40, rate: 24 }); note(700, 420, .1, { type: 'square', v: .1, at: .26, low: 1500 }); }],
+  bulle: [.12, () => { note(520, 1500, .16, { v: .2 }); note(1500, 900, .2, { v: .1, at: .1, wobble: 60, rate: 18 }); }],
+  vote: [0, () => tune([76, 0, 76, 81], .09, { v: .2 })],
   // Un son par événement
   turbo: [0, () => { for (let i = 0; i < 3; i++) note(110 + i * 40, 520 + i * 90, .4, { type: 'sawtooth', v: .13, at: i * .22, low: 1600 }); air(400, 4000, 1.1, { v: .24 }); }],
   ballons: [0, () => { for (let i = 0; i < 5; i++) note(1700 - i * 90, 420, .5, { v: .1, at: i * .22 }); }],

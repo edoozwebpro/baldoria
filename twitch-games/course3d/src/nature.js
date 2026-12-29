@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { eau, water, scatter, rnd, WATER_GLSL } from './style.js';
 import { T } from './images.js';
-import ROCKS from '../images/rochers.json'; import rockBytes from '../images/rochers.bin';
+import { frame } from './circuits.js';
+import ROCKS from '../images/rochers.json'; import rockBytes from '../images/rochers.bin'; import FAR from '../images/rochers_loin.json'; import farBytes from '../images/rochers_loin.bin';
 
 const { sin, cos, floor, max, sqrt } = Math, V = new THREE.Vector3();
 
@@ -11,8 +12,13 @@ let shapes; export function rockShapes() {
   if (shapes) return shapes; const buf = rockBytes.buffer; let at = rockBytes.byteOffset;
   return shapes = ROCKS.map(([n, m]) => {
     const p = new Float32Array(new Int16Array(buf.slice(at, at + n * 6))).map(x => x / 16000); at += n * 6 + (n % 2 ? 2 : 0); const uv = new Float32Array(new Uint16Array(buf.slice(at, at + n * 4))).map(x => x / 65535); at += n * 4; const index = new Uint16Array(buf.slice(at, at + m * 2)); at += m * 2 + (m % 2 ? 2 : 0);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.computeVertexNormals(); return g;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.computeVertexNormals(); g.userData.garder = true; return g;
   });
+}
+// Les mêmes rochers, sept fois plus légers, pour ceux qui sont loin : seule la liste des triangles change.
+let distant; function farShapes() {
+  if (distant) return distant; let at = farBytes.byteOffset;
+  return distant = rockShapes().map((fine, i) => { const g = new THREE.BufferGeometry(), end = at + FAR[i] * 2; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, fine.attributes[k]); g.setIndex(new THREE.BufferAttribute(new Uint16Array(farBytes.buffer.slice(at, end)), 1)); at = end; g.userData.garder = true; return g; });
 }
 const ROCK_HEAD = 'uniform sampler2D roche;', ROCK = `vec3 rp = vWater * .085, rn = abs(normalize(cross(dFdx(vWater), dFdy(vWater)))); rn = pow(rn, vec3(4.)); rn /= rn.x + rn.y + rn.z;
     float rd = texture2D(roche, rp.zy).r * rn.x + texture2D(roche, rp.xz).r * rn.y + texture2D(roche, rp.xy).r * rn.z, rv = texture2D(roche, vWater.xz * .011 + vWater.y * .017).r, rw = texture2D(roche, vWater.zy * .017 + .37).r;`;
@@ -24,7 +30,9 @@ export function rockery(ground) {
   return {
     solid, add, mark: (x, z, r) => solid.push([x, z, r]),
     tower(x, z, r, top, thin = .45, tall = 1) { const bottom = ground(x, z); for (let y = bottom, i = 0; y < top; i++) { const u = (y - bottom) / max(1, top - bottom), q = r * (1.05 - u * thin), a = rnd(0, 6.3), off = i ? r * .26 * (1 - u * thin) : 0; add(x + sin(a) * off, y, z + cos(a) * off, q, rnd(.7, 1) * tall); if (i % 3 === 0) add(x + sin(a + 2.6) * r * .6, y - q * .25, z + cos(a + 2.6) * r * .6, q * .75, tall); y += q * .44 * tall; } solid.push([x, z, r]); },
-    build(scene, material) { const m = rockShapes().flatMap((geo, i) => scatter(scene, [geo], rocks[i], null, material)); scene.updateMatrixWorld(true); return m; },
+    build(scene, material) { // près de la piste : détaillés tant qu'on est à côté ; plus loin : toujours légers
+      for (const o of rocks.flat()) { const side = o.x > 0 ? 1 : 0, away = Math.abs(o.x - frame(o.z).cx) > 78; o.paquet = away ? `loin${floor(o.z / 300)}${side}` : `pres${floor(o.z / 130)}${side}`; }
+      const m = rockShapes().flatMap((geo, i) => scatter(scene, [geo], rocks[i], null, material).map(q => { q.userData.formes = [geo, farShapes()[i]]; q.userData.pres = q.userData.paquet.startsWith('pres') ? 45 : -1e9; return q; })); scene.updateMatrixWorld(true); return m; },
   };
 }
 // Cherche où poser les plantes : là où un rayon vertical touche la roche.

@@ -33,13 +33,31 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 - Grand Bleu, Volcan Griffu, Banquise Polaire, Manoir Hanté et Station Croquette sont en version réaliste ; Minou-Ville est en bande dessinée.
 - Caméra : automatique, ou libre avec la touche C. En libre : ZQSD pour bouger, clic droit pour tourner, A et E pour descendre et monter, Maj pour aller plus vite, R pour revenir sur la course.
 - Chaque circuit se sépare une fois en deux chemins qui se rejoignent : celui du haut est plus sûr, celui du bas plus court mais plein de pièges. Chaque coureur en prend un au hasard.
-- Événements surprises toutes les 12 secondes environ, annoncés deux secondes avant, ou avec le bouton. Huit sont communs ; chaque circuit a aussi le sien : défilé, éruption, avalanche, requins, fantôme, trou noir. L'échange de places n'arrive jamais dans le dernier tiers.
+- Événements surprises, annoncés deux secondes avant, ou avec le bouton. Un sur deux est voté par le chat, l'autre est tiré au hasard. Huit sont communs ; chaque circuit a aussi le sien : défilé, éruption, avalanche, requins, fantôme, trou noir. L'échange de places n'arrive jamais dans le dernier tiers.
 - Bruitages fabriqués par le navigateur (aucun fichier, aucun droit d'auteur), avec un réglage « Son ». Ils démarrent après le premier clic sur la page.
 - Subs, subs offerts et bits donnent un boost, limité à 10 secondes par joueur et par course. À décocher si la course fait gagner un vrai lot.
 - Cliquer sur un pseudo du classement pour le suivre ; touche H pour cacher les boutons.
-- « Mode léger » : retire les ombres, les contours et une partie du décor. Il s'active seul sous 32 images par seconde.
+- « Qualité automatique » : si le jeu descend sous 53 images par seconde, l'image est calculée en plus petit puis agrandie avec un filtre qui garde les bords nets (méthode FSR 1.0). Les pseudos restent toujours nets. Le jeu remonte seul dès que la machine respire. Le « mode léger » (sans ombres, contours ni une partie du décor) ne s'active qu'en dernier recours, sous 36 images par seconde.
 - Garder la fenêtre visible à l'écran : le navigateur met en pause une page cachée.
 
-Les sources sont dans `course3d/src` : `circuits.js` (tracés et obstacles), `simulation.js` (règles et événements), `surprises.js` (événements en 3D), `sons.js` (bruitages), `parcours.js` (piste en 3D), `mondes.js` et `ville.js` (décors), `style.js` (rendu bande dessinée). Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT.
+### Ce que le chat peut faire pendant la course
+| Le chat écrit | Effet |
+| --- | --- |
+| `!grab` (ou `!attrape`) | Une patte élastique attrape le chat juste devant et le tire en arrière. Une action toutes les 30 secondes par personne ; une petite patte dorée à côté du pseudo montre qu'elle est prête. |
+| `!bouclier` | Protège 10 secondes d'un `!grab` ou d'un choc. Compte comme l'action des 30 secondes. |
+| `!allez pseudo` (ou `!go pseudo`) | Donne un petit élan à quelqu'un, même si on ne court pas. |
+| `1`, `2` ou `3` | Vote pour le prochain événement. Tout le monde peut voter. Le jeu attend quelques secondes après la fin, à cause du retard du stream. |
+
+« Commandes du chat pendant la course » coupe tout d'un coup, par exemple si la course fait gagner un vrai lot.
+
+### Pistes nouvelles, statistiques et entraînement
+- « Piste nouvelle à chaque course » : 200 pistes par circuit, inventées par le programme puis essayées en simulation. Une piste n'est gardée que si personne ne reste bloqué, si la durée est bonne et si les deux chemins se valent. Décocher pour retrouver les six tracés d'origine.
+- « Statistiques » : ce qui s'est passé dans les dernières courses, et les chutes piège par piège. « Régler la difficulté toute seule » rend les chats un peu plus ou un peu moins prudents devant un piège qui fait trop ou pas assez tomber. Tout reste dans le navigateur, rien n'est envoyé.
+- Les chats cherchent leur chemin en prévoyant où sera chaque obstacle (`cerveau.js`). Leurs réglages (`savoir.js`) viennent d'un entraînement fait à l'avance ; ils n'apprennent pas pendant le live.
+
+Dans `course3d/entrainement` (avec Node, facultatif) : `apprendre.mjs` entraîne les chats, `equilibrer.mjs` mesure les chutes, `pistes.mjs` trie de nouvelles pistes. Après un changement de règles dans `simulation.js`, relancer `pistes.mjs`.
+
+### Fichiers
+Les sources sont dans `course3d/src` : `circuits.js` (tracés, obstacles et invention des pistes), `pistes.js` (pistes gardées), `cerveau.js` (décisions des chats), `bilan.js` (statistiques), `simulation.js` (règles et événements), `agrandir.js` (agrandissement de l'image), `forge.js` et `habit_volcan.js` (matières et obstacles du volcan), `surprises.js` (événements en 3D), `sons.js` (bruitages), `parcours.js` (piste en 3D), `mondes.js` et `ville.js` (décors), `style.js` (rendu bande dessinée). Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT. Agrandissement d'après FSR 1.0 d'AMD, licence MIT. Police [Grandstander](https://fonts.google.com/specimen/Grandstander), licence OFL (dans `course3d/police`), incluse dans la page.
 
 Images des circuits réalistes (`course3d/images`) : sable et rochers de [Poly Haven](https://polyhaven.com) (domaine public, CC0), lave de [ambientCG](https://ambientcg.com) (CC0) ; coraux, plantes, animaux et fond au loin créés avec ChatGPT. Le code est dans `images.js`, `nature.js` (outils communs), `recif.js`, `volcan.js`, `banquise.js`, `manoir.js` et `espace.js`.

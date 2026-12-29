@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { createCharacter } from './personnage.js';
 import { createAnimator, RUN_SPEED } from './mouvements.js';
-import { C, CIRCUITS, choisir, place, frame, forkAt, cap } from './circuits.js';
+import { C, CIRCUITS, choisir, tirer, place, frame, forkAt, cap, hauteur, gapAt } from './circuits.js';
 import { buildTrack, put, INK, GOLD } from './parcours.js';
 import { buildWorld } from './mondes.js';
 import { mat, canvas, createInk, FONT } from './style.js';
-import { Race, SPECIAL, rnd } from './simulation.js';
+import { Race, SPECIAL, TITRES, RECHARGE, RETARD, rnd } from './simulation.js';
+import { creerBilan, NOMS_PIEGES, CIBLES } from './bilan.js';
 import { createSurprises, bombe } from './surprises.js';
 import { son, allumer, regler, mesurer, NOMS } from './sons.js';
 
@@ -18,7 +19,11 @@ const store = {
 const COLORS = [['Violet', '#8d3dff', 'mauve purple'], ['Rose', '#ff4fa8', 'pink'], ['Rouge', '#f5222d', 'red'], ['Orange', '#ff7a00', ''], ['Jaune', '#ffd000', 'yellow'], ['Vert', '#12b550', 'verte green'],
   ['Turquoise', '#00c2c7', 'cyan'], ['Bleu', '#1f6bff', 'bleue blue'], ['Marron', '#9a5426', 'brun brown'], ['Gris', '#8a94ad', 'grise gray grey'], ['Blanc', '#dfe7ff', 'blanche white'], ['Noir', '#35304d', 'noire black']];
 const colorOf = word => { const n = +word; if (n >= 1 && n <= COLORS.length) return COLORS[n - 1][1]; return COLORS.find(([name, , more]) => word === plain(name) || word && more.split(' ').includes(word))?.[1]; };
-COLORS.forEach(([name, hex], i) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = i + 1; b.style.background = hex; li.append(b, name); $('palette').append(li); });
+// Le texte d'une bande est noir ou blanc, selon ce qui se lit le mieux dessus.
+const teinter = (el, hex) => { const [r, g, b] = [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2); el.style.setProperty('--c', hex); el.style.setProperty('--t', .2126 * r + .7152 * g + .0722 * b > .2 ? '#17131a' : '#fff'); return el; };
+const creer = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+COLORS.forEach(([name, hex], i) => { const li = teinter(document.createElement('li'), hex); li.append(creer('b', i + 1), ' ' + name); $('palette').append(li); });
+const bilan = creerBilan(store);
 
 /* ---------- Scène ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -28,10 +33,10 @@ const hemi = new THREE.HemisphereLight('#fff', '#fff', 1), sun = new THREE.Direc
 Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 170 }); scene.add(hemi, sun, sun.target); scene.fog = new THREE.Fog('#fff', 100, 600);
 const surprises = createSurprises(scene), v = new THREE.Vector3(), w = new THREE.Vector3();
 let world, track, decor; // le circuit affiché
-function loadCourse(id) {
-  if (world) { scene.remove(world); world.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (!m?.map?.userData.garder) m?.map?.dispose(); // les matières restent : leurs calculs graphiques resservent au monde suivant
+function loadCourse(id, graine) {
+  if (world) { scene.remove(world); world.traverse(o => { if (!o.geometry?.userData.garder) o.geometry?.dispose(); for (const m of [o.material].flat()) if (!m?.map?.userData.garder) m?.map?.dispose(); // les matières restent : leurs calculs graphiques resservent au monde suivant
     if (o.isInstancedMesh) o.dispose(); }); }
-  choisir(id); world = new THREE.Group(); scene.add(world); decor = buildWorld(world, id); const t = decor.theme; track = buildTrack(world, t); surprises.monde(world); surprises.prepare('banane'); surprises.prepare(id === 'volcan' ? 'flaque' : { defile: 'char', avalanche: 'neige', requin: 'requin', fantome: 'fantome', trounoir: 'trou' }[SPECIAL[id]]); decor.setLight(light); decor.setChannel(store.get('channel', ''));
+  choisir(id, graine); profil = null; world = new THREE.Group(); scene.add(world); decor = buildWorld(world, id); const t = decor.theme; track = buildTrack(world, t); surprises.monde(world); surprises.prepare('banane'); surprises.prepare(id === 'volcan' ? 'flaque' : { defile: 'char', avalanche: 'neige', requin: 'requin', fantome: 'fantome', trounoir: 'trou' }[SPECIAL[id]]); surprises.prepare('patte'); decor.setLight(light); decor.setChannel(store.get('channel', ''));
   hemi.color.set(t.ambiance[0]); hemi.groundColor.set(t.ambiance[1]); hemi.intensity = t.ambiance[2]; sun.color.set(t.lumiere[0]); sun.intensity = t.lumiere[1]; scene.fog.color.set(t.brume[0]); scene.fog.near = t.brume[1]; scene.fog.far = t.brume[2]; ink.color.set(t.encre);
   document.documentElement.style.setProperty('--accent', C.def.couleur);
 }
@@ -39,9 +44,9 @@ function loadCourse(id) {
 /* ---------- Particules : poussière, boosts, confettis ---------- */
 const PN = 900, puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mat(), PN), parts = Array.from({ length: PN }, () => ({ life: 0 })), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), TINT = new THREE.Color(); let pi = 0;
 puffs.frustumCulled = false; scene.add(puffs); for (let i = 0; i < PN; i++) puffs.setColorAt(i, TINT.set('#fff'));
-function puff(p, color, speed, size, life, gravity = 0, flat = false) {
+function puff(p, color, speed, size, life, gravity = 0, flat = false, eclat = 1) {
   const q = parts[pi]; Object.assign(q, { x: p.x, y: p.y, z: p.z, vx: rnd(-speed, speed), vy: rnd(speed * .2, speed), vz: rnd(-speed, speed), size, life, max: life, g: gravity, flat });
-  puffs.setColorAt(pi, TINT.set(color)); puffs.instanceColor.needsUpdate = true; pi = (pi + 1) % PN;
+  puffs.setColorAt(pi, TINT.set(color).multiplyScalar(eclat)); puffs.instanceColor.needsUpdate = true; pi = (pi + 1) % PN;
 }
 function updateParts(dt) {
   parts.forEach((p, i) => {
@@ -54,12 +59,14 @@ const confetti = (s, x, y, n) => { for (let i = 0; i < n; i++) { place(v, s + rn
 
 /* ---------- Pseudos ---------- */
 function nameTag(name) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), font = `700 58px ${FONT}`; g.font = font;
+  const c = document.createElement('canvas'), g = c.getContext('2d'), font = `800 54px ${FONT}`; g.font = font;
   const width = Math.min(620, g.measureText(name).width) + 28; c.width = width; c.height = 76; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.lineWidth = 12; g.strokeStyle = INK; g.strokeText(name, width / 2, 40, width - 28); g.fillStyle = '#fff'; g.fillText(name, width / 2, 40, width - 28);
+  g.lineWidth = 13; g.strokeStyle = '#17131a'; g.strokeText(name, width / 2, 43, width - 28); g.fillStyle = '#fff'; g.fillText(name, width / 2, 43, width - 28);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, fog: false, toneMapped: false })); s.userData.ratio = width / 76; s.renderOrder = 5; return s;
 }
+// La petite patte à gauche d'un pseudo : son !grab est prêt.
+const pretMat = (() => { const map = canvas(76, 76, g => { g.clearRect(0, 0, 76, 76); const p = [[38, 48, 17, 14], [17, 30, 8, 10], [31, 18, 8, 10], [46, 18, 8, 10], [60, 30, 8, 10]]; for (const [col, k] of [['#17131a', 6], ['#ffd21f', 0]]) { g.fillStyle = col; for (const [x, y, a, b] of p) { g.beginPath(); g.ellipse(x, y, a + k, b + k, 0, 0, 7); g.fill(); } } }); return new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, fog: false, toneMapped: false }); })();
 const crown = new THREE.Group(); { const gold = mat({ color: GOLD }), ring = new THREE.Mesh(new THREE.CylinderGeometry(.95, .85, .6, 20, 1, true), gold); gold.side = THREE.DoubleSide; crown.add(ring); for (let i = 0; i < 5; i++) { const q = new THREE.Mesh(new THREE.ConeGeometry(.36, .95, 4), gold), a = i * Math.PI * .4; q.position.set(Math.cos(a) * .85, .6, Math.sin(a) * .85); crown.add(q); } crown.visible = false; scene.add(crown); }
 
 /* ---------- Course ---------- */
@@ -70,20 +77,27 @@ const race = new Race({
   hit(r) { bruit('choc', r); place(v, r.s, r.x, r.y + 2.5); for (let i = 0; i < 7; i++) puff(v, i % 2 ? '#fff' : GOLD, 9, .55, .5, 8); },
   dust(r) { place(v, r.s, r.x, .3); for (let i = 0; i < 4; i++) puff(v, '#ffffff', 4, .55, .45); },
   fall(r) { bruit('tombe', r); },
-  son: (name, r) => bruit(name, r),
+  son: (name, r) => { bruit(name, r); if (name === 'boum' && r.skin) exploser(r); },
   star(r) { if (!follow && !manual) { star = r; starTime = 4.4; cut = true; } }, // la caméra va voir la victime du fantôme
   warn(key, text) { son('annonce'); banner(text, 'Un événement arrive', 2.3); },
   arrive(r) { son(r.place === 1 ? 'gagne' : 'arrive'); if (r.place <= 3) { for (const x of [-15, 15]) confetti(C.LENGTH, x, 6, r.place === 1 ? 90 : 35); } if (r.place === 1) { slow = 1.1; shot('avant', 6); banner(r.name + ' gagne !', 'Qui complète le podium ?', 4); } },
-  event(key, title, text) { son(key); if (key === 'eruption' || key === 'avalanche') shake = 1; banner(title, text, 4.5); },
+  event(key, title, text) { son(key); if (key === 'eruption' || key === 'avalanche') shake = 1; if (key === 'eruption') lueur = 1; banner(title, text, 4.5); },
+  vote: (etape, v) => afficherVote(etape, v),
   end(order) { finish(order); },
 });
 // Plus c'est loin de l'action filmée, moins on l'entend.
+// Une bombe de lave qui s'écrase : éclats, fumée, flammes, et l'écran tremble si c'est tout près.
+const explosions = []; let lueur = 0;
+function exploser(m) {
+  place(v, m.s, m.x, .6); for (let i = 0; i < 16; i++) puff(v, i % 3 ? '#ff8a1f' : '#ffe08a', 15, rnd(.3, .7), rnd(.6, 1.1), 26, false, i % 3 ? 2.4 : 3); for (let i = 0; i < 10; i++) puff(v, i % 2 ? '#6a5654' : '#4a3a38', 6, rnd(.4, .85), rnd(.7, 1.2), -4); for (let i = 0; i < 6; i++) puff(v, '#3a2c2a', 13, rnd(.35, .6), 1.1, 30);
+  shake = Math.max(shake, .75 * Math.max(0, 1 - Math.abs(m.s - focus) / 40)); explosions.push({ s: m.s, x: m.x, t: 0 });
+}
 function bruit(name, r) { son(name, Math.max(0, 1 - Math.abs(r.s - focus) / 70) * (manual ? .6 : 1)); }
 function spawn(e) {
   const c = createCharacter(e.color), r = race.add({ login: e.login, name: e.name, color: e.color, bot: e.bot, char: c });
-  r.anim = createAnimator(c); r.anim.play('tombe', 'attente'); c.setLight(light); r.tag = nameTag(e.name); c.group.scale.setScalar(.8); r.pending = e.pending || 0; scene.add(c.group); labels.add(r.tag); e.runner = r; return r;
+  r.anim = createAnimator(c); r.anim.play('tombe', 'attente'); c.setLight(light); r.tag = nameTag(e.name); r.pret = new THREE.Sprite(pretMat); r.pret.visible = false; labels.add(r.pret); c.group.scale.setScalar(.8); r.pending = e.pending || 0; scene.add(c.group); labels.add(r.tag); e.runner = r; return r;
 }
-function unspawn(r) { scene.remove(r.char.group); labels.remove(r.tag); r.char.dispose(); r.tag.material.map.dispose(); r.tag.material.dispose(); race.remove(r); }
+function unspawn(r) { scene.remove(r.char.group); labels.remove(r.tag, r.pret); r.char.dispose(); r.tag.material.map.dispose(); r.tag.material.dispose(); race.remove(r); }
 // Sans choix, on donne une des couleurs les moins portées.
 function rarest() { const n = COLORS.map(([, c]) => [[...entrants.values()].filter(e => e.color === c).length + Math.random() * .9, c]); return n.sort((x, y) => x[0] - y[0])[0][1]; }
 // Un « !play » vaut pour une seule course : dans la salle d'attente, celle qui va partir ; après le départ, la suivante.
@@ -109,51 +123,51 @@ let gp = store.get('grandprix', null); if (!gp || !(gp.format in FORMATS) || !gp
 let points = false; const last = () => gp.index >= gp.list.length - 1, standing = () => Object.entries(gp.players).map(([login, p]) => ({ login, ...p })).sort((x, y) => y.pts - x.pts || y.best - x.best);
 function newGrandPrix(format, first) {
   const list = format === 'complet' ? ids : format === 'court' ? [...ids].sort(() => Math.random() - .5).slice(0, FORMATS.court) : [first || (gp && gp.list[gp.index]) || ids[0]];
-  gp = { format, list, index: 0, players: {}, winners: [] }; saveGrandPrix();
+  gp = { format, list, index: 0, players: {}, winners: [], graines: [] }; saveGrandPrix();
 }
 function saveGrandPrix() { points = gp.format !== 'libre'; $('format').value = gp.format; store.set('grandprix', gp); }
 function showProgram() {
   const free = !points, list = free ? ids : gp.list; $('programTitle').textContent = free ? 'Choisis le circuit' : `Grand Prix, course ${gp.index + 1} sur ${gp.list.length}`;
   $('programList').replaceChildren(...list.map((id, i) => {
     const c = info(id), li = document.createElement('li'), b = document.createElement(free ? 'button' : 'div'), n = document.createElement('b'), t = document.createElement('span'), s = document.createElement('small'), now = id === gp.list[gp.index];
-    b.className = 'stage'; b.style.setProperty('--c', c.couleur); b.toggleAttribute('data-now', now); n.textContent = i + 1; t.textContent = c.nom; s.textContent = !free && gp.winners[i] ? 'Gagné par ' + gp.winners[i] : now ? c.texte : ''; b.append(n, t, s); if (free) b.onclick = () => { change(() => { newGrandPrix('libre', id); room(); }); }; li.append(b); return li;
+    b.className = 'stage'; teinter(b, c.couleur); b.toggleAttribute('data-now', now); n.textContent = i + 1; t.textContent = c.nom; s.textContent = !free && gp.winners[i] ? 'Gagné par ' + gp.winners[i] : now ? c.texte : ''; b.append(n, t, s); if (free) b.onclick = () => { change(() => { newGrandPrix('libre', id); room(); }); }; li.append(b); return li;
   }));
   const top = points ? standing().slice(0, 5) : []; $('general').hidden = !top.length; $('generalList').replaceChildren(...top.map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color)));
 }
-const row = (n, name, right, color) => { const li = document.createElement('li'); li.style.setProperty('--c', color); li.append(...[['b', n], ['span', name], ['small', right]].map(([tag, x]) => { const s = document.createElement(tag); s.textContent = x; return s; })); return li; };
+const row = (n, name, right, color) => { const li = teinter(document.createElement('li'), color); li.append(creer('b', n), creer('span', name), creer('small', right)); return li; };
 
-let loaded = '', busy = false;
+let loaded = '', busy = false, forcee = 0;
 // Changer de monde prend un instant : on affiche l'écran de chargement, on prépare tout, puis on montre.
 async function change(action) {
-  if (busy) return; if (window.frozen) return action();
+  if (busy) return; if (window.frozen) { action(); $('loading').hidden = true; return; }
   busy = true; $('loading').hidden = false; await new Promise(r => setTimeout(r, 60));
-  try { action(); render(0); await Promise.race([ink.compile(scene, camera), new Promise(r => setTimeout(r, 8000))]); render(0); } finally { busy = false; poor = 0; $('loading').hidden = true; }
+  try { action(); render(0); await Promise.race([ink.compile(scene, camera), new Promise(r => setTimeout(r, 8000))]); render(0); } finally { busy = false; $('loading').hidden = true; }
 }
 function room() {
   if (state === 'fin' || state === 'sacre') { const bots = [...entrants.values()].filter(e => e.bot); entrants.clear(); for (const e of bots) entrants.set(e.login, e); } // course terminée : il faut se réinscrire (sauf les faux joueurs)
   for (const [login, e] of waiting) if (entrants.size < MAX || entrants.has(login)) entrants.set(login, e); waiting.clear();
   while (race.runners.length) unspawn(race.runners[0]);
-  const id = gp.list[gp.index]; if (loaded !== id) loadCourse(loaded = id);
-  race.reset(); track.refresh(); state = 'salle'; follow = star = null; crown.visible = false; slow = 0;
+  const id = gp.list[gp.index], graine = $('nouvelles').checked && !window.frozen ? ((gp.graines ||= [])[gp.index] ||= tirer(id)) : forcee; if (loaded !== id + graine) { loadCourse(id, graine); loaded = id + graine; saveGrandPrix(); }
+  race.interactif = $('interactif').checked; race.reset(); $('aideGrab').hidden = !race.interactif; track.refresh(); state = 'salle'; follow = star = null; crown.visible = false; slow = 0;
   for (const e of entrants.values()) { e.runner = null; spawn(e); e.pending = 0; }
-  $('room').hidden = $('program').hidden = false; for (const k of ['rank', 'progress', 'results', 'banner', 'big', 'title']) $(k).hidden = true; showProgram(); showCount(); cut = snap = true;
+  $('room').hidden = $('program').hidden = false; for (const k of ['rank', 'progress', 'results', 'banner', 'big', 'title', 'vote', 'ordres']) $(k).hidden = true; soutiens.clear(); showProgram(); showCount(); cut = snap = true;
 }
 let flight = 0; const FLIGHT = 7.5;
-function launch() { state = 'survol'; flight = 0; $('room').hidden = $('program').hidden = true; $('titleName').textContent = C.def.nom; $('titleText').textContent = C.def.texte; $('titleRound').textContent = points ? `Course ${gp.index + 1} sur ${gp.list.length}` : 'Course libre'; $('title').hidden = false; showCount(); cut = true; }
+function launch() { state = 'survol'; flight = 0; $('room').hidden = $('program').hidden = true; $('titleName').textContent = C.def.nom; $('titleText').textContent = C.def.graine ? `Piste numéro ${C.def.graine}, personne ne l’a encore courue` : C.def.texte; $('titleRound').textContent = points ? `Course ${gp.index + 1} sur ${gp.list.length}` : 'Course libre'; $('title').hidden = false; showCount(); cut = true; }
 function countIn() { state = 'compte'; countdown = 3.6; $('title').hidden = true; showCount(); cut = true; }
 function next() {
-  if (state === 'sacre') newGrandPrix(gp.format); else if (points && last()) return crownChampion(); else if (points) { gp.index++; saveGrandPrix(); }
+  if (state === 'sacre') newGrandPrix(gp.format); else if (points && last()) return crownChampion(); else if (points) { gp.index++; saveGrandPrix(); } else gp.graines = [];
   room();
 }
 function podium(order) { race.runners.forEach(r => { if (r.podium) { r.podium = false; Object.assign(r, { s: r.spot.s, x: r.spot.x, y: 0 }); r.anim.play('attente'); } }); order.slice(0, 3).forEach((r, i) => { Object.assign(r, { s: C.PODIUM, x: [0, 6.4, -6.4][i], y: [6, 4, 2.6][i], vs: 0, vx: 0, moving: false, podium: true }); r.anim.play('danse'); }); }
 function finish(order) {
-  state = 'fin'; follow = null; const first = order[0];
+  state = 'fin'; follow = null; const first = order[0]; bilan.ajouter(race, C.def.nom); showBilan();
   if (first && !first.bot && order.length > 1) { wins[first.login] = { name: first.name, n: (wins[first.login]?.n || 0) + 1 }; store.set('victoires', wins); }
   if (points && first) { for (const r of order) { const p = gp.players[r.login] ||= { pts: 0, best: 0 }; r.won = pointsFor(r.place); p.name = r.name; p.color = r.color; p.pts += r.won; p.best = Math.max(p.best, r.won); } gp.winners[gp.index] = first.name; saveGrandPrix(); }
   son('podium'); podium(order); const time = r => r.finish ? r.finish.toFixed(1).replace('.', ',') + ' s' : 'en route';
   $('resultTitle').textContent = 'Arrivée'; $('resultList').replaceChildren(...order.slice(0, points ? 8 : 12).map(r => row(r.place, r.name, points ? '+' + r.won : time(r), r.color)));
   const top = points ? standing() : []; $('resultGeneral').hidden = !top.length; $('resultGeneralList').replaceChildren(...top.slice(0, 5).map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color)));
-  $('results').hidden = false; $('rank').hidden = $('progress').hidden = $('banner').hidden = true; showCount(); cut = true;
+  $('results').hidden = false; $('rank').hidden = $('progress').hidden = $('banner').hidden = $('vote').hidden = $('ordres').hidden = true; showCount(); cut = true;
 }
 // Sur le podium sans avoir couru la dernière course : on fait venir son personnage.
 function guest(p) { const r = spawn({ login: p.login, name: p.name, color: p.color }); Object.assign(r, { place: MAX + 1, mode: 'done', spot: { s: C.PODIUM, x: 0 } }); return r; }
@@ -163,7 +177,8 @@ function crownChampion() { // dernier podium, avec le total des points
 }
 
 /* ---------- Boosts offerts ---------- */
-function note(text) { const p = document.createElement('p'); p.textContent = text; $('gifts').append(p); while ($('gifts').children.length > 4) $('gifts').firstChild.remove(); setTimeout(() => p.remove(), 6000); }
+function note(...parts) { // du texte, ou des coureurs (leur nom s'affiche sur leur couleur)
+  const p = creer('p', '', 'bande'); p.append(...parts.map(q => q.name ? teinter(creer('i', q.name), q.color) : q)); $('gifts').append(p); while ($('gifts').children.length > 5) $('gifts').firstChild.remove(); setTimeout(() => p.remove(), 5000); }
 function reward(login, seconds) { // renvoie vrai si le joueur en profite
   const e = entrants.get(login), r = e?.runner; if (!r || r.place) return 0;
   const given = race.gift(r, seconds);
@@ -178,22 +193,75 @@ function onSub(m) {
   thanks(m.name, m.gifts ? `${m.gifts} sub${m.gifts > 1 ? 's' : ''} offert${m.gifts > 1 ? 's' : ''}` : 'sub', reward(m.login, m.gifts ? 5 : 4));
   if (m.gifts) { let n = 0; for (const e of entrants.values()) if (e.login !== m.login && reward(e.login, 1.5)) n++; if (n) note('Petit boost pour tout le monde !'); }
 }
+/* ---------- Le chat joue pendant la course ---------- */
+const soutiens = new Map(); let dernierGrab = 0; // qui a encouragé, et quand
+function parNom(word, sauf) { const q = plain(word || '').replace(/^@/, ''), l = race.runners.filter(r => r.login !== sauf && !r.place); return q.length > 1 && (l.find(r => r.login === q || plain(r.name) === q) || l.find(r => r.login.startsWith(q) || plain(r.name).startsWith(q))); }
+function attraper(r) {
+  const { etat, cible } = race.grab(r); if (!cible || performance.now() - dernierGrab < 600) return etat; dernierGrab = performance.now(); // sinon la liste défile trop vite pour être lue
+  if (etat === 'ok') note(r, ' attrape ', cible); else note(cible, ' échappe à ', r); return etat;
+}
+const ORDRES = {
+  grab: m => { const r = entrants.get(m.login)?.runner; if (r) attraper(r); },
+  bouclier: m => { const r = entrants.get(m.login)?.runner; if (r) race.proteger(r); },
+  allez(m, word) { // tout le monde peut encourager, même sans courir
+    const r = parNom(word, m.login), t = race.time; if (!r || t - (soutiens.get(m.login) ?? -99) < RECHARGE || !race.soutenir(r)) return; soutiens.set(m.login, t);
+    place(v, r.s, r.x, r.y + 4); for (let i = 0; i < 8; i++) puff(v, i % 2 ? '#ff5f8f' : '#ffd21f', 5, .4, .8, -4); if (r.soutien <= .5) note(m, ' encourage ', r);
+  },
+};
+Object.assign(ORDRES, { attrape: ORDRES.grab, shield: ORDRES.bouclier, go: ORDRES.allez });
 function onMessage(m) {
-  const [cmd, word] = m.text.trim().split(/\s+/); // « !play », « .play », « !play 5 », « !play rouge »
-  if (/^[!.]play$/i.test(cmd)) join(m, word); else if (/^[!.]quitter$/i.test(cmd)) leave(m.login);
+  const text = m.text.trim(), [cmd, word] = text.split(/\s+/), ordre = /^[!.]/.test(cmd) ? plain(cmd.slice(1)) : ''; // « !play », « .play », « !play 5 », « !play rouge »
+  if (ordre === 'play') join(m, word); else if (ordre === 'quitter') leave(m.login);
+  else if (state === 'course' && race.interactif) { const n = text.match(/^[!.]?([123])[!.]*$/); if (n) race.voter(m.login, n[1] - 1); else if (Object.hasOwn(ORDRES, ordre)) ORDRES[ordre](m, word); }
   if (m.bits) onBits(m);
+}
+// Le vote : trois propositions, les barres se remplissent en direct.
+let voteTime = 0; const VOTE_COULEURS = ['#ff9cc8', '#86d9ff', '#b9ea62'];
+function afficherVote(etape, vote) {
+  const box = $('vote'), [h, list] = box.children; if (etape === 'annule') { box.hidden = true; return; }
+  if (etape === 'ouvert') { son('vote'); voteTime = 0; box.removeAttribute('data-fini'); list.replaceChildren(...vote.choix.map((k, i) => { const li = creer('li'); li.style.setProperty('--c', VOTE_COULEURS[i]); li.append(creer('b', i + 1), creer('span', TITRES[k]), creer('small')); return li; })); box.hidden = false; }
+  if (etape === 'fini') { voteTime = 4; box.setAttribute('data-fini', ''); list.children[vote.gagnant].setAttribute('data-gagne', ''); h.textContent = 'Le chat a choisi'; }
+  suivreVote();
+}
+function suivreVote() {
+  const vote = race.vote; if (!vote || vote.fini) return; const box = $('vote'), [h, list] = box.children, n = Math.max(1, vote.total[0] + vote.total[1] + vote.total[2]);
+  if (vote.t > 0) h.replaceChildren('Votez 1, 2 ou 3 ', creer('b', Math.ceil(vote.t))); else h.textContent = 'On compte les voix'; // les derniers votes arrivent avec le retard du live
+  vote.total.forEach((k, i) => { const li = list.children[i]; li.style.setProperty('--p', k / n * 100 + '%'); li.lastChild.textContent = k || ''; });
+}
+// Les faux joueurs se servent aussi du chat, pour essayer sans être en live.
+function fauxChat(dt) {
+  for (const r of race.runners) if (r.bot && r.recharge <= 0 && Math.random() < dt * .16) { if (Math.random() < .2) race.proteger(r); else attraper(r); }
+  if (race.vote && !race.vote.fini) for (const e of entrants.values()) if (e.bot && Math.random() < dt * .09) race.voter(e.login, Math.random() < .5 ? 0 : Math.random() < .5 ? 1 : 2);
 }
 const chat = new TwitchChat({ onMessage, onSub, onStatus(kind, text) { $('status').dataset.kind = kind; $('status').textContent = text; } });
 
 /* ---------- Affichage ---------- */
-let bannerTime = 0; function banner(title, text, time) { const b = $('banner'); b.hidden = true; void b.offsetWidth; b.children[0].textContent = title.replace(/ ([!?])/g, '\u00a0$1'); b.children[1].textContent = text; b.hidden = false; bannerTime = time; }
+let bannerTime = 0; function banner(title, text, time) { const b = $('banner'); b.hidden = true; void b.offsetWidth; b.children[1].hidden = !text; b.children[0].textContent = title.replace(/ ([!?])/g, '\u00a0$1'); b.children[1].textContent = text; b.hidden = false; bannerTime = time; }
+const bandes = new Map(); // coureur -> sa bande ; elles glissent quand on se double
 function showRank() {
-  const order = race.order, list = $('rankList'), n = Math.min(10, order.length); while (list.children.length > n) list.lastChild.remove();
-  while (list.children.length < n) { const li = document.createElement('li'), b = document.createElement('button'); b.title = 'Suivre ce coureur'; b.append(...['n', 'name'].map(c => { const s = document.createElement('span'); s.className = c; return s; })); b.onclick = () => { follow = follow === b.runner ? null : b.runner; cut = true; showRank(); }; li.append(b); list.append(li); }
-  for (let i = 0; i < n; i++) { const b = list.children[i].firstChild, r = order[i]; b.runner = r; b.children[0].textContent = i + 1; b.style.setProperty('--c', r.color); b.children[1].textContent = r.name; b.setAttribute('aria-pressed', follow === r); }
-  const c = $('progress'), g = c.getContext('2d'), W = c.clientWidth, H = 34, d = Math.min(2, devicePixelRatio); if (c.width !== W * d) { c.width = W * d; c.height = H * d; } g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
-  g.lineCap = 'round'; for (const [lw, col] of [[16, INK], [8, '#ffffff']]) { g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); g.moveTo(14, 17); g.lineTo(W - 14, 17); g.stroke(); }
-  for (const r of order.reverse()) { const x = 14 + Math.max(0, Math.min(1, r.s / C.LENGTH)) * (W - 28); g.beginPath(); g.arc(x, 17, r === order.at(-1) ? 12 : 8, 0, 7); g.fillStyle = r.color; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke(); }
+  const order = race.order, list = $('rankList'), top = order.slice(0, 10);
+  for (const [r, b] of bandes) if (!top.includes(r)) { if (!race.runners.includes(r)) { b.remove(); bandes.delete(r); } else { b.setAttribute('data-out', ''); b.style.setProperty('--i', 10); } }
+  top.forEach((r, i) => {
+    let b = bandes.get(r); if (!b) { b = teinter(creer('button'), r.color); b.title = 'Suivre ce coureur'; b.style.setProperty('--r', ((bandes.size * 7) % 5 - 2) * .22 + 'deg'); b.style.setProperty('--i', 10); b.append(creer('b'), creer('span', r.name)); b.onclick = () => { follow = follow === r ? null : r; cut = true; showRank(); }; bandes.set(r, b); list.append(b); void b.offsetWidth; }
+    b.removeAttribute('data-out'); b.style.setProperty('--i', i); if (b.firstChild.textContent !== String(i + 1)) b.firstChild.textContent = i + 1; b.setAttribute('aria-pressed', follow === r);
+  });
+  dessinerProfil(order); suivreVote();
+}
+// Le profil de l'étape, vu de côté : les montées, les trous, les deux chemins, et où en est chacun.
+let profil = null; const TETE = new Path2D('M-9 1C-9.5-3-9-9-8-11.5C-6-10.5-4-8.5-3-7.6C-1-8 1-8 3-7.6C4-8.5 6-10.5 8-11.5C9-9 9.5-3 9 1C9 6 5 9 0 9S-9 6-9 1Z');
+function dessinerProfil(order) {
+  const c = $('progress'), g = c.getContext('2d'), W = c.clientWidth, H = c.clientHeight, d = Math.min(2, devicePixelRatio); if (!W) return; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); profil = null; }
+  const X = s => 16 + Math.max(0, Math.min(1, s / C.LENGTH)) * (W - 40);
+  if (!profil) {
+    const N = Math.round(W / 3), h = [-1, 1].map(k => Array.from({ length: N + 1 }, (_, i) => hauteur(i / N * C.LENGTH, k * 8))), all = h.flat(), lo = Math.min(...all), hi = Math.max(...all), Y = y => H - 14 - (y - lo) / (hi - lo) * (H - 58), im = document.createElement('canvas'); im.width = c.width; im.height = c.height; const p = im.getContext('2d'); p.scale(d, d);
+    const ligne = l => { const q = new Path2D(); l.forEach((y, i) => q.lineTo(X(i / N * C.LENGTH), Y(y))); return q; }, bas = h[0].map((y, i) => Math.min(y, h[1][i])), haut = h[0].map((y, i) => Math.max(y, h[1][i])), plein = ligne(bas); plein.lineTo(X(C.LENGTH), H - 5); plein.lineTo(X(0), H - 5); plein.closePath(); p.lineJoin = p.lineCap = 'round';
+    p.lineWidth = 11; p.strokeStyle = '#17131a'; p.stroke(ligne(haut)); p.stroke(plein); p.lineWidth = 5; p.strokeStyle = '#fff'; p.stroke(ligne(haut)); p.stroke(plein); p.fillStyle = C.def.couleur; p.fill(plein);
+    p.fillStyle = '#17131a'; for (const z of [...C.gaps, ...C.tiles]) { const a = X(z.a), b = Math.max(a + 2.5, X(z.b)), y = Y(hauteur((z.a + z.b) / 2, 0)); p.fillRect(a, y - 2.5, b - a, H - y - 2.5); } // les vides
+    const x = X(C.LENGTH), y = Y(h[0][N]); p.fillStyle = '#17131a'; p.fillRect(x - 1.5, y - 34, 3, 36); for (let i = 0; i < 12; i++) { p.fillStyle = (i + Math.floor(i / 4)) % 2 ? '#17131a' : '#fff'; p.fillRect(x + 1 + i % 4 * 4.6, y - 34 + Math.floor(i / 4) * 4.6, 4.6, 4.6); }
+    profil = { im, Y };
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(profil.im, 0, 0);
+  for (let i = order.length - 1; i >= 0; i--) { const r = order[i], k = i ? r === follow ? 1.15 : .74 : 1.3, s = Math.min(C.LENGTH, Math.max(0, r.s)); g.setTransform(d * k, 0, 0, d * k, X(s) * d, (profil.Y(hauteur(s, r.x || .1)) - 8 * k) * d); g.fillStyle = r.color; g.fill(TETE); g.lineWidth = 2.4 / Math.sqrt(k); g.strokeStyle = '#17131a'; g.stroke(TETE); }
 }
 
 /* ---------- Caméra : un petit réalisateur automatique ---------- */
@@ -213,7 +281,7 @@ function moveCamera(dt) {
     const g = angle === 'avant' ? [focus + 27, focusX * .5 - 5, 10, focus - 5, focusX, 2.5] : angle === 'cote' ? [focus + 7, 40, 15, focus - 2, 0, 1] : [focus - 34, focusX * .8, 17, focus + 14, focusX * .7, 3.2];
     const fork = C.forks.find(g => focus > g.a - 30 && focus < g.b - 4); // à la fourche, on prend de la hauteur pour voir les deux chemins
     if (fork) { place(eyeTo, focus - 40, focusX * .3, 30, true); place(lookTo, focus + 17, focusX * .4, 2, true); if (angle !== 'arriere') shot('arriere', 4); if (forking !== fork) { forking = fork; cut = angle !== 'arriere'; } return aimCamera(dt); } forking = null;
-    const above = angle !== 'cote' && [...C.presses, ...C.hammers].some(o => Math.abs(o.s - g[0]) < 15) ? 29 : 0; // on passe au-dessus des portiques
+    const above = angle !== 'cote' && (decor.theme.piste.habit ? C.hammers : [...C.presses, ...C.hammers]).some(o => Math.abs(o.s - g[0]) < 15) ? 29 : 0; // on passe au-dessus des portiques
     place(eyeTo, g[0], g[1], Math.max(g[2], above) + f.y * .4); place(lookTo, g[3], g[4], g[5] + f.y * .7);
   }
   aimCamera(dt);
@@ -259,16 +327,20 @@ function setManual(on) { manual = on; snap = true; cut = !on; keys.clear(); befo
 const ballMeshes = [], frustum = new THREE.Frustum(), sphere = new THREE.Sphere(), PM = new THREE.Matrix4();
 const ballMap = canvas(256, 8, g => { for (let i = 0; i < 8; i++) { g.fillStyle = ['#ff2430', '#ffffff', '#1f6bff', '#ffffff'][i % 4]; g.fillRect(i * 32, 0, 33, 8); } });
 const lavaMat = bombe(); const ballGeo = new THREE.SphereGeometry(1, 28, 18).rotateZ(Math.PI / 2), ballMat = mat({ map: ballMap }), ringGeo = new THREE.RingGeometry(.72, 1, 40).rotateX(-Math.PI / 2), ringMat = new THREE.MeshBasicMaterial({ color: '#ff2430' });
+const bulles = [], bulleGeo = new THREE.SphereGeometry(1, 28, 18), bulleMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec3 n, e; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); e = normalize(-p.xyz); gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 n, e; void main(){ float f = 1. - max(dot(normalize(n), normalize(e)), 0.), r = smoothstep(.45, 1., f), h = smoothstep(.93, .97, dot(normalize(n), normalize(vec3(-.45, .6, .65)))); gl_FragColor = vec4(mix(vec3(.25, .75, 1.), vec3(1.), max(r * r, h)), .1 + .75 * r + .8 * h); }' });
 // Les pseudos ne se recouvrent pas : les plus proches d'abord, les autres montent un peu ou s'effacent.
+let caches = [], cacheTime = 0;
+function zones() { const g = $('game').getBoundingClientRect(); caches = ['rank', 'vote', 'progress', 'ordres', 'banner', 'gifts', 'room', 'program', 'results'].filter(k => !$(k).hidden).map(k => $(k).getBoundingClientRect()).filter(b => b.width).map(b => ({ x: ((b.left + b.right) / 2 - g.left) / g.width * 2 - 1, y: 1 - ((b.top + b.bottom) / 2 - g.top) / g.height * 2, hw: b.width / g.width, hh: b.height / g.height })); }
 function declutter(lead) {
-  const up = 1 / Math.tan(camera.fov * Math.PI / 360), used = [], tries = state === 'salle' ? 7 : 3;
-  const tags = race.runners.filter(r => r.tag.visible).map(r => ({ r, d: r.tag.position.distanceTo(camera.position) - (r === lead || r === follow ? 999 : 0) })).sort((a, b) => a.d - b.d);
+  const up = 1 / Math.tan(camera.fov * Math.PI / 360), used = [...caches], tries = state === 'salle' ? 7 : 3;
+  for (const r of race.runners) r.pret.visible = false; const tags = race.runners.filter(r => r.tag.visible).map(r => ({ r, d: r.tag.position.distanceTo(camera.position) - (r === lead || r === follow ? 999 : 0) })).sort((a, b) => a.d - b.d);
   for (const { r } of tags) {
     v.copy(r.tag.position).project(camera); w.copy(r.tag.position).applyMatrix4(camera.matrixWorldInverse);
     const hh = r.tag.scale.y * up / -w.z / 2, hw = r.tag.scale.x * up / -w.z / 2 / camera.aspect, x = v.x; let y = v.y, k = 0;
     while (k < tries && used.some(q => Math.abs(q.x - x) < (q.hw + hw) * .92 && Math.abs(q.y - y) < (q.hh + hh) * .8)) { k++; y += hh * 1.65; }
     if (k === tries) { r.tag.visible = false; continue; }
     used.push({ x, y, hw, hh }); r.tag.position.y += k * r.tag.scale.y * .825;
+    if (state === 'course' && race.interactif && r.recharge <= 0 && !r.place) { r.pret.visible = true; const h = r.tag.scale.y; r.pret.scale.setScalar(h * .82); r.pret.position.copy(r.tag.position).addScaledVector(w.setFromMatrixColumn(camera.matrixWorld, 0), -r.tag.scale.x / 2 - h * .22); r.pret.renderOrder = r.tag.renderOrder; }
   }
 }
 function draw(dt) {
@@ -285,11 +357,15 @@ function draw(dt) {
   }
   declutter(lead);
   crown.visible = !!lead && state !== 'salle' && state !== 'compte' && lead.char.group.visible && lead.mode !== 'void'; if (crown.visible) { crown.position.copy(lead.tag.position).y += lead.tag.scale.y * .5 + .5 + Math.sin(performance.now() / 250) * .15; crown.rotation.y += dt * 2; }
+  // Boucliers
+  let nb = 0; for (const r of race.runners) if (r.bouclier > 0 && !r.place && r.char.group.visible) { let b = bulles[nb]; if (!b) scene.add(b = bulles[nb] = new THREE.Mesh(bulleGeo, bulleMat)); nb++; b.visible = true; b.position.copy(r.char.group.position).y += 2.1 * r.scale; const k = 3 * r.scale * Math.min(1, r.bouclier * 4); b.scale.setScalar(k * (1 + Math.sin(performance.now() / 160 + nb) * .025)); } for (let i = nb; i < bulles.length; i++) bulles[i].visible = false;
+  // Flammes des bombes de lave
+  if (track.feu) { let i = 0; const flamme = (s, x, y, t) => { const f = track.feu[i++]; if (f) { place(v, s, x, y); f.x = v.x; f.y = v.y; f.z = v.z; f.taille = t; } }; for (const m of race.meteors) if (m.skin && m.t > 0 && m.t < 1.4) flamme(m.s, m.x, m.r + m.t * 42 + 1, 6.5); for (const e of explosions) { e.t += dt; const k = Math.max(0, 1 - e.t / .9); flamme(e.s, e.x, 0, 9 * k * Math.min(1, e.t * 12)); flamme(e.s + 1.5, e.x - 1.8, 0, 5 * k); } while (explosions[0]?.t > 1) explosions.shift(); for (; i < track.feu.length; i++) track.feu[i].taille = 0; }
   // Ballons : ceux de la montée et ceux qui tombent du ciel
-  const list = [...C.hills.flatMap(h => h.balls).map(b => ({ s: b.s, x: b.x, y: b.y + b.r, r: b.r, roll: -b.s / b.r })), ...race.meteors.map(m => ({ s: m.s, x: m.x, y: m.t > 0 ? m.r + m.t * 42 : m.r + Math.sin(Math.min(1, -m.t / .7) * Math.PI) * 3, r: m.r * Math.min(1, (1.2 + m.t) * 3), roll: m.t * 4, mark: m.t > 0 && m.t < 1.6 ? m.r + 1 : 0, skin: m.skin }))];
-  surprises.dessine(race.props, camera); for (const m of race.meteors) if (m.skin && m.t > 0 && m.t < 1.4) { place(v, m.s, m.x, m.r + m.t * 42 + 2); puff(v, Math.random() < .5 ? '#ff7a1a' : '#4a3038', 3, 1.3, .6); }
+  const list = [...C.hills.flatMap(h => h.balls).map(b => ({ s: b.s, x: b.x, y: b.y + b.r, r: b.r, roll: -b.s / b.r, skin: decor.theme.boules })), ...race.meteors.map(m => ({ s: m.s, x: m.x, y: m.t > 0 ? m.r + m.t * 42 : m.r + Math.sin(Math.min(1, -m.t / .7) * Math.PI) * 3, r: m.r * Math.min(1, (1.2 + m.t) * 3), roll: m.t * 4, mark: m.t > 0 && m.t < 1.6 ? m.r + 1 : 0, skin: m.skin }))];
+  surprises.dessine(race.props, camera); for (const m of race.meteors) if (m.skin && m.t > 0 && m.t < 1.4) { place(v, m.s + rnd(-1, 1), m.x + rnd(-1, 1), m.r + m.t * 42 + 3); puff(v, '#ffb03a', 2, rnd(.12, .3), .7, 0, false, 2.6); }
   while (ballMeshes.length < list.length) { const b = new THREE.Mesh(ballGeo, ballMat), ring = new THREE.Mesh(ringGeo, ringMat); b.castShadow = true; scene.add(b, ring); ballMeshes.push([b, ring]); }
-  ballMeshes.forEach(([b, ring], i) => { const o = list[i]; b.visible = !!o; ring.visible = !!o?.mark; if (!o) return; put(b, o.s, o.x, o.y); b.material = o.skin ? lavaMat : ballMat; b.rotateX(o.roll); b.scale.setScalar(Math.max(.01, o.r)); if (o.mark) { put(ring, o.s, o.x, .15); ring.scale.setScalar(o.mark); } });
+  ballMeshes.forEach(([b, ring], i) => { const o = list[i]; b.visible = !!o; ring.visible = !!o?.mark; if (!o) return; put(b, o.s, o.x, o.y); b.geometry = o.skin && track.boule ? track.boule.geo : ballGeo; b.material = o.skin ? track.boule?.mat || lavaMat : ballMat; b.rotateX(o.roll); b.scale.setScalar(Math.max(.01, o.r)); if (o.mark) { put(ring, o.s, o.x, .15); ring.scale.setScalar(o.mark); } });
 }
 
 /* ---------- Boucle ---------- */
@@ -299,8 +375,9 @@ function tick(dt) { // une avancée du jeu, sans dessin
   if (state === 'survol' && (flight += dt) > FLIGHT) countIn();
   if (state === 'compte') {
     countdown -= dt; const n = Math.ceil(countdown - .6); $('big').hidden = false; const said = n > 0 ? String(n) : 'GO !'; if ($('big').textContent !== said) { $('big').textContent = said; son(n > 0 ? 'bip' : 'go'); }
-    if (countdown <= .6) { state = 'course'; race.start(); $('rank').hidden = $('progress').hidden = false; planIndex = 0; angle = 'arriere'; angleTime = 14; focus = 0; focusX = 0; showCount(); setTimeout(() => { $('big').hidden = true; $('big').textContent = ''; }, 700); }
+    if (countdown <= .6) { state = 'course'; race.start(); $('rank').hidden = $('progress').hidden = false; $('ordres').hidden = !race.interactif; for (const b of bandes.values()) b.remove(); bandes.clear(); planIndex = 0; angle = 'arriere'; angleTime = 14; focus = 0; focusX = 0; showCount(); setTimeout(() => { $('big').hidden = true; $('big').textContent = ''; }, 700); }
   }
+  if (state === 'course' && race.interactif) fauxChat(dt); if (voteTime > 0 && (voteTime -= dt) <= 0) $('vote').hidden = true; if ((cacheTime -= dt) <= 0) { cacheTime = .3; zones(); }
   for (let left = Math.min(dt, .1); left > 0; left -= 1 / 60) race.update(Math.min(left, 1 / 60));
   if (bannerTime > 0 && (bannerTime -= dt) <= 0) $('banner').hidden = true;
   if (state === 'course' && (rankTime -= dt) <= 0) { rankTime = .2; showRank(); }
@@ -311,17 +388,35 @@ function setLight(on, save = true) { light = on; $('light').checked = on; if (sa
 let lit = -1;
 function render(dt) {
   const box = $('game'), W = box.clientWidth, H = box.clientHeight, size = renderer.getSize(new THREE.Vector2()); if (size.x !== W || size.y !== H) { renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); }
-  const now = performance.now() / 1000; renderer.info.reset(); moveCamera(dt); track.update(state === 'course' ? race.time : now, dt); draw(dt); updateParts(dt); decor.update(now, dt, camera.position);
+  const now = performance.now() / 1000; renderer.info.reset(); moveCamera(dt); track.update(state === 'course' ? race.time : now, dt, camera.position, Math.min(decor.theme.brume[2], 900) * (light ? .5 : .8)); draw(dt); updateParts(dt); decor.update(now, dt, camera.position);
   if (!manual) lit = camera.position.z > look.z ? 1 : -1;
   sun.target.position.copy(look); sun.position.copy(look).add(v.set(-48, 62, 26 * lit)); // la lumière vient du côté de la caméra : ce qu'on regarde n'est jamais dans l'ombre
-  ink.render(scene, camera, !light && !decor.theme.reel);
+  if (lueur > 0) lueur = Math.max(0, lueur - dt * .35); hemi.intensity = decor.theme.ambiance[2] * (1 + lueur * (.35 + .25 * Math.sin(now * 17)));
+  ink.render(scene, camera, !light && !decor.theme.reel, light ? 0 : decor.theme.halo || 0, echelle);
   renderer.autoClear = false; renderer.render(labels, camera); renderer.autoClear = true;
 }
-const timer = new THREE.Timer(); let frames = 0, since = 0, poor = 0;
+// Qualité automatique : si l'ordinateur peine, le jeu calcule une image plus petite puis l'agrandit (agrandir.js) ; il remonte dès que ça va mieux.
+const CRANS = [1, .87, .77, .67, .59]; let cran = 0, echelle = 1, plafond = 0, calme = 0, essai = 0, peine = 0;
+const regle = n => { cran = Math.max(0, Math.min(CRANS.length - 1, n)); echelle = CRANS[cran]; calme = peine = 0; };
+function piloter(fps) { // appelé chaque seconde
+  if (!$('auto').checked) return; if (essai > 0) essai--; if (plafond > 0 && --plafondTemps <= 0) plafond = 0;
+  if (fps < 53) { calme = 0; if (++peine >= 2) { if (cran < CRANS.length - 1) { if (essai > 0) { plafond = cran + 1; plafondTemps = 120; } regle(cran + (fps < 40 ? 2 : 1)); } else if (peine >= 5 && fps < 36 && !light) { setLight(true); note('Mode léger activé pour garder un jeu fluide'); } } }
+  else { peine = 0; if (++calme >= 8 && cran > plafond) { regle(cran - 1); essai = 6; } }
+}
+let plafondTemps = 0; const timer = new THREE.Timer(); let frames = 0, since = 0;
 renderer.setAnimationLoop(() => {
   timer.update(); const real = timer.getDelta(); if (window.frozen || busy) return; const dt = tick(Math.min(real, .1)); render(dt);
-  frames++; since += real; if (since > 1) { const fps = Math.round(frames / since); $('fps').textContent = fps + ' images/s'; frames = since = 0; poor = fps < 32 && document.hasFocus() ? poor + 1 : 0; if (poor >= 5 && !light) { setLight(true); note('Mode léger activé pour garder un jeu fluide'); } }
+  frames++; since += real; if (since > 1) { if (real > .9) { frames = since = 0; return; } const fps = Math.round(frames / since); $('fps').textContent = fps + ' images/s' + (cran ? `, image à ${Math.round(echelle * 100)} %` : ''); frames = since = 0; piloter(fps); }
 });
+
+/* ---------- Statistiques ---------- */
+function showBilan() {
+  const { donnees: b, derniere: d } = bilan, f = (x, n = 0) => x.toFixed(n).replace('.', ',');
+  $('bilanTexte').textContent = (d ? `Dernière course, ${d.piste} : ${d.coureurs} coureurs, ${f(d.duree)} s, ${f(d.chutes, 1)} chutes par chat, ${d.actions.attrapes} !grab réussis sur ${d.actions.grab}, ${d.actions.votes} votes. ` : '') + (b.courses ? `Depuis le début : ${b.courses} courses, ${f(b.coureurs / b.courses)} coureurs et ${f(b.chutes / b.courses, 1)} chutes par chat en moyenne.` : 'Les chiffres arrivent après une course d’au moins 5 coureurs.');
+  const ligne = (tag, l) => { const tr = creer('tr'); tr.append(...l.map(x => creer(tag, x))); return tr; }, l = Object.entries(b.pieges).filter(([k, p]) => CIBLES[k] && p.n).sort((x, y) => y[1].f / y[1].n - x[1].f / x[1].n);
+  $('bilanTable').replaceChildren(...(l.length ? [ligne('th', ['Piège', 'Passages', 'Chutes', 'Visé', 'Réglage']), ...l.map(([k, p]) => { const q = b.reglage[k] || 0; return ligne('td', [NOMS_PIEGES[k] || k, p.n, Math.round((p.taux ?? p.f / p.n) * 100) + ' %', Math.round(CIBLES[k] * 100) + ' %', Math.abs(q) < .01 ? 'normal' : q > 0 ? 'plus facile' : 'plus dur']); })] : []));
+}
+$('equilibrage').checked = bilan.auto; $('equilibrage').onchange = () => bilan.setAuto($('equilibrage').checked); $('bilanVider').onclick = () => { bilan.vider(); showBilan(); }; showBilan();
 
 /* ---------- Boutons ---------- */
 $('go').onclick = () => ({ salle: launch, survol: countIn, course: () => race.closing === null && !race.finished ? room() : race.close(), fin: () => change(next), sacre: () => change(next) })[state]?.();
@@ -332,6 +427,7 @@ let bot = 0; const NAMES = ['Biscotte', 'Zorblax', 'MamieGamer', 'PixelPanda', '
 $('bots').onclick = () => { for (let i = 0; i < 10; i++) { const n = bot++; join({ login: '~bot' + n, name: NAMES[n % NAMES.length] + (n >= NAMES.length ? Math.floor(n / NAMES.length) + 1 : ''), bot: true }); } };
 const someone = () => { const l = [...entrants.values()].filter(e => e.runner && !e.runner.place); return l[Math.floor(Math.random() * l.length)] || { login: '?', name: 'Quelqu’un' }; };
 $('fakeSub').onclick = () => onSub({ ...someone(), gifts: 0 }); $('fakeGift').onclick = () => onSub({ ...someone(), gifts: 5 }); $('fakeBits').onclick = () => onBits({ ...someone(), bits: 500 });
+for (const [k, d] of [['interactif', true], ['nouvelles', true], ['auto', true]]) { $(k).checked = store.get(k, d); $(k).addEventListener('change', () => { store.set(k, $(k).checked); $(k).blur(); if (k === 'auto') regle(0); else if (state === 'salle') change(room); }); }
 $('paid').checked = store.get('boostsPayants', true); $('paid').onchange = () => store.set('boostsPayants', $('paid').checked);
 $('volume').value = store.get('volume', 60); regler($('volume').value / 100); $('volume').oninput = () => { allumer(); regler($('volume').value / 100); store.set('volume', +$('volume').value); }; $('volume').onchange = () => { son('boost'); $('volume').blur(); };
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, allumer);
@@ -340,6 +436,6 @@ const toggle = () => { const f = document.querySelector('footer'); f.hidden = !f
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !/^(INPUT|SELECT)$/.test(e.target.tagName)) toggle(); });
 $('connect').onsubmit = e => { e.preventDefault(); const name = $('channel').value.trim().toLowerCase().replace(/^.*twitch\.tv\//, '').replace(/^[@#]/, '').replace(/[/?].*$/, ''); if (!/^\w{2,25}$/.test(name)) { $('status').dataset.kind = 'bad'; $('status').textContent = 'Nom de chaîne invalide'; return; } $('channel').value = name; store.set('channel', name); decor?.setChannel(name); chat.connect(name); };
 $('channel').value = store.get('channel', ''); if ($('channel').value) $('connect').requestSubmit();
-setLight(light, false); if (gp) saveGrandPrix(); else newGrandPrix('complet'); change(room);
+setLight(light, false); if (gp) saveGrandPrix(); else newGrandPrix('complet'); document.fonts.load(`800 20px ${FONT}`).finally(() => change(room));
 renderer.domElement.addEventListener('webglcontextrestored', () => note('La carte graphique a eu un raté, le jeu a repris'));
-window.course = {sons: { NOMS, mesurer }, info: () => ({ ...renderer.info.render, ...renderer.info.memory }), race, entrants, waiting, onMessage, onSub, chat, tick, render, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id) { newGrandPrix('libre', id); room(); }, COLORS };
+window.course = {sons: { NOMS, mesurer }, info: () => ({ ...renderer.info.render, ...renderer.info.memory }), race, entrants, waiting, onMessage, onSub, chat, tick, render, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id, graine = 0) { newGrandPrix('libre', id); forcee = graine; room(); }, regle, bilan, COLORS };

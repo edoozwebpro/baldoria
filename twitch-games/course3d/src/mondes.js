@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { C, HALF, BEGIN, place, frame } from './circuits.js';
 import { recif, lagon } from './recif.js';
 import { volcan } from './volcan.js';
+import { habitVolcan } from './habit_volcan.js';
 import { banquise } from './banquise.js';
 import { manoir } from './manoir.js';
 import { espace } from './espace.js';
@@ -20,7 +21,8 @@ export const THEMES = {
   },
   volcan: {
     reel: true, reflets: ['#ff7a2a', .5], lointain: { image: 'volcanLointain', fois: 3, decale: 1.03, bas: -19, taille: 45, haut: '#2b1436' }, lumiere: ['#fff0da', 3.2], ambiance: ['#ffe9ee', '#e08a68', 2], brume: ['#5e2a40', 80, 720], encre: '#1d0620',
-    piste: { sol: ['#eabf9e', '#c08f70'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#8a5a44', pilier: '#8a6a5c', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#ff9d2e', '#ffbf52'], boost: ['#ff6a1f', '#fff0d0'] }, build: volcan, flocons: ['#ffa040', 5, .42],
+    halo: .55, boules: 'lave',
+    piste: { habit: o => habitVolcan(o), sol: ['#ffffff', '#ffffff'], motif: 'chapes', bord: ['#ffffff', '#ffffff'], cote: '#ffffff', pilier: '#8a6a5c', obstacles: ['#ffb02e', '#6e2a1c'], cadre: '#4a3b38', dalles: ['#ff9d2e', '#ffbf52'], boost: ['#3d130c', '#ffb43a'] }, build: volcan, flocons: ['#ffa040', 5, .42],
   },
   banquise: {
     reel: true, reflets: ['#ffffff', 0], lointain: { image: 'banquiseLointain', fois: 3, decale: .47, bas: -14, taille: 34, haut: '#0b1d4d' }, lumiere: ['#fff0e0', 3.1], ambiance: ['#eef3ff', '#a3b8d6', 2.4], brume: ['#46699f', 130, 900], encre: '#0a1550',
@@ -80,5 +82,5 @@ const beside = i => (i % 2 ? 1 : -1);
 export function buildWorld(scene, id) {
   graine(7 + id.length * 13); const t = THEMES[id]; realiste(!!t.reel, t.reflets); const dome = (t.lointain ? horizon : t.reel ? lagon : sky)(scene, t), decor = t.build(scene), flakes = t.flocons && drift(scene, t.flocons); if (t.nuages) clouds(scene, t.nuages);
   const chunks = []; scene.traverse(o => { if (o.userData.chunk) chunks.push(o); }); let reach = 1; // ce que la brume cache n'est pas dessiné
-  return { theme: t, setLight(on) { reach = on ? .55 : 1; decor.setLight?.(on); }, setChannel: n => decor.setChannel?.(n), update(time, dt, eye) { dome.position.copy(eye); dome.material.uniforms.time.value = eau.time.value = time; decor.update(time, dt, eye); flakes?.(dt, eye); const far = Math.min(t.brume[2], 900) * reach; for (const c of chunks) { const s = c.boundingSphere; c.visible = s.center.distanceTo(eye) - s.radius < far; } } };
+  return { theme: t, setLight(on) { reach = on ? .55 : 1; decor.setLight?.(on); }, setChannel: n => decor.setChannel?.(n), update(time, dt, eye) { dome.position.copy(eye); dome.material.uniforms.time.value = eau.time.value = time; decor.update(time, dt, eye); flakes?.(dt, eye); const far = Math.min(t.brume[2], 900) * reach; for (const c of chunks) { const s = c.boundingSphere; const d = s.center.distanceTo(eye) - s.radius, f = c.userData.formes; c.visible = d < far; if (f) c.geometry = f[d < c.userData.pres * reach ? 0 : 1]; } } };
 }

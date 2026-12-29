@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { T } from './images.js';
+import { creerAgrandisseur } from './agrandir.js';
 
 const { sin, cos, PI, floor } = Math;
 const steps = new THREE.DataTexture(new Uint8Array(64), 64, 1, THREE.RedFormat); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
@@ -11,19 +12,19 @@ export const eau = { time: { value: 0 }, reflets: { value: T.reflets }, force: {
 export const WATER_GLSL = `uniform vec3 teinte; uniform float time, force; uniform sampler2D reflets;
   float caustic(vec3 w){ vec2 p = w.xz * .019 + w.y * vec2(.009, -.006), q = vec2(texture2D(reflets, p * .6 + time * vec2(.013, .009)).r, texture2D(reflets, p.yx * .6 - time * vec2(.011, .014)).r);
     float c = texture2D(reflets, p + (q - .2) * .16 + time * vec2(.006, -.004)).r, d = texture2D(reflets, p.yx * 1.3 + (q.yx - .2) * .14 - time * vec2(.005, .008)).r; return force * (smoothstep(.17, .5, c) * 1.5 + smoothstep(.22, .62, d) * .6); }`;
-export function water(m, { force = 1, uniforms = {}, head = '', color = '', vertex = '', light = '' } = {}) {
+export function water(m, { force = 1, uniforms = {}, head = '', color = '', vertex = '', vhead = '', normal = '', light = '' } = {}) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, eau, uniforms);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWater; uniform float time;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vertex).replace('#include <project_vertex>', `#include <project_vertex>
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWater; uniform float time;\n' + vhead).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vertex).replace('#include <project_vertex>', `#include <project_vertex>
       vec4 wp = vec4(transformed, 1.);
       #ifdef USE_INSTANCING
         wp = instanceMatrix * wp;
       #endif
       vWater = (modelMatrix * wp).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWater;\n${WATER_GLSL}\n${head}`).replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWater;\n${WATER_GLSL}\n${head}`).replace('#include <color_fragment>', '#include <color_fragment>\n' + color).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + normal)
       .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * teinte * caustic(vWater) * ${force.toFixed(2)} * smoothstep(-.1, .8, dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));\n${light}\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => vertex + head + color + force + light; return m;
+  m.customProgramCacheKey = () => vhead + vertex + head + color + normal + force + light; return m;
 }
 
 /* ---------- Matières : bande dessinée, ou réalistes selon le monde ---------- */
@@ -36,7 +37,7 @@ export function realiste(on, [tint, force] = ['#fff', 1]) { // les chats gardent
 }
 realiste(false);
 export const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-export const FONT = '"Barlow Condensed","Arial Narrow",Impact,sans-serif';
+export const FONT = 'Grandstander,"Trebuchet MS",sans-serif';
 export const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 
 let seed = 7; export const graine = n => { seed = n; }; // hasard toujours identique : un monde ne change pas d'une fois à l'autre
@@ -64,11 +65,11 @@ export function rock(rough = .25, detail = 1) { // caillou à facettes
 
 // Un groupe d'objets identiques, réparti par tronçons pour ne dessiner que ce qui est visible.
 export function scatter(scene, [solid, glow], items, tints, material = solidMat) {
-  const chunks = new Map(), out = []; for (const o of items) { const k = floor(o.z / 130) * 2 + (o.x > 0); (chunks.get(k) || chunks.set(k, []).get(k)).push(o); }
-  for (const l of chunks.values()) {
+  const chunks = new Map(), out = []; for (const o of items) { const k = o.paquet ?? floor(o.z / 130) * 2 + (o.x > 0); (chunks.get(k) || chunks.set(k, []).get(k)).push(o); }
+  for (const [k, l] of chunks) {
     const parts = [[solid, material], [glow, glowMat]].filter(([g]) => g).map(([g, m]) => new THREE.InstancedMesh(g, m, l.length));
     l.forEach((o, i) => { O.position.set(o.x, o.y ?? 0, o.z); O.rotation.set(o.tilt || 0, o.r || 0, o.roll || 0, 'YXZ'); const s = o.s || 1; O.scale.set(s, s * (o.h || 1), s); O.updateMatrix(); parts.forEach((p, j) => { p.setMatrixAt(i, O.matrix); if (!j && tints) p.setColorAt(i, new THREE.Color(tints[i % tints.length])); }); });
-    parts.forEach(p => { p.computeBoundingSphere(); p.matrixAutoUpdate = false; p.userData.chunk = true; scene.add(p); out.push(p); });
+    parts.forEach(p => { p.computeBoundingSphere(); p.matrixAutoUpdate = false; p.userData.chunk = true; p.userData.paquet = k; scene.add(p); out.push(p); });
   }
   return out;
 }
@@ -77,26 +78,35 @@ export function scatter(scene, [solid, glow], items, tints, material = solidMat)
 export function createInk(renderer) {
   const target = new THREE.WebGLRenderTarget(8, 8, { samples: 4, type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(8, 8, THREE.UnsignedIntType) });
   const material = new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, uniforms: { image: { value: target.texture }, depth: { value: target.depthTexture }, px: { value: new THREE.Vector2() }, range: { value: new THREE.Vector2() }, force: { value: 1 }, ink: { value: new THREE.Color() } },
+    depthTest: false, depthWrite: false, uniforms: { image: { value: target.texture }, depth: { value: target.depthTexture }, px: { value: new THREE.Vector2() }, range: { value: new THREE.Vector2() }, force: { value: 1 }, ink: { value: new THREE.Color() }, halo: { value: null }, lueur: { value: 0 }, coder: { value: 0 } },
     vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `varying vec2 u; uniform sampler2D image, depth; uniform vec2 px, range; uniform float force; uniform vec3 ink;
+    fragmentShader: `varying vec2 u; uniform sampler2D image, depth; uniform vec2 px, range; uniform float force, lueur, coder; uniform vec3 ink; uniform sampler2D halo;
       float inv(vec2 p){ return mix(1. / range.x, 1. / range.y, texture2D(depth, p).x); }
       void main(){
         float c = inv(u), l = inv(u - vec2(px.x, 0.)), r = inv(u + vec2(px.x, 0.)), d = inv(u - vec2(0., px.y)), t = inv(u + vec2(0., px.y));
         float near = max(c, max(max(l, r), max(d, t))), edge = max(abs(l + r - 2. * c), abs(d + t - 2. * c)) / near;
         float a = force * smoothstep(.006, .02, edge) * mix(.12, .92, smoothstep(1. / 420., 1. / 70., near));
-        gl_FragColor = vec4(mix(texture2D(image, u).rgb, ink, a), 1.);
+        gl_FragColor = vec4(mix(texture2D(image, u).rgb, ink, a), 1.); if (lueur > 0.) gl_FragColor.rgb += texture2D(halo, u).rgb * lueur;
+        if (coder > 0.) { vec3 c = max(gl_FragColor.rgb, 0.); gl_FragColor.rgb = mix(1.055 * pow(c + 1e-7, vec3(1. / 2.4)) - .055, c * 12.92, step(c, vec3(.0031308))); }
         #include <colorspace_fragment>
       }` });
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material), stage = new THREE.Scene(), eye = new THREE.Camera(), size = new THREE.Vector2(); quad.frustumCulled = false; stage.add(quad);
+  const zoom = creerAgrandisseur(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material), stage = new THREE.Scene(), eye = new THREE.Camera(), size = new THREE.Vector2(); quad.frustumCulled = false; stage.add(quad);
+  // Le halo : ce qui brille très fort (lave, flammes) déborde un peu. Calculé en tout petit, donc presque gratuit.
+  const small = [0, 1].map(() => new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, depthBuffer: false })), pass = code => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { image: { value: null }, pas: { value: new THREE.Vector2() } }, vertexShader: material.vertexShader, fragmentShader: `varying vec2 u; uniform sampler2D image; uniform vec2 pas; ${code}` });
+  const bright = pass('void main(){ vec3 s = vec3(0.); for (int i = 0; i < 4; i++) { vec3 c = clamp(texture2D(image, u + pas * (vec2(i % 2, i / 2) - .5)).rgb, 0., 6.); float m = max(c.r, max(c.g, c.b)); s += c * smoothstep(1.15, 2., m); } gl_FragColor = vec4(s * .25, 1.); }');
+  const blur = pass('void main(){ vec3 s = texture2D(image, u).rgb * .16; for (int i = 1; i < 7; i++) { float f = float(i), w = exp(-f * f * .07) * .148; s += (texture2D(image, u + pas * f * 1.5).rgb + texture2D(image, u - pas * f * 1.5).rgb) * w; } gl_FragColor = vec4(s, 1.); }');
+  const step = (m, from, x, y, to) => { m.uniforms.image.value = from; m.uniforms.pas.value.set(x, y); quad.material = m; renderer.setRenderTarget(to); renderer.render(stage, eye); };
   return {
     color: material.uniforms.ink.value,
-    async compile(scene, camera) { renderer.setRenderTarget(target); const done = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await done; },
-    render(scene, camera, lines = true) {
+    async compile(scene, camera) { for (const m of [material, ...zoom.matieres]) { quad.material = m; renderer.compile(stage, eye); } quad.material = material; renderer.setRenderTarget(target); const done = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await done; },
+    render(scene, camera, lines = true, halo = 0, echelle = 1) {
       material.uniforms.force.value = lines ? 1 : 0;
-      renderer.getDrawingBufferSize(size); if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
+      renderer.getDrawingBufferSize(size); const W0 = size.x, H0 = size.y; if (echelle < 1) size.set(Math.round(W0 * echelle), Math.round(H0 * echelle)); if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
       const w = Math.max(1, size.y / 820); material.uniforms.px.value.set(w / size.x, w / size.y); material.uniforms.range.value.set(camera.near, camera.far);
-      renderer.setRenderTarget(target); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(stage, eye);
+      renderer.setRenderTarget(target); renderer.render(scene, camera); material.uniforms.lueur.value = halo;
+      if (halo) { const W = Math.ceil(size.x / 5), H = Math.ceil(size.y / 5), [a, b] = small; if (a.width !== W || a.height !== H) small.forEach(t => t.setSize(W, H)); step(bright, target.texture, 2.5 / size.x, 2.5 / size.y, a); step(blur, a.texture, 1 / W, 0, b); step(blur, b.texture, 0, 1 / H, a); material.uniforms.halo.value = a.texture; quad.material = material; }
+      const dessine = (m, to) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(stage, eye); }; material.uniforms.coder.value = echelle < 1 ? 1 : 0;
+      if (echelle < 1) { zoom.taille(size.x, size.y, W0, H0); dessine(material, zoom.petit); zoom.passer(dessine); quad.material = material; renderer.setRenderTarget(null); } else dessine(material, null);
     },
   };
 }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { C, HALF, BEGIN, place, frame } from './circuits.js';
 import { recif, lagon } from './recif.js';
 import { volcan } from './volcan.js';
+import { banquise } from './banquise.js';
 import { horizon } from './nature.js';
 import { eau, mat, realiste, solidMat, glowMat, Kit, scatter, canvas, cyl, cone, box, ball, blob, dome, rock, rnd, pick, graine } from './style.js';
 import { buildVille } from './ville.js';
@@ -20,8 +21,8 @@ export const THEMES = {
     piste: { sol: ['#eabf9e', '#c08f70'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#8a5a44', pilier: '#8a6a5c', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#ff9d2e', '#ffbf52'], boost: ['#ff6a1f', '#fff0d0'] }, build: volcan, flocons: ['#ffa040', 5, .42],
   },
   banquise: {
-    ciel: ['#0b0f4f', '#1a2f9c', '#1f7fd6', '#6df0e0'], soleil: [.35, .42, 1, '#f4f7ff', 1.6], etoiles: 1, aurore: 1, lumiere: ['#e6f2ff', 2.2], ambiance: ['#8fb8ff', '#3f6fd6', 1.6], brume: ['#3fa6dc', 170, 820], encre: '#0a1550',
-    piste: { sol: ['#f2fbff', '#cfeaff'], motif: 'diagonales', bord: ['#1f5fff', '#ffffff'], cote: '#3f9ff0', pilier: '#a8dcff', obstacles: ['#ff3b2f', '#ffd400'], cadre: '#16288f', dalles: ['#7fd8ff', '#b5ecff'] }, build: banquise, flocons: ['#ffffff', -5, 1.1],
+    reel: true, reflets: ['#ffffff', 0], lointain: { image: 'banquiseLointain', fois: 3, decale: .47, bas: -14, taille: 34, haut: '#0b1d4d' }, lumiere: ['#fff0e0', 3.1], ambiance: ['#eef3ff', '#a3b8d6', 2.4], brume: ['#46699f', 130, 900], encre: '#0a1550',
+    piste: { sol: ['#f6ebe2', '#d3bfb1'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#a8a09c', pilier: '#c4c2c4', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#7fd8ff', '#b5ecff'], boost: ['#ff5a1f', '#fff0d8'] }, build: banquise, flocons: ['#ffffff', -4, .4],
   },
   ocean: {
     reel: true, lumiere: ['#fff3da', 3.1], ambiance: ['#f0fbff', '#93c9c2', 2.6], brume: ['#18a3bd', 25, 400], encre: '#04303f',
@@ -73,23 +74,6 @@ function sprinkle(n, d0, d1, make, z0 = BEGIN - 60, z1 = C.END + 120) { const l 
 const plain = (scene, material, y = G) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4200, 4200).rotateX(-PI / 2), material); m.position.set(0, y, C.LENGTH / 2); scene.add(m); return m; };
 const mover = (scene, n, make) => Array.from({ length: n }, (_, i) => { const g = make(i); scene.add(g); return g; });
 const beside = i => (i % 2 ? 1 : -1);
-
-/* ---------- Banquise ---------- */
-function banquise(scene) {
-  const sea = canvas(256, 256, (g, w) => { g.fillStyle = '#0c46b8'; g.fillRect(0, 0, w, w); g.strokeStyle = '#2f86f0'; g.lineWidth = 5; g.lineCap = 'round'; for (let i = 0; i < 16; i++) { const x = rnd(20, 200), y = rnd(10, 246); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 14, y - 9, x + 30, y); g.stroke(); } }); sea.repeat.set(70, 70); plain(scene, mat({ map: sea }));
-  const floe = new Kit(); floe.add(cyl(1, 1.06, .16, 7), '#ffffff', 0, .06); floe.add(cyl(1.08, 1.02, .1, 7), '#7fd0ff', 0, -.04); scatter(scene, floe.bake(), sprinkle(170, 4, 230, () => ({ s: rnd(9, 30), h: .8 })));
-  const berg = new Kit(); berg.add(rock(.22), '#ffffff', 0, .5, 0, 0, 0, 0, 1, 1.7, 1); berg.add(rock(.22), '#9fdcff', .8, .1, .3, 1, 0, 0, .7, 1, .7); berg.add(rock(.2), '#d6f1ff', -.7, .2, -.4, 2, 0, 0, .6, 1.2, .6); scatter(scene, berg.bake(), sprinkle(64, 26, 260, () => ({ s: rnd(13, 34), h: rnd(.8, 1.5) })));
-  const pine = new Kit(); pine.add(cyl(.5, .7, 3, 6), '#6b3a1f', 0, 1.5); for (let i = 0; i < 3; i++) { pine.add(cone(3.6 - i, 4.4, 8), '#0f9f7a', 0, 4.4 + i * 2.4); pine.add(cone(2.5 - i * .7, 2.4, 8), '#ffffff', 0, 5.6 + i * 2.4); }
-  const igloo = new Kit(); igloo.add(dome, '#ffffff', 0, 0, 0, 0, 0, 0, 5); igloo.add(cyl(2, 2, 4, 12), '#bfe8ff', 0, .6, 4.6, 0, PI / 2); igloo.light(cyl(1.4, 1.4, .2, 12), '#ffc400', 0, .7, 6.7, 0);
-  const isles = sprinkle(34, 40, 170, () => ({ s: rnd(20, 32) })), base = new Kit(); base.add(blob, '#ffffff', 0, 0, 0, 0, 0, 0, 1, .28, 1); base.add(cyl(1.02, 1.05, .1, 16), '#7fd0ff', 0, .02); scatter(scene, base.bake(), isles);
-  const trees = scatter(scene, pine.bake(), isles.flatMap(o => Array.from({ length: 7 }, (_, i) => { const a = i * .9 + o.r, d = o.s * rnd(.3, .75); return { x: o.x + sin(a) * d, z: o.z + cos(a) * d, y: G + o.s * .28 * Math.sqrt(1 - (d / o.s) ** 2) - .6, s: rnd(.9, 1.9) }; }))); scatter(scene, igloo.bake(), isles.filter((_, i) => i % 2).map(o => ({ ...o, y: G + o.s * .26, s: 1.2 })));
-  const pen = new Kit(); pen.add(blob, '#1b1f4a', 0, 1.7, 0, 0, 0, 0, 1.15, 1.7, 1); pen.add(blob, '#ffffff', 0, 1.5, .3, 0, 0, 0, .85, 1.35, .85); pen.add(blob, '#1b1f4a', 0, 3.3, 0, 0, 0, 0, .85); pen.add(cone(.3, .8, 6), '#ff8a00', 0, 3.2, 1, 0, PI / 2); for (const d of [-1, 1]) { pen.add(blob, '#1b1f4a', d * 1.15, 1.8, 0, 0, 0, d * .4, .22, .95, .5); pen.add(blob, '#ff8a00', d * .5, .1, .5, 0, 0, 0, .45, .16, .7); pen.add(blob, '#ffffff', d * .33, 3.5, .68, 0, 0, 0, .2); pen.add(blob, '#000', d * .33, 3.5, .84, 0, 0, 0, .1); }
-  const [pg] = pen.bake(), crowd = []; for (let s = 10; s < C.END; s += 22) for (const d of [-1, 1]) for (let i = 0; i < 4; i++) { place(V, s + i * 3.2, d * (HALF + 13 + i % 2 * 3), 0); crowd.push({ x: V.x, z: V.z, y: V.y - 6, d, i }); } // le public, sur des plateaux de glace
-  const stand = new Kit(); stand.add(box, '#e8f8ff', 0, -1, 0, 0, 0, 0, 9, 2, 17); stand.add(cone(5.5, 44, 7), '#8fd4ff', 0, -23, 0, 0, PI); scatter(scene, stand.bake(), crowd.filter(o => o.i === 1).map(o => ({ ...o, z: o.z + 1.6 })));
-  const birds = new THREE.InstancedMesh(pg, solidMat, crowd.length), O = new THREE.Object3D(); birds.frustumCulled = false; scene.add(birds);
-  const far = new Kit(); for (let i = 0; i < 40; i++) { const a = i / 40 * PI * 2, d = 1000 + i % 3 * 90, h = rnd(150, 330); far.add(cone(130, h, 5), '#7fb8f0', sin(a) * d, G + h / 2 - 20, C.LENGTH / 2 + cos(a) * d * 1.1, i); far.add(cone(52, h * .4, 5), '#ffffff', sin(a) * d, G + h * .8 - 19, C.LENGTH / 2 + cos(a) * d * 1.1, i); } scene.add(far.group());
-  return { setLight(on) { trees.forEach(t => { t.count = on ? 0 : t.instanceMatrix.count; }); }, update(t) { sea.offset.x = t * .01; crowd.forEach((o, i) => { O.position.set(o.x, o.y + max(0, sin(t * 7 + i * 1.7)) * 1.2, o.z); O.rotation.set(0, -o.d * PI / 2, sin(t * 5 + i) * .12); O.scale.setScalar(1.15); O.updateMatrix(); birds.setMatrixAt(i, O.matrix); }); birds.instanceMatrix.needsUpdate = true; } };
-}
 
 /* ---------- Manoir hanté ---------- */
 function manoir(scene) {

@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { C, HALF, BEGIN, place, frame } from './circuits.js';
 import { eau, rnd, pick } from './style.js';
-import { rockery, rockMaterial, settle, plants } from './nature.js';
+import { rockery, rockMaterial, settle, plants, flows } from './nature.js';
 import { T } from './images.js';
 import CELLS from '../images/volcan.json';
 
-const { sin, cos, PI, abs, max } = Math, V = new THREE.Vector3(), LAVA = -30, middle = z => frame(z).cx, beside = i => (i % 2 ? 1 : -1);
+const { sin, cos, PI, abs } = Math, V = new THREE.Vector3(), LAVA = -30, middle = z => frame(z).cx, beside = i => (i % 2 ? 1 : -1);
 const rockMat = rockMaterial(`
     diffuseColor.rgb = (diffuseColor.rgb * .8 + .1) * mix(vec3(.21, .19, .23), vec3(.36, .25, .24), smoothstep(.5, .8, rv)) * (rd * 2.1) * 1.1;`, { force: .3, light: `
     { float low = smoothstep(20., -2., vWater.y - (${LAVA}.)); vec2 cp = (rn.x > rn.z ? vWater.zy : vWater.xy) * .032; float web = texture2D(reflets, cp + .06 * rd).r; float crack = smoothstep(.42, .66, web) * smoothstep(26., 2., vWater.y - (${LAVA}.));
@@ -51,14 +51,7 @@ export function volcan(scene) {
   for (let i = flora.length - 1; i > 0; i--) { const j = Math.floor(rnd(0, i + 1)); [flora[i], flora[j]] = [flora[j], flora[i]]; } const all = flora.length, green = plants(scene, flora, { map: T.volcanPlantes, cells: CELLS, cols: 3, rows: 2, light: [1.08, .84, .76] });
 
   // Cascades de lave
-  const pos = [], uv = [], idx = [], steps = 18, ray = new THREE.Raycaster(); falls.forEach(([x, z, r, top, d], n) => {
-    const width = r * rnd(.28, .42), turn = rnd(-.5, .5), dx = d * cos(turn), dz = sin(turn), base = pos.length / 3;
-    // la coulée suit la falaise : à chaque hauteur, on cherche la roche depuis l'extérieur
-    const near = cliffs.filter(m => m.boundingSphere.center.distanceTo(V.set(x, m.boundingSphere.center.y, z)) < m.boundingSphere.radius + r * 2), high = top + r * .1, ledge = []; let last = 0;
-    for (let i = 0; i <= steps; i++) { const y = high + (LAVA - 1 - high) * i / steps; ray.set(new THREE.Vector3(x + dx * r * 2.4, y, z + dz * r * 2.4), new THREE.Vector3(-dx, 0, -dz)); ray.far = r * 2.4; const hit = ray.intersectObjects(near, false)[0]; ledge.push(last = max(last, hit ? r * 2.4 - hit.distance : 0)); }
-    for (let i = 0; i <= steps; i++) { const u = i / steps, out = ledge[i] + .1, y = high + (LAVA - 1 - high) * u; for (const [e, bulge] of [[-1, 0], [0, 1], [1, 0]]) { const w = width * (1 + u * .5) * e; pos.push(x + dx * (out + bulge * 1.2) - dz * w, y, z + dz * (out + bulge * 1.2) + dx * w); uv.push(e * .5 + .5, u * (top - LAVA) / 20 + n * .37); }
-      if (i) { const b = base + i * 3; for (const k of [0, 1]) idx.push(b + k - 3, b + k, b + k - 2, b + k - 2, b + k, b + k + 1); } } });
-  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); fg.setIndex(idx);
+  const fg = flows(cliffs, falls, LAVA);
   scene.add(new THREE.Mesh(fg, new THREE.ShaderMaterial({ fog: true, side: THREE.DoubleSide, uniforms: uniforms(),
     vertexShader: `varying vec2 vUv;
       #include <fog_pars_vertex>

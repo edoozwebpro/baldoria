@@ -28,20 +28,37 @@ export function rockery(ground) {
   };
 }
 // Cherche où poser les plantes : là où un rayon vertical touche la roche.
-export function settle(meshes, solid, count, found) {
+export function settle(meshes, solid, count, found, spread = 0) {
   const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0); solid.forEach(([x, z, r], k) => { const near = meshes.filter(m => m.boundingSphere.center.distanceTo(V.set(x, m.boundingSphere.center.y, z)) < m.boundingSphere.radius + r);
-    for (let i = 0; i < count(r); i++) { const a = i * 2.4, d = r * 1.35 * sqrt(rnd()); ray.set(V.set(x + sin(a) * d, 90, z + cos(a) * d), down); const hit = ray.intersectObjects(near, false)[0]; if (hit) found(hit.point, k, i); } });
+    for (let i = 0; i < count(r); i++) { const a = i * 2.4, d = spread ? (i ? r * spread * (.5 + .5 * sqrt(rnd())) : 0) : r * 1.35 * sqrt(rnd()); // « spread » : le premier au centre, les autres autour
+      ray.set(V.set(x + sin(a) * d, 90, z + cos(a) * d), down); const hit = ray.intersectObjects(near, false)[0]; if (hit) found(hit.point, k, i); } });
+}
+
+// Coulées qui épousent les falaises : lave ou cascades de glace.
+export function flows(cliffs, falls, level) {
+  const pos = [], uv = [], idx = [], steps = 18, ray = new THREE.Raycaster(); falls.forEach(([x, z, r, top, d], n) => {
+    const width = r * rnd(.28, .42), turn = rnd(-.5, .5), dx = d * cos(turn), dz = sin(turn), base = pos.length / 3;
+    // la coulée suit la falaise : à chaque hauteur, on cherche la roche depuis l'extérieur
+    const near = cliffs.filter(m => m.boundingSphere.center.distanceTo(V.set(x, m.boundingSphere.center.y, z)) < m.boundingSphere.radius + r * 2), high = top + r * .1, ledge = []; let last = 0;
+    for (let i = 0; i <= steps; i++) { const y = high + (level - 1 - high) * i / steps; ray.set(new THREE.Vector3(x + dx * r * 2.4, y, z + dz * r * 2.4), new THREE.Vector3(-dx, 0, -dz)); ray.far = r * 2.4; const hit = ray.intersectObjects(near, false)[0]; ledge.push(last = max(last, hit ? r * 2.4 - hit.distance : 0)); }
+    for (let i = 0; i <= steps; i++) { const u = i / steps, out = ledge[i] + .1, y = high + (level - 1 - high) * u; for (const [e, bulge] of [[-1, 0], [0, 1], [1, 0]]) { const w = width * (1 + u * .5) * e; pos.push(x + dx * (out + bulge * 1.2) - dz * w, y, z + dz * (out + bulge * 1.2) + dx * w); uv.push(e * .5 + .5, u * (top - level) / 20 + n * .37); }
+      if (i) { const b = base + i * 3; for (const k of [0, 1]) idx.push(b + k - 3, b + k, b + k - 2, b + k - 2, b + k, b + k + 1); } } });
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); fg.setIndex(idx);
+  return fg;
 }
 
 /* ---------- Le lointain : ton panorama, tout autour ---------- */
+export const panorama = L => ({ far: { value: T[L.image] }, high: { value: new THREE.Color(L.haut) }, box: { value: new THREE.Vector4(L.fois, L.decale, L.bas, L.taille) } });
+export const PANO_GLSL = `uniform sampler2D far; uniform vec3 high; uniform vec4 box;
+  vec3 pano(vec3 n){ float v = (degrees(asin(clamp(n.y, -1., 1.))) - box.z) / box.w, w = v < 1. ? v : 2. - v; return mix(textureLod(far, vec2(box.y - atan(n.x, n.z) / 6.28318 * box.x, clamp(w, 0., 1.)), 0.).rgb, high, smoothstep(1., 1.6, v)); }`;
 export function horizon(scene, t) {
   const L = t.lointain, m = new THREE.Mesh(new THREE.SphereGeometry(2600, 32, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { time: { value: 0 }, far: { value: T[L.image] }, mist: { value: new THREE.Color(t.brume[0]) }, high: { value: new THREE.Color(L.haut) }, box: { value: new THREE.Vector4(L.fois, L.decale, L.bas, L.taille) } },
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { time: { value: 0 }, mist: { value: new THREE.Color(t.brume[0]) }, ...panorama(L) },
     vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform sampler2D far; uniform vec3 mist, high; uniform vec4 box; varying vec3 p;
-      void main(){ vec3 n = normalize(p); float el = degrees(asin(n.y)), v = (el - box.z) / box.w, w = v < 1. ? v : 2. - v;
-        vec3 k = texture2D(far, vec2(box.y - atan(n.x, n.z) / 6.28318 * box.x, clamp(w, 0., 1.))).rgb;
-        k = mix(k, high, smoothstep(1., 1.6, v)); k = mix(mist, k, smoothstep(.0, .22, v)); gl_FragColor = vec4(k, 1.);
+    fragmentShader: `uniform vec3 mist; varying vec3 p;
+      ${PANO_GLSL}
+      void main(){ vec3 n = normalize(p); float v = (degrees(asin(n.y)) - box.z) / box.w;
+        vec3 k = mix(mist, pano(n), smoothstep(.0, .22, v)); gl_FragColor = vec4(k, 1.);
         #include <colorspace_fragment>
       }` })); m.renderOrder = -10; m.frustumCulled = false; scene.add(m); return m;
 }
@@ -56,8 +73,8 @@ export function plants(scene, items, { map, cells, cols = 4, rows = 4, light = [
     vertexShader: `attribute vec4 at, kind; uniform float time; varying vec2 vUv; varying vec3 vWater; varying float shade;
       #include <fog_pars_vertex>
       void main(){
-        vec3 to = normalize(cameraPosition - at.xyz), side = normalize(cross(vec3(0., 1., 0.), to)), up = normalize(mix(vec3(0., 1., 0.), cross(to, side), .4)); float h = uv.y, w = h * h * kind.z;
-        vec3 p = at.xyz + side * (position.x * kind.y * at.w + w * at.w * .13 * sin(time * 1.1 + at.x * .3 + at.z * .2 + h * 2.)) + up * ((h - .06) * at.w);
+        vec3 to = normalize(cameraPosition - at.xyz), side = normalize(cross(vec3(0., 1., 0.), to)), up = normalize(mix(vec3(0., 1., 0.), cross(to, side), .4)); float h = uv.y, w = h * h * max(kind.z, 0.);
+        vec3 p = at.xyz + side * (position.x * kind.y * at.w + w * at.w * .13 * sin(time * 1.1 + at.x * .3 + at.z * .2 + h * 2.)) + up * ((h - .06) * at.w) + vec3(0., max(0., sin(time * 5.5 + at.x * 2.3 + at.z)) * max(-kind.z, 0.), 0.);
         vUv = (vec2(mod(kind.x, ${cols}.), ${rows - 1}. - floor(kind.x / ${cols}.)) + uv) / vec2(${cols}., ${rows}.); vWater = p; shade = kind.w * mix(.62, 1.08, smoothstep(0., .6, h));
         vec4 mvPosition = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>

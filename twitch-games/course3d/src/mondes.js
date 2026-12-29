@@ -1,7 +1,8 @@
 // Les six mondes : couleurs, lumière et paysage autour de la piste.
 import * as THREE from 'three';
 import { C, HALF, BEGIN, place, frame } from './circuits.js';
-import { mat, solidMat, glowMat, Kit, scatter, canvas, cyl, cone, box, ball, blob, dome, rock, rnd, pick, graine } from './style.js';
+import { recif, lagon } from './recif.js';
+import { mat, realiste, solidMat, glowMat, Kit, scatter, canvas, cyl, cone, box, ball, blob, dome, rock, rnd, pick, graine } from './style.js';
 import { buildVille } from './ville.js';
 
 const { sin, cos, PI, abs, floor, max } = Math, G = -46, V = new THREE.Vector3();
@@ -21,8 +22,8 @@ export const THEMES = {
     piste: { sol: ['#f2fbff', '#cfeaff'], motif: 'diagonales', bord: ['#1f5fff', '#ffffff'], cote: '#3f9ff0', pilier: '#a8dcff', obstacles: ['#ff3b2f', '#ffd400'], cadre: '#16288f', dalles: ['#7fd8ff', '#b5ecff'] }, build: banquise, flocons: ['#ffffff', -5, 1.1],
   },
   ocean: {
-    ciel: ['#5ff0ff', '#12b4e8', '#0a6fd0', '#0a4fb5'], lumiere: ['#e0fbff', 2.3], ambiance: ['#7fe4ff', '#2f6fe0', 1.5], brume: ['#0f62c4', 70, 420], encre: '#04163f',
-    piste: { sol: ['#7df0cf', '#5fdcbc'], motif: 'damier', bord: ['#ffd000', '#ff5a36'], cote: '#0a8f9e', pilier: '#0f7f8f', obstacles: ['#ff4f36', '#ffd000'], cadre: '#0b2f8a', dalles: ['#ffd000', '#ffe65c'] }, build: ocean, flocons: ['#d9fbff', 5, .8],
+    reel: true, lumiere: ['#fff3da', 3.1], ambiance: ['#f0fbff', '#93c9c2', 2.6], brume: ['#18a3bd', 25, 400], encre: '#04303f',
+    piste: { sol: ['#f3dcb4', '#d9b98a'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#c9a877', pilier: '#7fb9b6', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#ff8a2e', '#ffa14f'], boost: ['#ff6a1f', '#ffffff'] }, build: recif, flocons: ['#e9fbff', .35, .16],
   },
   manoir: {
     ciel: ['#0d0626', '#2a0f5c', '#5a1f9c', '#7bd63a'], soleil: [.3, .3, 1, '#fffbd6', 4.5], etoiles: .6, lumiere: ['#e4dcff', 2.1], ambiance: ['#a68bff', '#4a7f3a', 1.5], brume: ['#4d2a94', 110, 560], encre: '#0b0420',
@@ -100,31 +101,6 @@ function banquise(scene) {
   return { setLight(on) { trees.forEach(t => { t.count = on ? 0 : t.instanceMatrix.count; }); }, update(t) { sea.offset.x = t * .01; crowd.forEach((o, i) => { O.position.set(o.x, o.y + max(0, sin(t * 7 + i * 1.7)) * 1.2, o.z); O.rotation.set(0, -o.d * PI / 2, sin(t * 5 + i) * .12); O.scale.setScalar(1.15); O.updateMatrix(); birds.setMatrixAt(i, O.matrix); }); birds.instanceMatrix.needsUpdate = true; } };
 }
 
-/* ---------- Fond de l'océan ---------- */
-function ocean(scene) {
-  const sand = canvas(256, 256, (g, w) => { g.fillStyle = '#3f6fe0'; g.fillRect(0, 0, w, w); g.strokeStyle = '#5f92f5'; g.lineWidth = 7; for (let y = 8; y < w; y += 32) { g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, y + sin(x / w * PI * 4) * 7); g.stroke(); } }); sand.repeat.set(60, 60); plain(scene, mat({ map: sand }));
-  const colors = ['#ff3d7f', '#ff8a00', '#ffd000', '#b14dff', '#ff5a36', '#2fe0c0'];
-  const branch = c => { const k = new Kit(), grow = (x, y, z, a, b, l, r, n) => { const ex = x + sin(a) * sin(b) * l, ey = y + cos(b) * l, ez = z + cos(a) * sin(b) * l; k.add(new THREE.CapsuleGeometry(r, l, 3, 7), c, (x + ex) / 2, (y + ey) / 2, (z + ez) / 2, a, b); if (n) for (let i = 0; i < 3; i++) grow(ex, ey, ez, a + i * 2.1 + rnd(-.4, .4), rnd(.25, .8), l * .72, r * .72, n - 1); }; grow(0, 0, 0, 0, 0, 4, 1, 2); return k.bake(); };
-  const brain = c => { const k = new Kit(); k.add(blob, c, 0, 1.5, 0, 0, 0, 0, 4, 3, 4); for (let i = 0; i < 9; i++) { const a = i * .7; k.add(blob, '#ffffff', sin(a) * 2.6, 3.3 + cos(i) * .5, cos(a) * 2.6, 0, 0, 0, .5); } return k.bake(); };
-  const fan = c => { const k = new Kit(); for (let i = -4; i <= 4; i++) k.add(new THREE.CapsuleGeometry(.45, 8, 3, 6), c, i * .95, 4.6 - abs(i) * .22, 0, 0, 0, -i * .16); return k.bake(); };
-  colors.forEach((c, i) => scatter(scene, [branch, brain, fan][i % 3](c), sprinkle(62, 6, 120, () => ({ s: rnd(1.6, 4.6) }))));
-  const pillar = new Kit(); pillar.add(cyl(7, 12, 46, 8), '#2a4fc0', 0, 23); pillar.add(rock(.15), '#3f6fe0', 0, 46, 0, 0, 0, 0, 11, 5, 11); for (let i = 0; i < 12; i++) { const a = i * 2.4; pillar.add(new THREE.CapsuleGeometry(.8, 5, 3, 7), colors[i % 6], sin(a) * (4 + i % 3 * 2), 52, cos(a) * (4 + i % 3 * 2), a, .3); } scatter(scene, pillar.bake(), sprinkle(40, 24, 110, () => ({ s: rnd(.8, 1.3), h: rnd(.7, 1.1) })));
-  const weed = new Kit(); for (let i = 0; i < 3; i++) for (let j = 0; j < 9; j++) weed.add(box, j % 2 ? '#0fae6a' : '#19cc7a', i * 2.4 - 2.4 + sin(j * .9 + i) * 1.1, j * 5 + 2.5, i % 2 * 2, i, 0, cos(j * .9 + i) * -.2, 1.6 - j * .1, 5.4, .3); const kelp = scatter(scene, weed.bake(), sprinkle(110, 12, 160, () => ({ s: rnd(.9, 1.5) })));
-  const O = new THREE.Object3D(), fish = new Kit(); fish.add(blob, '#ffffff', 0, 0, 0, 0, 0, 0, .7, 1.1, 2); fish.add(cone(1.1, 1.8, 4), '#ffffff', 0, 0, -2.4, 0, PI / 2, 0, .4, 1, 1); fish.add(cone(.8, 1.4, 4), '#ffffff', 0, 1.1, -.2, 0, -.6, 0, .3, 1, 1); for (const d of [-1, 1]) { fish.add(blob, '#fff', d * .55, .3, 1.15, 0, 0, 0, .3); fish.add(blob, '#000', d * .72, .3, 1.25, 0, 0, 0, .16); }
-  const n = 260, schools = new THREE.InstancedMesh(fish.bake()[0], solidMat, n), info = Array.from({ length: n }, (_, i) => { const k = floor(i / 13); return { k, s: k * 61 % C.LENGTH, x: beside(k) * (HALF + 16 + k % 4 * 7) + rnd(-5, 5), y: rnd(-7, 7) + k % 5 * 5, o: rnd(-9, 9), v: 7 + k % 3 * 4 }; }); info.forEach((o, i) => schools.setColorAt(i, new THREE.Color(['#ff8a00', '#ffd000', '#ff4f9a', '#3fe0ff', '#c46bff'][o.k % 5]))); schools.frustumCulled = false; scene.add(schools);
-  const jelly = i => { const k = new Kit(), c = ['#ff6fd0', '#8f7bff', '#5ff5e6'][i % 3]; k.add(dome, c, 0, 0, 0, 0, 0, 0, 6, 5, 6); k.add(cyl(6, 5.4, 1, 20), '#ffffff', 0, -.4); for (let j = 0; j < 7; j++) for (let q = 0; q < 4; q++) k.light(blob, c, sin(j * .9) * 3.6 + sin(q + j) * .7, -2.5 - q * 3, cos(j * .9) * 3.6, 0, .7 - q * .1); return k.group(); };
-  const jellies = mover(scene, 18, jelly), whale = (() => { const k = new Kit(); k.add(blob, '#1f45c9', 0, 0, 0, 0, 0, 0, 15, 13, 34); k.add(blob, '#e8f4ff', 0, -4, 4, 0, 0, 0, 13, 10, 28); for (const d of [-1, 1]) { k.add(blob, '#1f45c9', d * 17, -6, 6, 0, 0, d * -.5, 10, 1.6, 5); k.add(blob, '#1f45c9', d * 9, 3, -42, d * .5, 0, 0, 11, 1.6, 6); k.add(blob, '#fff', d * 13, 1, 19, 0, 0, 0, 2.4); k.add(blob, '#000', d * 14.4, 1, 20, 0, 0, 0, 1.4); } k.add(blob, '#1f45c9', 0, 2, -34, 0, 0, 0, 5, 5, 12); return k.group(); })(); scene.add(whale);
-  const ray = canvas(8, 128, (g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#fff'); l.addColorStop(1, '#000'); g.fillStyle = l; g.fillRect(0, 0, w, h); }), rays = new THREE.Group(); for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(rnd(9, 26), 190), basic({ map: ray, color: '#4fd0ff', transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); const z = i * C.LENGTH / 24; m.position.set(middle(z) + beside(i) * rnd(40, 110), 45, z); m.rotation.set(0, 0, .22); rays.add(m); } scene.add(rays);
-  return {
-    setLight(on) { kelp.forEach(k => { k.count = on ? 0 : k.instanceMatrix.count; }); rays.visible = !on; },
-    update(t) {
-      info.forEach((o, i) => { const s = ((o.s + o.o + t * o.v) % C.LENGTH + C.LENGTH) % C.LENGTH; place(O.position, s, o.x + sin(t * .8 + o.k) * 4, o.y + sin(t * 2 + i) * .5); O.rotation.set(0, frame(s).th + cos(t * .8 + o.k) * .25 + sin(t * 9 + i) * .12, 0); O.scale.setScalar(1.15); O.updateMatrix(); schools.setMatrixAt(i, O.matrix); }); schools.instanceMatrix.needsUpdate = true;
-      jellies.forEach((j, i) => { const p = sin(t * 2 + i); place(j.position, 20 + i * C.LENGTH / 18, beside(i) * (HALF + 20 + i % 3 * 9), 7 + i % 4 * 5 + sin(t * .6 + i) * 5); j.scale.set(1 + p * .1, 1 - p * .14, 1 + p * .1); });
-      const w = (t * 14) % (C.LENGTH + 500) - 250; place(whale.position, w, -95, 24 + sin(t * .3) * 8); whale.rotation.set(cos(t * .3) * .06, frame(w).th, sin(t * .5) * .06);
-    },
-  };
-}
-
 /* ---------- Manoir hanté ---------- */
 function manoir(scene) {
   plain(scene, mat({ color: '#2f7a3f' }));
@@ -159,7 +135,7 @@ function espace(scene) {
 }
 
 export function buildWorld(scene, id) {
-  graine(7 + id.length * 13); const t = THEMES[id], dome = sky(scene, t), decor = t.build(scene), flakes = t.flocons && drift(scene, t.flocons); if (t.nuages) clouds(scene, t.nuages);
+  graine(7 + id.length * 13); const t = THEMES[id]; realiste(!!t.reel); const dome = (t.reel ? lagon : sky)(scene, t), decor = t.build(scene), flakes = t.flocons && drift(scene, t.flocons); if (t.nuages) clouds(scene, t.nuages);
   const chunks = []; scene.traverse(o => { if (o.userData.chunk) chunks.push(o); }); let reach = 1; // ce que la brume cache n'est pas dessiné
-  return { theme: t, setLight(on) { reach = on ? .55 : 1; decor.setLight?.(on); }, setChannel: n => decor.setChannel?.(n), update(time, dt, eye) { dome.position.copy(eye); dome.material.uniforms.time.value = time; decor.update(time, dt); flakes?.(dt, eye); const far = Math.min(t.brume[2], 900) * reach; for (const c of chunks) { const s = c.boundingSphere; c.visible = s.center.distanceTo(eye) - s.radius < far; } } };
+  return { theme: t, setLight(on) { reach = on ? .55 : 1; decor.setLight?.(on); }, setChannel: n => decor.setChannel?.(n), update(time, dt, eye) { dome.position.copy(eye); dome.material.uniforms.time.value = time; decor.update(time, dt, eye); flakes?.(dt, eye); const far = Math.min(t.brume[2], 900) * reach; for (const c of chunks) { const s = c.boundingSphere; c.visible = s.center.distanceTo(eye) - s.radius < far; } } };
 }

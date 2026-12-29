@@ -1,11 +1,41 @@
 // Le style du jeu : couleurs en aplats, ombres nettes et contours à l'encre, comme une bande dessinée.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { T } from './images.js';
 
 const { sin, cos, PI, floor } = Math;
-const steps = new THREE.DataTexture(new Uint8Array([140, 140, 205, 255]), 4, 1, THREE.RedFormat); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
-export const mat = ({ roughness, ...o } = {}) => new THREE.MeshToonMaterial({ gradientMap: steps, ...o });
-export const solidMat = mat({ vertexColors: true }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+const steps = new THREE.DataTexture(new Uint8Array(64), 64, 1, THREE.RedFormat); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
+
+/* ---------- Sous l'eau : reflets de lumière qui dansent sur les matières ---------- */
+export const eau = { time: { value: 0 }, reflets: { value: T.reflets }, force: { value: 0 } };
+export const WATER_GLSL = `uniform float time, force; uniform sampler2D reflets;
+  float caustic(vec3 w){ vec2 p = w.xz * .019 + w.y * vec2(.009, -.006), q = vec2(texture2D(reflets, p * .6 + time * vec2(.013, .009)).r, texture2D(reflets, p.yx * .6 - time * vec2(.011, .014)).r);
+    float c = texture2D(reflets, p + (q - .2) * .16 + time * vec2(.006, -.004)).r, d = texture2D(reflets, p.yx * 1.3 + (q.yx - .2) * .14 - time * vec2(.005, .008)).r; return force * (smoothstep(.17, .5, c) * 1.5 + smoothstep(.22, .62, d) * .6); }`;
+export function water(m, { force = 1, uniforms = {}, head = '', color = '', vertex = '' } = {}) {
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, eau, uniforms);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWater; uniform float time;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vertex).replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 wp = vec4(transformed, 1.);
+      #ifdef USE_INSTANCING
+        wp = instanceMatrix * wp;
+      #endif
+      vWater = (modelMatrix * wp).xyz;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWater;\n${WATER_GLSL}\n${head}`).replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
+      .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * caustic(vWater) * ${force.toFixed(2)} * smoothstep(-.1, .8, dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));\n#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => vertex + head + color + force; return m;
+}
+
+/* ---------- Matières : bande dessinée, ou réalistes selon le monde ---------- */
+const toon = o => water(new THREE.MeshToonMaterial({ gradientMap: steps, ...o }), { force: .55 }), GRAIN = { uniforms: { sable: { value: T.sable } }, head: 'uniform sampler2D sable;', color: `vec3 gn = abs(normalize(cross(dFdx(vWater), dFdy(vWater)))); vec2 gp = gn.y > .6 ? vWater.xz : gn.x > gn.z ? vWater.zy : vWater.xy; diffuseColor.rgb *= .42 + .72 * texture2D(sable, gp * .09).g * (.6 + .55 * texture2D(sable, gp * .023).g);` };
+let real = false; const toonSolid = toon({ vertexColors: true }), realSolid = water(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42 }), { force: .7 }), realFloor = water(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }), { force: 1, ...GRAIN });
+export const mat = ({ roughness = .42, ...o } = {}) => real ? water(new THREE.MeshStandardMaterial({ roughness, ...o }), { force: .7 }) : toon(o);
+export let solidMat = toonSolid, floorMat = toonSolid;
+export function realiste(on) { // les chats gardent leur matière : seules leurs ombres deviennent douces
+  real = on; solidMat = on ? realSolid : toonSolid; floorMat = on ? realFloor : toonSolid; eau.force.value = on ? 1 : 0; steps.image.data.forEach((_, i, d) => { d[i] = on ? 84 + 171 * (i / 63) ** 1.7 : i < 32 ? 140 : i < 48 ? 205 : 255; }); steps.needsUpdate = true;
+}
+realiste(false);
+export const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 export const FONT = '"Barlow Condensed","Arial Narrow",Impact,sans-serif';
 export const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 
@@ -33,10 +63,10 @@ export function rock(rough = .25, detail = 1) { // caillou à facettes
 }
 
 // Un groupe d'objets identiques, réparti par tronçons pour ne dessiner que ce qui est visible.
-export function scatter(scene, [solid, glow], items, tints) {
+export function scatter(scene, [solid, glow], items, tints, material = solidMat) {
   const chunks = new Map(), out = []; for (const o of items) { const k = floor(o.z / 130) * 2 + (o.x > 0); (chunks.get(k) || chunks.set(k, []).get(k)).push(o); }
   for (const l of chunks.values()) {
-    const parts = [[solid, solidMat], [glow, glowMat]].filter(([g]) => g).map(([g, m]) => new THREE.InstancedMesh(g, m, l.length));
+    const parts = [[solid, material], [glow, glowMat]].filter(([g]) => g).map(([g, m]) => new THREE.InstancedMesh(g, m, l.length));
     l.forEach((o, i) => { O.position.set(o.x, o.y ?? 0, o.z); O.rotation.set(o.tilt || 0, o.r || 0, o.roll || 0, 'YXZ'); const s = o.s || 1; O.scale.set(s, s * (o.h || 1), s); O.updateMatrix(); parts.forEach((p, j) => { p.setMatrixAt(i, O.matrix); if (!j && tints) p.setColorAt(i, new THREE.Color(tints[i % tints.length])); }); });
     parts.forEach(p => { p.computeBoundingSphere(); p.matrixAutoUpdate = false; p.userData.chunk = true; scene.add(p); out.push(p); });
   }

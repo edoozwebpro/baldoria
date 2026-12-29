@@ -1,0 +1,16 @@
+// Les vraies images du Grand Bleu : photos de Poly Haven (domaine public) et éléments fournis par le streamer.
+import * as THREE from 'three';
+import coraux from '../images/coraux.webp'; import poissons from '../images/poissons.webp'; import lointain from '../images/lointain.webp'; import reflets from '../images/reflets.webp';
+import sable from '../images/sable.webp'; import sableRelief from '../images/sable_relief.webp'; import roche from '../images/roche.webp'; import rochers from '../images/rochers.webp'; import rochersRelief from '../images/rochers_relief.webp';
+
+const { RepeatWrapping: R, MirroredRepeatWrapping: MIRROR, ClampToEdgeWrapping: CLAMP } = THREE, waiting = [];
+function load(url, { color = true, wrap = R, mips = true } = {}) {
+  const t = new THREE.Texture(), img = new Image(); t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = wrap; t.wrapT = wrap === MIRROR ? CLAMP : wrap; t.anisotropy = 8; if (!mips) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
+  img.src = url; waiting.push(img.decode().then(() => { t.image = img; t.needsUpdate = true; }).catch(() => {})); return t;
+}
+export const T = {
+  coraux: load(coraux, { wrap: CLAMP }), poissons: load(poissons, { wrap: CLAMP }), lointain: load(lointain, { wrap: MIRROR, mips: false }), reflets: load(reflets, { color: false }),
+  sable: load(sable), sableRelief: load(sableRelief, { color: false }), roche: load(roche, { color: false }), rochers: load(rochers), rochersRelief: load(rochersRelief, { color: false }),
+};
+Object.values(T).forEach(t => { t.userData.garder = true; }); // servent à chaque passage sur le circuit
+export const pret = Promise.all(waiting);

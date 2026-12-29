@@ -27,7 +27,7 @@ Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, n
 const v = new THREE.Vector3(), w = new THREE.Vector3();
 let world, track, decor; // le circuit affiché
 function loadCourse(id) {
-  if (world) { scene.remove(world); world.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) m?.map?.dispose(); // les matières restent : leurs calculs graphiques resservent au monde suivant
+  if (world) { scene.remove(world); world.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (!m?.map?.userData.garder) m?.map?.dispose(); // les matières restent : leurs calculs graphiques resservent au monde suivant
     if (o.isInstancedMesh) o.dispose(); }); }
   choisir(id); world = new THREE.Group(); scene.add(world); decor = buildWorld(world, id); const t = decor.theme; track = buildTrack(world, t); decor.setLight(light); decor.setChannel(store.get('channel', ''));
   hemi.color.set(t.ambiance[0]); hemi.groundColor.set(t.ambiance[1]); hemi.intensity = t.ambiance[2]; sun.color.set(t.lumiere[0]); sun.intensity = t.lumiere[1]; scene.fog.color.set(t.brume[0]); scene.fog.near = t.brume[1]; scene.fog.far = t.brume[2]; ink.color.set(t.encre);
@@ -294,7 +294,7 @@ function render(dt) {
   const now = performance.now() / 1000; renderer.info.reset(); moveCamera(dt); track.update(state === 'course' ? race.time : now, dt); draw(dt); updateParts(dt); decor.update(now, dt, camera.position);
   if (!manual) lit = camera.position.z > look.z ? 1 : -1;
   sun.target.position.copy(look); sun.position.copy(look).add(v.set(-48, 62, 26 * lit)); // la lumière vient du côté de la caméra : ce qu'on regarde n'est jamais dans l'ombre
-  ink.render(scene, camera, !light);
+  ink.render(scene, camera, !light && !decor.theme.reel);
   renderer.autoClear = false; renderer.render(labels, camera); renderer.autoClear = true;
 }
 const timer = new THREE.Timer(); let frames = 0, since = 0, poor = 0;

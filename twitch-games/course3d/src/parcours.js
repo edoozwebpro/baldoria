@@ -1,7 +1,7 @@
 // Construction en 3D du circuit choisi : la piste, ses obstacles, le départ, l'arrivée et le podium.
 import * as THREE from 'three';
 import { C, HALF, BEGIN, LANES, DOOR_COUNT, DOOR_W, HAMMER, TILE, TILE_FALL, TILE_BACK, doorX, frame, place, gapAt, hammerAt, gloveAt, pressAt } from './circuits.js';
-import { mat, canvas, FONT, Kit, cyl, cone, box as cube, blob, solidMat, glowMat } from './style.js';
+import { mat, canvas, FONT, Kit, cyl, cone, box as cube, blob, solidMat, floorMat, glowMat } from './style.js';
 
 const { sin, cos, PI, abs, floor, min, max } = Math, WHITE = '#ffffff';
 export const INK = '#140f2e', GOLD = '#ffd400';
@@ -25,6 +25,7 @@ const PATTERNS = {
   chevrons: (s, x) => floor((s + abs(x)) / 7) % 2,
   planches: (s, x) => (floor(s / 3) + (x > 0 ? 1 : 0)) % 2,
   diagonales: (s, x) => floor((s + x) / 8) % 2,
+  chapes: s => floor(s / 5) % 2,
   panneaux: (s, x) => abs(x) > 14.9 ? 2 : floor(s / 9) % 2,
 };
 
@@ -47,14 +48,14 @@ export function buildTrack(scene, theme) {
   const open = [...C.gaps, ...C.winds].sort((a, b) => a.a - b.a), edges = [BEGIN, ...open.flatMap(g => [g.a, g.b]), C.END];
   for (let i = 0; i < edges.length; i += 2) for (const d of [-1, 1]) slab(edges[i], edges[i + 1], d > 0 ? HALF : -HALF - 1.2, d > 0 ? HALF + 1.2 : -HALF, .9, -3.2, s => T.bord[floor((s + 600) / 4) % 2], T.bord[0]);
   for (const g of C.gaps) for (const [x, w] of g.bridges || []) slab(g.a, g.b, x - w, x + w, 0, -1.4, s => T.bord[floor(s / 3) % 2], T.cote);
-  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, solidMat); m.receiveShadow = true; scene.add(m); }
+  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, floorMat); m.receiveShadow = true; scene.add(m); }
 
   if (T.pilier) { // piliers
     const spots = []; for (let s = BEGIN + 12; s < C.END; s += 30) if (!gapAt(s)) spots.push(P(s, 0, -48)); const m = new THREE.InstancedMesh(cyl(2.4, 3.4, 90, 8), mat({ color: T.pilier }), spots.length), M = new THREE.Matrix4(); spots.forEach((p, i) => m.setMatrixAt(i, M.makeTranslation(p.x, p.y, p.z))); m.computeBoundingSphere(); scene.add(m);
   }
 
   // Boosts, tapis roulants, glace, bourrasques
-  const padMap = chevrons(GOLD, '#ff2e63'), padMat = new THREE.MeshBasicMaterial({ map: padMap }); for (const p of C.pads) scene.add(new THREE.Mesh(strip(p.s - p.l, p.s + p.l, p.x - p.w, p.x + p.w, .08), padMat));
+  const padMap = chevrons(...T.boost || [GOLD, '#ff2e63']), padMat = new THREE.MeshBasicMaterial({ map: padMap }); for (const p of C.pads) scene.add(new THREE.Mesh(strip(p.s - p.l, p.s + p.l, p.x - p.w, p.x + p.w, .08), padMat));
   const good = chevrons('#00b35a', '#8dffb9'), bad = chevrons('#d3143f', '#ff8fa6'), goodMat = mat({ map: good }), badMat = mat({ map: bad }), lw = HALF * 2 / LANES; bad.repeat.y = -1;
   const belts = C.belts.map(b => b.lanes.map((_, i) => { const m = new THREE.Mesh(strip(b.a, b.b, -HALF + i * lw + .15, -HALF + (i + 1) * lw - .15, .05), goodMat); m.receiveShadow = true; scene.add(m); return m; }));
   const iceMat = mat({ map: canvas(256, 256, g => { g.fillStyle = '#8fe3ff'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#d9f7ff'; for (const [x, y, w, h] of [[20, 0, 26, 120], [60, 0, 9, 120], [150, 90, 34, 130], [196, 90, 10, 130], [90, 170, 16, 86]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w - 40, y + h); g.lineTo(x - 40, y + h); g.fill(); } }) });
@@ -69,7 +70,7 @@ export function buildTrack(scene, theme) {
   }
 
   // Barres tournantes
-  const barMat = mat({ map: stripes(A, WHITE, 10) }), spinners = C.spinners.map(o => {
+  const barMat = mat({ map: stripes(A, T.rayure || WHITE, 10) }), spinners = C.spinners.map(o => {
     const g = put(new THREE.Group(), o.s, o.x), arm = new THREE.Group(), base = shade(new THREE.Mesh(cyl(1.3, 1.9, 3.2, 12), bMat)); base.position.y = 1.6; g.add(base, arm);
     const bar = shade(new THREE.Mesh(new THREE.CapsuleGeometry(.7, o.r * 2 - 1.4, 6, 14).rotateX(PI / 2), barMat)), uv = bar.geometry.attributes.uv, ps = bar.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getZ(i) / o.r / 2 + .5, 0);
     bar.position.y = 1.3; arm.add(bar); scene.add(g); return { o, arm };
@@ -116,10 +117,10 @@ export function buildTrack(scene, theme) {
   const trampolines = C.gaps.filter(g => g.jump).map(z => { const beds = [-11, 0, 11].map(x => { const k = new Kit(); k.add(new THREE.TorusGeometry(4.4, .7, 8, 28), A, 0, .5, 0, 0, PI / 2); k.add(cyl(4.2, 4.2, .3, 28), INK, 0, .4); k.add(cyl(2.2, 2.2, .34, 24), GOLD, 0, .42); k.add(cyl(1.1, 1.1, .38, 20), INK, 0, .44); const g = put(k.group(), z.a - 2.8, x); scene.add(g); return g; }); return { z, beds }; });
 
   // Départ et arrivée
-  const arch = (s, text) => {
-    const g = put(new THREE.Group(), s), pole = shade(new THREE.Mesh(new THREE.BoxGeometry(2.4, 24, 2.4), aMat)); for (const d of [-1, 1]) { const q = pole.clone(); q.position.set(d * (HALF + 1.6), 12, 0); g.add(q); }
-    const map = canvas(1024, 170, (k, w, h) => { k.fillStyle = A; k.fillRect(0, 0, w, h); k.fillStyle = WHITE; for (let i = 0; i < 26; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) k.fillRect(i * 40, j * 18, 40, 18); k.font = `italic 800 128px ${FONT}`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(text, w / 2, 106); });
-    const face = mat({ map }), q = shade(new THREE.Mesh(new THREE.BoxGeometry(HALF * 2 + 5.6, 6, 2.6), [aMat, aMat, aMat, aMat, face, face])); q.position.y = 22; g.add(q); scene.add(g);
+  const archColor = T.arche || A, archMat = mat({ color: archColor }), arch = (s, text) => {
+    const g = put(new THREE.Group(), s), pole = shade(new THREE.Mesh(new THREE.BoxGeometry(2.4, 24, 2.4), archMat)); for (const d of [-1, 1]) { const q = pole.clone(); q.position.set(d * (HALF + 1.6), 12, 0); g.add(q); }
+    const map = canvas(1024, 170, (k, w, h) => { k.fillStyle = archColor; k.fillRect(0, 0, w, h); k.fillStyle = WHITE; for (let i = 0; i < 26; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) k.fillRect(i * 40, j * 18, 40, 18); k.font = `italic 800 128px ${FONT}`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(text, w / 2, 106); });
+    const face = mat({ map }), q = shade(new THREE.Mesh(new THREE.BoxGeometry(HALF * 2 + 5.6, 6, 2.6), [archMat, archMat, archMat, archMat, face, face])); q.position.y = 22; g.add(q); scene.add(g);
   };
   arch(0, 'DÉPART'); arch(C.LENGTH, 'ARRIVÉE');
   const check = canvas(64, 64, k => { k.fillStyle = WHITE; k.fillRect(0, 0, 64, 64); k.fillStyle = INK; k.fillRect(0, 0, 32, 32); k.fillRect(32, 32, 32, 32); }); check.repeat.set(9, 9); const checkMat = mat({ map: check }); for (const s of [0, C.LENGTH]) scene.add(new THREE.Mesh(strip(s - 2, s + 2, -HALF, HALF, .06), checkMat));

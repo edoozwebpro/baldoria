@@ -86,7 +86,7 @@ export function buildTrack(scene) {
   const track = new THREE.Mesh(g, mat({ vertexColors: true, roughness: .75 })); track.receiveShadow = true; scene.add(track);
 
   // Piliers
-  const pillar = new THREE.InstancedMesh(new THREE.CylinderGeometry(2.2, 3, 70, 12), mat({ color: '#f3c9a5' }), 32), m = new THREE.Matrix4(); let count = 0;
+  const pillar = new THREE.InstancedMesh(new THREE.CylinderGeometry(2.2, 3, 70, 12), mat({ color: '#ecd0b4' }), 32), m = new THREE.Matrix4(); let count = 0;
   for (let s = BEGIN + 12; s < END && count < 32; s += 26) if (!gapAt(s)) { const p = P(s, 0, -38); pillar.setMatrixAt(count++, m.makeTranslation(p.x, p.y, p.z)); }
   pillar.count = count; pillar.frustumCulled = false; scene.add(pillar);
 
@@ -162,24 +162,14 @@ export function buildTrack(scene) {
   }
   scene.add(podium);
 
-  // Décor : nuages, montgolfières, grande roue
-  const cloud = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: '#fff', roughness: 1, emissive: '#cfe4ee', emissiveIntensity: .35 }), 330), q = new THREE.Quaternion(); let k = 0;
-  for (let i = 0; i < 66; i++) { const side = i % 2 ? 1 : -1, s = -80 + i * 13, x = side * (55 + (i * 37 % 90)), y = -28 - (i * 13 % 22); for (let j = 0; j < 5; j++) { const r = 7 + (i * 7 + j * 5) % 8; cloud.setMatrixAt(k++, m.compose(new THREE.Vector3(x + (j - 2) * 8, y + (j % 2) * 3, s + (j * 11 % 9)), q, new THREE.Vector3(r * 1.3, r * .7, r))); } }
-  cloud.frustumCulled = false; scene.add(cloud);
+  // Montgolfières
   const balloons = [];
   for (let i = 0; i < 9; i++) {
     const g = new THREE.Group(), map = stripes([RED, SEA, '#8f3fc2'][i % 3], i % 2 ? '#fff' : SUN, 12), ball = new THREE.Mesh(new THREE.SphereGeometry(8, 28, 20), mat({ map })); ball.scale.y = 1.15;
     const basket = new THREE.Mesh(new THREE.BoxGeometry(3, 2.4, 3), mat({ color: '#a86a3b' })); basket.position.y = -13; g.add(ball, basket);
     for (const a of [-1.2, 1.2]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, 6), mat({ color: INK })); r.position.set(a, -9.5, 0); g.add(r); }
-    g.position.set((i % 2 ? 1 : -1) * (62 + i * 6), 24 + i * 7 % 20, 20 + i * 78); g.userData.y = g.position.y; scene.add(g); balloons.push(g);
+    g.position.set((i % 2 ? 1 : -1) * (105 + i * 9), 34 + i * 7 % 26, 40 + i * 82); g.userData.y = g.position.y; scene.add(g); balloons.push(g);
   }
-  const wheel = new THREE.Group(), rim = new THREE.Mesh(new THREE.TorusGeometry(30, .9, 10, 60), mat({ color: RED })); wheel.add(rim);
-  for (let i = 0; i < 12; i++) {
-    const a = i * Math.PI / 6, spoke = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, 30), mat({ color: '#fff' })); spoke.position.set(Math.cos(a) * 15, Math.sin(a) * 15, 0); spoke.rotation.z = a - Math.PI / 2; wheel.add(spoke);
-    const cab = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 12), mat({ color: doorColors[i % 6] })); cab.position.set(Math.cos(a) * 30, Math.sin(a) * 30, 0); wheel.add(cab);
-  }
-  wheel.position.set(0, 22, END + 60); scene.add(wheel);
-
   return {
     spinners, walls, hammers, lanes,
     reset() { // tout ce qui change d'une course à l'autre
@@ -195,7 +185,7 @@ export function buildTrack(scene) {
         if (d.opening) d.open = Math.min(1, d.open + dt * 4); d.hinge.rotation.x = d.open * d.open * 1.53;
         d.shake = Math.max(0, d.shake - dt * 2.5); d.hinge.position.z = Math.sin(d.shake * 40) * .25 * d.shake;
       }
-      balloons.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(t * .5 + i) * 3; }); wheel.rotation.z = t * .12;
+      balloons.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(t * .5 + i) * 3; });
     },
   };
 }

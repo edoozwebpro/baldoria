@@ -30,6 +30,7 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 - Événements surprises toutes les 10 secondes environ, ou avec le bouton.
 - Subs, subs offerts et bits donnent un boost, limité à 10 secondes par joueur et par course. À décocher si la course fait gagner un vrai lot.
 - Cliquer sur un pseudo du classement pour le suivre ; touche H pour cacher les boutons.
+- « Mode léger » : retire ombres, voitures, halos et la moitié des arbres. Il s'active seul sous 32 images par seconde.
 - Garder la fenêtre visible à l'écran : le navigateur met en pause une page cachée.
 
 Les sources sont dans `course3d/src`. Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT.

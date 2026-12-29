@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createCharacter } from './personnage.js';
 import { createAnimator, RUN_SPEED } from './mouvements.js';
 import { buildTrack, place, put, frame, LENGTH, PODIUM, INK, RED, SUN} from './parcours.js';
+import { buildDecor, FOG } from './decor.js';
 import { Race, rnd } from './simulation.js';
 
 const $ = id => document.getElementById(id), MAX = 100;
@@ -19,13 +20,12 @@ COLORS.forEach(([name, hex], i) => { const li = document.createElement('li'), b 
 /* ---------- Scène ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.NeutralToneMapping; $('stage').append(renderer.domElement);
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(46, 1, .5, 700);
-{ const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), l = g.createLinearGradient(0, 0, 0, 256); l.addColorStop(0, '#4fb3d9'); l.addColorStop(.55, '#a9dcea'); l.addColorStop(1, '#fdeed3'); g.fillStyle = l; g.fillRect(0, 0, 4, 256); scene.background = new THREE.CanvasTexture(c); scene.background.colorSpace = THREE.SRGBColorSpace; }
-scene.fog = new THREE.Fog('#c9e6ea', 150, 480);
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .55;
-const sun = new THREE.DirectionalLight('#fff1dc', 2.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .06;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(49, 1, .8, 3200);
+scene.fog = new THREE.Fog(FOG, 130, 640);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .3; scene.add(new THREE.HemisphereLight('#e3b8f0', '#e8a184', .85));
+const sun = new THREE.DirectionalLight('#ffbd7a', 3.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .06;
 Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 160 }); scene.add(sun, sun.target);
-const track = buildTrack(scene), v = new THREE.Vector3(), w = new THREE.Vector3();
+const track = buildTrack(scene), decor = buildDecor(scene), v = new THREE.Vector3(), w = new THREE.Vector3();
 
 /* ---------- Particules : poussière, boosts, confettis ---------- */
 const PN = 900, puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: .8 }), PN), parts = Array.from({ length: PN }, () => ({ life: 0 })), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), C = new THREE.Color(); let pi = 0;
@@ -146,7 +146,7 @@ function moveCamera(dt) {
     const order = race.order, first = order.find(r => !r.place && r.mode !== 'void') || order.find(r => !r.place) || order[0], f = follow && !follow.place ? follow : first; if (!f) return;
     const k = cut ? 1 : 1 - Math.exp(-dt * 3.2), chase = order.filter(r => !r.place)[4], s = Math.min(f === first && chase ? f.s - Math.min(9, (f.s - chase.s) * .5) : f.s, LENGTH + 6); focus += (s - focus) * k; focusX += (f.x * .55 - focusX) * k;
     if ((angleTime -= dt) <= 0) { planIndex = (planIndex + 1) % PLAN.length; const a = PLAN[planIndex]; shot(a, a === 'arriere' ? rnd(9, 13) : 5); }
-    const g = angle === 'avant' ? [focus + 27, focusX * .5 - 5, 10, focus - 5, focusX, 2.5] : angle === 'cote' ? [focus + 7, 40, 15, focus - 2, 0, 1] : [focus - 29, focusX * .8, 18, focus + 9, focusX * .7, 0];
+    const g = angle === 'avant' ? [focus + 27, focusX * .5 - 5, 10, focus - 5, focusX, 2.5] : angle === 'cote' ? [focus + 7, 40, 15, focus - 2, 0, 1] : [focus - 34, focusX * .8, 17, focus + 14, focusX * .7, 3.2];
     place(eyeTo, g[0], g[1], g[2]); place(lookTo, g[3], g[4], g[5]);
   }
   const k = cut ? 1 : 1 - Math.exp(-dt * (state === 'course' ? 7 : 2.5)); eye.lerp(eyeTo, k); look.lerp(lookTo, k); cut = false;
@@ -203,11 +203,11 @@ function tick(dt) { // une avancée du jeu, sans dessin
   if (state === 'fin' && (party -= dt) <= 0) { party = .8; confetti(PODIUM, rnd(-14, 14), 14, 22); }
   return dt;
 }
-function setLight(on, save = true) { light = on; $('light').checked = on; if (save) store.set('leger', on); renderer.setPixelRatio(on ? 1 : Math.min(devicePixelRatio, 1.5)); sun.castShadow = !on; race.runners.forEach(r => r.char.setLight(on)); }
+function setLight(on, save = true) { light = on; $('light').checked = on; if (save) store.set('leger', on); renderer.setPixelRatio(on ? 1 : Math.min(devicePixelRatio, 1.5)); sun.castShadow = !on; decor.setLight(on); race.runners.forEach(r => r.char.setLight(on)); }
 function render(dt) {
   const box = $('game'), W = box.clientWidth, H = box.clientHeight, size = renderer.getSize(new THREE.Vector2()); if (size.x !== W || size.y !== H) { renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); }
-  moveCamera(dt); draw(dt); updateParts(dt);
-  sun.target.position.copy(look); sun.position.copy(look).add(v.set(26, 62, -22)); renderer.render(scene, camera);
+  moveCamera(dt); draw(dt); updateParts(dt); decor.update(performance.now() / 1000, dt);
+  sun.target.position.copy(look); sun.position.copy(look).add(v.set(34, 58, 36)); renderer.render(scene, camera);
 }
 const timer = new THREE.Timer(); let frames = 0, since = 0, poor = 0;
 renderer.setAnimationLoop(() => {
@@ -227,7 +227,7 @@ $('paid').checked = store.get('boostsPayants', true); $('paid').onchange = () =>
 $('light').onchange = () => setLight($('light').checked);
 const toggle = () => { const f = document.querySelector('footer'); f.hidden = !f.hidden; }; $('hide').onclick = toggle;
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && e.target.id !== 'channel') toggle(); });
-$('connect').onsubmit = e => { e.preventDefault(); const name = $('channel').value.trim().toLowerCase().replace(/^.*twitch\.tv\//, '').replace(/^[@#]/, '').replace(/[/?].*$/, ''); if (!/^\w{2,25}$/.test(name)) { $('status').dataset.kind = 'bad'; $('status').textContent = 'Nom de chaîne invalide'; return; } $('channel').value = name; store.set('channel', name); chat.connect(name); };
+$('connect').onsubmit = e => { e.preventDefault(); const name = $('channel').value.trim().toLowerCase().replace(/^.*twitch\.tv\//, '').replace(/^[@#]/, '').replace(/[/?].*$/, ''); if (!/^\w{2,25}$/.test(name)) { $('status').dataset.kind = 'bad'; $('status').textContent = 'Nom de chaîne invalide'; return; } $('channel').value = name; store.set('channel', name); decor.setChannel(name); chat.connect(name); };
 $('channel').value = store.get('channel', ''); if ($('channel').value) $('connect').requestSubmit();
 setLight(light, false); room();
-window.course = { race, entrants, onMessage, onSub, chat, tick, render, shot, get state() { return state; }, COLORS };
+window.course = {info: () => renderer.info.render,  race, entrants, onMessage, onSub, chat, tick, render, shot, get state() { return state; }, COLORS };

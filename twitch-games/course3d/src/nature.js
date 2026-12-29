@@ -1,0 +1,74 @@
+// Ce qui sert à tous les mondes réalistes : rochers scannés, objets découpés dans les photos, panorama.
+import * as THREE from 'three';
+import { eau, water, scatter, rnd, WATER_GLSL } from './style.js';
+import { T } from './images.js';
+import ROCKS from '../images/rochers.json'; import rockBytes from '../images/rochers.bin';
+
+const { sin, cos, floor, max, sqrt } = Math, V = new THREE.Vector3();
+
+/* ---------- Rochers scannés ---------- */
+let shapes; export function rockShapes() {
+  if (shapes) return shapes; const buf = rockBytes.buffer; let at = rockBytes.byteOffset;
+  return shapes = ROCKS.map(([n, m]) => {
+    const p = new Float32Array(new Int16Array(buf.slice(at, at + n * 6))).map(x => x / 16000); at += n * 6 + (n % 2 ? 2 : 0); const uv = new Float32Array(new Uint16Array(buf.slice(at, at + n * 4))).map(x => x / 65535); at += n * 4; const index = new Uint16Array(buf.slice(at, at + m * 2)); at += m * 2 + (m % 2 ? 2 : 0);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.computeVertexNormals(); return g;
+  });
+}
+const ROCK_HEAD = 'uniform sampler2D roche;', ROCK = `vec3 rp = vWater * .085, rn = abs(normalize(cross(dFdx(vWater), dFdy(vWater)))); rn = pow(rn, vec3(4.)); rn /= rn.x + rn.y + rn.z;
+    float rd = texture2D(roche, rp.zy).r * rn.x + texture2D(roche, rp.xz).r * rn.y + texture2D(roche, rp.xy).r * rn.z, rv = texture2D(roche, vWater.xz * .011 + vWater.y * .017).r, rw = texture2D(roche, vWater.zy * .017 + .37).r;`;
+export const rockMaterial = (color, o = {}) => water(new THREE.MeshStandardMaterial({ map: T.rochers, normalMap: T.rochersRelief, roughness: .95 }), { force: .8, uniforms: { roche: { value: T.roche } }, head: ROCK_HEAD, ...o, color: ROCK + color });
+
+// Des piles de rochers. « ground » donne la hauteur du sol.
+export function rockery(ground) {
+  const rocks = rockShapes().map(() => []), solid = [], add = (x, y, z, s, h = 1) => { const o = { x, y, z, s, h, r: rnd(0, 6.3), tilt: rnd(-.25, .25), roll: rnd(-.25, .25) }; rocks[floor(rnd(0, 4))].push(o); return o; };
+  return {
+    solid, add, mark: (x, z, r) => solid.push([x, z, r]),
+    tower(x, z, r, top, thin = .45, tall = 1) { const bottom = ground(x, z); for (let y = bottom, i = 0; y < top; i++) { const u = (y - bottom) / max(1, top - bottom), q = r * (1.05 - u * thin), a = rnd(0, 6.3), off = i ? r * .26 * (1 - u * thin) : 0; add(x + sin(a) * off, y, z + cos(a) * off, q, rnd(.7, 1) * tall); if (i % 3 === 0) add(x + sin(a + 2.6) * r * .6, y - q * .25, z + cos(a + 2.6) * r * .6, q * .75, tall); y += q * .44 * tall; } solid.push([x, z, r]); },
+    build(scene, material) { const m = rockShapes().flatMap((geo, i) => scatter(scene, [geo], rocks[i], null, material)); scene.updateMatrixWorld(true); return m; },
+  };
+}
+// Cherche où poser les plantes : là où un rayon vertical touche la roche.
+export function settle(meshes, solid, count, found) {
+  const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0); solid.forEach(([x, z, r], k) => { const near = meshes.filter(m => m.boundingSphere.center.distanceTo(V.set(x, m.boundingSphere.center.y, z)) < m.boundingSphere.radius + r);
+    for (let i = 0; i < count(r); i++) { const a = i * 2.4, d = r * 1.35 * sqrt(rnd()); ray.set(V.set(x + sin(a) * d, 90, z + cos(a) * d), down); const hit = ray.intersectObjects(near, false)[0]; if (hit) found(hit.point, k, i); } });
+}
+
+/* ---------- Le lointain : ton panorama, tout autour ---------- */
+export function horizon(scene, t) {
+  const L = t.lointain, m = new THREE.Mesh(new THREE.SphereGeometry(2600, 32, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { time: { value: 0 }, far: { value: T[L.image] }, mist: { value: new THREE.Color(t.brume[0]) }, high: { value: new THREE.Color(L.haut) }, box: { value: new THREE.Vector4(L.fois, L.decale, L.bas, L.taille) } },
+    vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform sampler2D far; uniform vec3 mist, high; uniform vec4 box; varying vec3 p;
+      void main(){ vec3 n = normalize(p); float el = degrees(asin(n.y)), v = (el - box.z) / box.w, w = v < 1. ? v : 2. - v;
+        vec3 k = texture2D(far, vec2(box.y - atan(n.x, n.z) / 6.28318 * box.x, clamp(w, 0., 1.))).rgb;
+        k = mix(k, high, smoothstep(1., 1.6, v)); k = mix(mist, k, smoothstep(.0, .22, v)); gl_FragColor = vec4(k, 1.);
+        #include <colorspace_fragment>
+      }` })); m.renderOrder = -10; m.frustumCulled = false; scene.add(m); return m;
+}
+
+/* ---------- Plantes et objets découpés dans les photos : toujours tournés vers la caméra ---------- */
+export function plants(scene, items, { map, cells, cols = 4, rows = 4, light = [1, 1, 1] }) {
+  const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1, 1, 6).translate(0, .5, 0); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
+  const a = new Float32Array(items.length * 4), b = new Float32Array(items.length * 4); items.forEach((o, i) => { const [cell] = cells[o.type]; a.set([o.x, o.y, o.z, o.s], i * 4); b.set([cell, i % 2 ? 1 : -1, o.sway || 0, rnd(.82, 1.12)], i * 4); });
+  g.setAttribute('at', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('kind', new THREE.InstancedBufferAttribute(b, 4)); g.instanceCount = items.length;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    alphaToCoverage: true, fog: true, side: THREE.DoubleSide, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...eau, map: { value: map }, light: { value: new THREE.Vector3(...light) } },
+    vertexShader: `attribute vec4 at, kind; uniform float time; varying vec2 vUv; varying vec3 vWater; varying float shade;
+      #include <fog_pars_vertex>
+      void main(){
+        vec3 to = normalize(cameraPosition - at.xyz), side = normalize(cross(vec3(0., 1., 0.), to)), up = normalize(mix(vec3(0., 1., 0.), cross(to, side), .4)); float h = uv.y, w = h * h * kind.z;
+        vec3 p = at.xyz + side * (position.x * kind.y * at.w + w * at.w * .13 * sin(time * 1.1 + at.x * .3 + at.z * .2 + h * 2.)) + up * ((h - .06) * at.w);
+        vUv = (vec2(mod(kind.x, ${cols}.), ${rows - 1}. - floor(kind.x / ${cols}.)) + uv) / vec2(${cols}., ${rows}.); vWater = p; shade = kind.w * mix(.62, 1.08, smoothstep(0., .6, h));
+        vec4 mvPosition = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform sampler2D map; uniform vec3 light; varying vec2 vUv; varying vec3 vWater; varying float shade;
+      ${WATER_GLSL}
+      #include <common>
+      #include <fog_pars_fragment>
+      void main(){ vec4 k = texture2D(map, vUv); float d = max(length(dFdx(vUv)), length(dFdy(vUv))) * ${cols * 512}., a = k.a * (1. + .3 * max(0., log2(max(d, 1.)))); a = clamp((a - .5) / max(fwidth(a), .02) + .5, 0., 1.); if (a < .02) discard;
+        gl_FragColor = vec4(k.rgb * shade * (light * 1.12 + .7 * teinte * caustic(vWater)), a);
+        #include <fog_fragment>
+      }` })); m.frustumCulled = false; scene.add(m); m.userData.all = items.length; return m;
+}
+

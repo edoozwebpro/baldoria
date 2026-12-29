@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { C, HALF, BEGIN, place, frame } from './circuits.js';
 import { recif, lagon } from './recif.js';
-import { mat, realiste, solidMat, glowMat, Kit, scatter, canvas, cyl, cone, box, ball, blob, dome, rock, rnd, pick, graine } from './style.js';
+import { volcan } from './volcan.js';
+import { horizon } from './nature.js';
+import { eau, mat, realiste, solidMat, glowMat, Kit, scatter, canvas, cyl, cone, box, ball, blob, dome, rock, rnd, pick, graine } from './style.js';
 import { buildVille } from './ville.js';
 
 const { sin, cos, PI, abs, floor, max } = Math, G = -46, V = new THREE.Vector3();
@@ -14,8 +16,8 @@ export const THEMES = {
     piste: { sol: ['#9aa2e6', '#8a92dc', '#ffffff'], motif: 'route', bord: ['#ff2430', '#ffffff'], cote: '#4a3fc4', pilier: '#e8ecff', obstacles: ['#ff2430', '#ffc400'], cadre: '#2a1f9e', dalles: ['#ffc400', '#ffe14d'] }, build: buildVille, nuages: '#ffffff',
   },
   volcan: {
-    ciel: ['#2a0a5e', '#6a1280', '#d01f6a', '#ff8a2e'], soleil: [-.5, .16, 1, '#fff2a0', 1.5], lumiere: ['#fff4e4', 2.5], ambiance: ['#d9b8ff', '#ff7a5a', 1.4], brume: ['#8f1f6a', 190, 1300], encre: '#1d0620',
-    piste: { sol: ['#c3a7e0', '#af90d2'], motif: 'chevrons', bord: ['#ffcf00', '#241033'], cote: '#4d2470', pilier: '#3a1c4f', obstacles: ['#00c2a8', '#ffcf00'], cadre: '#241033', dalles: ['#ff9d00', '#ffbf1f'] }, build: volcan, nuages: '#7a1f4d',
+    reel: true, reflets: ['#ff7a2a', .5], lointain: { image: 'volcanLointain', fois: 3, decale: 1.03, bas: -19, taille: 45, haut: '#2b1436' }, lumiere: ['#fff0da', 3.2], ambiance: ['#ffe9ee', '#e08a68', 2], brume: ['#5e2a40', 80, 720], encre: '#1d0620',
+    piste: { sol: ['#eabf9e', '#c08f70'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#8a5a44', pilier: '#8a6a5c', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#ff9d2e', '#ffbf52'], boost: ['#ff6a1f', '#fff0d0'] }, build: volcan, flocons: ['#ffa040', 5, .42],
   },
   banquise: {
     ciel: ['#0b0f4f', '#1a2f9c', '#1f7fd6', '#6df0e0'], soleil: [.35, .42, 1, '#f4f7ff', 1.6], etoiles: 1, aurore: 1, lumiere: ['#e6f2ff', 2.2], ambiance: ['#8fb8ff', '#3f6fd6', 1.6], brume: ['#3fa6dc', 170, 820], encre: '#0a1550',
@@ -72,18 +74,6 @@ const plain = (scene, material, y = G) => { const m = new THREE.Mesh(new THREE.P
 const mover = (scene, n, make) => Array.from({ length: n }, (_, i) => { const g = make(i); scene.add(g); return g; });
 const beside = i => (i % 2 ? 1 : -1);
 
-/* ---------- Volcan ---------- */
-function volcan(scene) {
-  const lava = canvas(512, 512, (g, w) => { g.fillStyle = '#ff5a00'; g.fillRect(0, 0, w, w); for (let i = 0; i < 74; i++) { const x = rnd(0, w), y = rnd(0, w), r = rnd(26, 60); for (const [c, k] of [['#ffc400', 1.2], ['#5a1a5e', 1.08], ['#3f1050', .94]]) { g.fillStyle = c; for (const ox of [-w, 0, w]) for (const oy of [-w, 0, w]) { g.beginPath(); for (let a = 0; a < 7; a++) g.lineTo(x + ox + cos(a * .9 + i) * r * k * (1 + .22 * sin(a * 5 + i)), y + oy + sin(a * .9 + i) * r * k * (1 + .22 * cos(a * 3 + i))); g.fill(); } } } }); lava.repeat.set(17, 17); plain(scene, basic({ map: lava }));
-  const spire = () => { const k = new Kit(); k.add(cyl(6, 11, 44, 7), '#5b2a6e', 0, 22); k.add(rock(.12), '#7a3f8f', 0, 44, 0, 0, 0, 0, 9, 5, 9); k.add(cyl(8.6, 7.4, 2.4, 9), '#2fd06a', 0, 48); for (let i = 0; i < 5; i++) { const a = i * 1.26, b = i % 2 ? '#1fae5a' : '#7ae03c'; k.add(blob, b, sin(a) * 6, 49.5, cos(a) * 6, 0, 0, 0, rnd(1.8, 3)); } for (const [x, z, h] of [[0, 0, 15], [3.4, 2, 11]]) { k.add(cyl(.5, .9, h, 7), '#9a4a1f', x, 48 + h / 2, z, 0, 0, .06); for (let i = 0; i < 7; i++) { const a = i * .9; k.add(cone(1.1, 6.5, 4), i % 2 ? '#1fae5a' : '#46d15f', x + sin(a) * 2.8, 48.6 + h, z + cos(a) * 2.8, a, 1.95, 0, 1, 1, .35); } } return k.bake(); };
-  scatter(scene, spire(), sprinkle(46, 22, 120, () => ({ s: rnd(.8, 1.25), h: rnd(.7, 1.15) })));
-  const rocks = new Kit(); rocks.add(rock(.3), '#4a1f5c', 0, 0, 0, 0, 0, 0, 1, 1.5, 1); scatter(scene, rocks.bake(), sprinkle(150, 14, 220, () => ({ s: rnd(4, 14) })), ['#ffffff', '#ffd0f0', '#d0b0ff']);
-  const big = (x, z, s) => { const k = new Kit(); k.add(new THREE.CylinderGeometry(34, 150, 190, 11, 1, true), '#4a1240', 0, 95); k.light(cyl(31, 31, 3, 11), '#ffcc00', 0, 187); for (let i = 0; i < 6; i++) { const a = i * 1.05 + .3; k.light(new THREE.CylinderGeometry(35, 98, 104, 3, 1, true, a, .16 + i % 2 * .12), i % 2 ? '#ff8a00' : '#ff4a00', 0, 139, 0, 0); } for (let i = 0; i < 9; i++) k.add(blob, i % 2 ? '#8f2a5a' : '#6a1a4a', sin(i * 2) * 24, 215 + i * 17, cos(i * 3) * 20, 0, 0, 0, 24 + i * 5); const g = k.group(); g.position.set(x, G, z); g.scale.setScalar(s); scene.add(g); };
-  big(-380, C.LENGTH * .35, 1.1); big(420, C.LENGTH * .75, 1.3); big(120, C.END + 520, 1.9); big(-420, C.END + 300, 1.2);
-  const n = 70, geo = new THREE.IcosahedronGeometry(1, 0), bombs = new THREE.InstancedMesh(geo, basic({ color: '#ffb000' }), n), O = new THREE.Object3D(), seeds = Array.from({ length: n }, () => [rnd(0, 9), rnd(-1, 1), rnd(-1, 1), rnd(.8, 1.3)]); bombs.frustumCulled = false; scene.add(bombs);
-  return { update(t) { lava.offset.y = -t * .02; lava.offset.x = sin(t * .1) * .05; seeds.forEach(([o, x, z, v], i) => { const u = (t * .22 * v + o) % 1, side = i % 3, c = [[-380, C.LENGTH * .35, 1.1], [420, C.LENGTH * .75, 1.3], [120, C.END + 520, 1.9]][side]; O.position.set(c[0] + x * 260 * u, G + (190 + 560 * u * (1 - u) * 1.2 - 200 * u * u) * c[2], c[1] + z * 260 * u); O.rotation.set(t + i, t, 0); O.scale.setScalar((1 - u * .6) * 5.5); O.updateMatrix(); bombs.setMatrixAt(i, O.matrix); }); bombs.instanceMatrix.needsUpdate = true; } };
-}
-
 /* ---------- Banquise ---------- */
 function banquise(scene) {
   const sea = canvas(256, 256, (g, w) => { g.fillStyle = '#0c46b8'; g.fillRect(0, 0, w, w); g.strokeStyle = '#2f86f0'; g.lineWidth = 5; g.lineCap = 'round'; for (let i = 0; i < 16; i++) { const x = rnd(20, 200), y = rnd(10, 246); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 14, y - 9, x + 30, y); g.stroke(); } }); sea.repeat.set(70, 70); plain(scene, mat({ map: sea }));
@@ -135,7 +125,7 @@ function espace(scene) {
 }
 
 export function buildWorld(scene, id) {
-  graine(7 + id.length * 13); const t = THEMES[id]; realiste(!!t.reel); const dome = (t.reel ? lagon : sky)(scene, t), decor = t.build(scene), flakes = t.flocons && drift(scene, t.flocons); if (t.nuages) clouds(scene, t.nuages);
+  graine(7 + id.length * 13); const t = THEMES[id]; realiste(!!t.reel, t.reflets); const dome = (t.lointain ? horizon : t.reel ? lagon : sky)(scene, t), decor = t.build(scene), flakes = t.flocons && drift(scene, t.flocons); if (t.nuages) clouds(scene, t.nuages);
   const chunks = []; scene.traverse(o => { if (o.userData.chunk) chunks.push(o); }); let reach = 1; // ce que la brume cache n'est pas dessiné
-  return { theme: t, setLight(on) { reach = on ? .55 : 1; decor.setLight?.(on); }, setChannel: n => decor.setChannel?.(n), update(time, dt, eye) { dome.position.copy(eye); dome.material.uniforms.time.value = time; decor.update(time, dt, eye); flakes?.(dt, eye); const far = Math.min(t.brume[2], 900) * reach; for (const c of chunks) { const s = c.boundingSphere; c.visible = s.center.distanceTo(eye) - s.radius < far; } } };
+  return { theme: t, setLight(on) { reach = on ? .55 : 1; decor.setLight?.(on); }, setChannel: n => decor.setChannel?.(n), update(time, dt, eye) { dome.position.copy(eye); dome.material.uniforms.time.value = eau.time.value = time; decor.update(time, dt, eye); flakes?.(dt, eye); const far = Math.min(t.brume[2], 900) * reach; for (const c of chunks) { const s = c.boundingSphere; c.visible = s.center.distanceTo(eye) - s.radius < far; } } };
 }

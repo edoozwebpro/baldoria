@@ -7,11 +7,11 @@ const { sin, cos, PI, floor } = Math;
 const steps = new THREE.DataTexture(new Uint8Array(64), 64, 1, THREE.RedFormat); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
 
 /* ---------- Sous l'eau : reflets de lumière qui dansent sur les matières ---------- */
-export const eau = { time: { value: 0 }, reflets: { value: T.reflets }, force: { value: 0 } };
-export const WATER_GLSL = `uniform float time, force; uniform sampler2D reflets;
+export const eau = { time: { value: 0 }, reflets: { value: T.reflets }, force: { value: 0 }, teinte: { value: new THREE.Color('#fff') } };
+export const WATER_GLSL = `uniform vec3 teinte; uniform float time, force; uniform sampler2D reflets;
   float caustic(vec3 w){ vec2 p = w.xz * .019 + w.y * vec2(.009, -.006), q = vec2(texture2D(reflets, p * .6 + time * vec2(.013, .009)).r, texture2D(reflets, p.yx * .6 - time * vec2(.011, .014)).r);
     float c = texture2D(reflets, p + (q - .2) * .16 + time * vec2(.006, -.004)).r, d = texture2D(reflets, p.yx * 1.3 + (q.yx - .2) * .14 - time * vec2(.005, .008)).r; return force * (smoothstep(.17, .5, c) * 1.5 + smoothstep(.22, .62, d) * .6); }`;
-export function water(m, { force = 1, uniforms = {}, head = '', color = '', vertex = '' } = {}) {
+export function water(m, { force = 1, uniforms = {}, head = '', color = '', vertex = '', light = '' } = {}) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, eau, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWater; uniform float time;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vertex).replace('#include <project_vertex>', `#include <project_vertex>
@@ -21,9 +21,9 @@ export function water(m, { force = 1, uniforms = {}, head = '', color = '', vert
       #endif
       vWater = (modelMatrix * wp).xyz;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWater;\n${WATER_GLSL}\n${head}`).replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
-      .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * caustic(vWater) * ${force.toFixed(2)} * smoothstep(-.1, .8, dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * teinte * caustic(vWater) * ${force.toFixed(2)} * smoothstep(-.1, .8, dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));\n${light}\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => vertex + head + color + force; return m;
+  m.customProgramCacheKey = () => vertex + head + color + force + light; return m;
 }
 
 /* ---------- Matières : bande dessinée, ou réalistes selon le monde ---------- */
@@ -31,8 +31,8 @@ const toon = o => water(new THREE.MeshToonMaterial({ gradientMap: steps, ...o })
 let real = false; const toonSolid = toon({ vertexColors: true }), realSolid = water(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42 }), { force: .7 }), realFloor = water(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }), { force: 1, ...GRAIN });
 export const mat = ({ roughness = .42, ...o } = {}) => real ? water(new THREE.MeshStandardMaterial({ roughness, ...o }), { force: .7 }) : toon(o);
 export let solidMat = toonSolid, floorMat = toonSolid;
-export function realiste(on) { // les chats gardent leur matière : seules leurs ombres deviennent douces
-  real = on; solidMat = on ? realSolid : toonSolid; floorMat = on ? realFloor : toonSolid; eau.force.value = on ? 1 : 0; steps.image.data.forEach((_, i, d) => { d[i] = on ? 84 + 171 * (i / 63) ** 1.7 : i < 32 ? 140 : i < 48 ? 205 : 255; }); steps.needsUpdate = true;
+export function realiste(on, [tint, force] = ['#fff', 1]) { // les chats gardent leur matière : seules leurs ombres deviennent douces
+  real = on; solidMat = on ? realSolid : toonSolid; floorMat = on ? realFloor : toonSolid; eau.force.value = on ? force : 0; eau.teinte.value.set(tint); steps.image.data.forEach((_, i, d) => { d[i] = on ? 84 + 171 * (i / 63) ** 1.7 : i < 32 ? 140 : i < 48 ? 205 : 255; }); steps.needsUpdate = true;
 }
 realiste(false);
 export const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });

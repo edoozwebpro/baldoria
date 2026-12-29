@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>La course du chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#17324d;--card:#fffdf6;--red:#d8372b;--sun:#ffc53d;--sea:#17777a;--display:"Bowlby One","Arial Black",Impact,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;font:600 16px/1.35 Rubik,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:#bfe3ee}
+h1,h2,p,ol{margin:0;padding:0}
+h1,h2{font-family:var(--display);font-weight:400;line-height:1.1}
+#game{position:relative;flex:1;min-height:0;overflow:hidden}
+#stage,#stage canvas{position:absolute;inset:0;display:block}
+.card{position:absolute;background:var(--card);border:3px solid var(--ink);border-radius:12px;padding:14px 16px}
+#room{left:20px;top:20px;width:340px}
+#room h1{font-size:44px;color:var(--red);margin:2px 0 6px}
+#palette{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin:10px 0 0;font-size:16px}
+#palette li{display:flex;gap:8px;align-items:center}
+#palette b{width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:14px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+#count{font-size:18px;margin-top:12px;padding-top:10px;border-top:2px solid var(--ink)}
+#rank{right:20px;top:20px;width:250px;padding:12px 14px}
+#rank h2{font-size:19px;margin-bottom:6px}
+#rank ol{list-style:none}
+#rank button{all:unset;box-sizing:border-box;width:100%;display:flex;gap:8px;align-items:center;padding:2px 6px;border-radius:6px;cursor:pointer}
+#rank button:hover,#rank button[aria-pressed=true]{background:var(--sun)}#rank button:focus-visible{outline:3px solid var(--sea)}
+#rank .n{width:1.6em;text-align:right;font-variant-numeric:tabular-nums}
+#rank .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rank i{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--ink)}
+#progress{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(900px,70%);height:34px}
+#banner{position:absolute;left:50%;top:22px;transform:translateX(-50%);text-align:center;background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:12px;padding:12px 28px;max-width:46%;animation:drop .35s cubic-bezier(.2,1.5,.4,1)}
+#banner h2{font-size:34px}#banner p{font-size:19px}
+@keyframes drop{from{transform:translate(-50%,-140%)}}
+#big{position:absolute;inset:0;display:grid;place-items:center;font:400 190px/1 var(--display);color:var(--sun);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;pointer-events:none}
+#gifts{position:absolute;left:20px;bottom:64px;display:grid;gap:8px;max-width:380px}
+#gifts p{background:var(--sun);border:3px solid var(--ink);border-radius:10px;padding:8px 14px;font-size:18px}
+#results{left:20px;top:20px;width:330px;max-height:calc(100% - 40px);overflow:hidden}
+#results h2{font-size:26px;margin-bottom:8px;color:var(--red)}
+#results ol{padding-left:0;list-style:none}#results li{display:flex;gap:8px;padding:3px 0}#results li span:first-child{width:2em;text-align:right}#results li span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#results li:nth-child(-n+3){font-size:20px;font-weight:800}
+#results small{font-weight:400;font-variant-numeric:tabular-nums;font-size:15px}
+footer{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 18px;background:var(--card);border-top:3px solid var(--ink)}
+footer form,footer div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,input,select{font:inherit;color:inherit;border:2px solid var(--ink);border-radius:8px;background:#fff;padding:7px 12px}
+input{width:9em}footer button{cursor:pointer}footer button:hover:not(:disabled){background:var(--sun)}button:disabled{opacity:.45}
+:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+#go{background:var(--red);color:#fff;font-weight:800}#go:hover:not(:disabled){background:#b32820!important}
+#status{font-size:14px}#status[data-kind=ok]{color:var(--sea)}#status[data-kind=bad]{color:var(--red)}
+label{display:flex;gap:6px;align-items:center;font-size:15px}label input{width:18px;height:18px}
+a{color:inherit;font-size:15px}
+#fps{margin-left:auto;font-weight:400;font-size:14px;font-variant-numeric:tabular-nums}
+details{position:relative}summary{cursor:pointer;padding:7px 4px}
+details>div{position:absolute;bottom:46px;left:0;width:330px;padding:12px;background:var(--card);border:3px solid var(--ink);border-radius:12px;z-index:3}
+@media(max-width:900px){#rank{width:190px}#room{width:270px}#banner h2{font-size:22px}}
+@media(prefers-reduced-motion:reduce){#banner{animation:none}}
+</style>
+<body>
+<div id="game">
+  <div id="stage"></div>
+  <section id="room" class="card"><p>Pour courir, écris dans le chat</p><h1>!play</h1><p>Choisis ta couleur : <b>!play 5</b> ou <b>!play jaune</b></p><ol id="palette"></ol><p id="count"></p></section>
+  <section id="rank" class="card" hidden><h2>En tête</h2><ol id="rankList"></ol></section>
+  <canvas id="progress" hidden></canvas>
+  <section id="results" class="card" hidden><h2>Arrivée</h2><ol id="resultList"></ol></section>
+  <div id="gifts" aria-live="polite"></div>
+  <div id="banner" role="status" hidden><h2></h2><p></p></div>
+  <div id="big" hidden></div>
+</div>
+<footer>
+  <button id="go">Lancer la course</button>
+  <button id="clear">Vider la salle</button>
+  <button id="surprise" disabled>Événement surprise</button>
+  <form id="connect"><input id="channel" aria-label="Chaîne Twitch" placeholder="ta_chaine" autocomplete="off" spellcheck="false"><button>Connecter</button><span id="status" role="status">Non connecté</span></form>
+  <label><input type="checkbox" id="paid" checked>Subs et bits donnent un boost</label>
+  <details><summary>Essayer sans chat</summary><div><button id="bots">Ajouter 10 faux joueurs</button><button id="fakeSub">Simuler un sub</button><button id="fakeBits">Simuler 500 bits</button><button id="fakeGift">Simuler 5 subs offerts</button></div></details>
+  <label><input type="checkbox" id="light">Mode léger</label>
+  <button id="hide">Cacher les boutons (H)</button>
+  <a href="index.html">Aller au quiz</a>
+  <span id="fps"></span>
+</footer>
+<script>/*TWITCH*/</script>
+<script>/*JEU*/</script>

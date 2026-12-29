@@ -25,5 +25,11 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 - `openquizzdb.js` : questions d'[OpenQuizzDB.org](https://www.openquizzdb.org), sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr) (sélection, niveaux ajoutés). Ce fichier garde cette licence.
 - `online.js` : questions chargées en direct depuis [QuizzAPI](https://quizzapi.fr) à l'ouverture de la salle d'attente. Sans connexion, le jeu utilise ses propres questions.
 
-## Course 3D (en préparation)
-`course3d/personnage.html` : page d'essai du personnage et de ses mouvements, à ouvrir par double-clic. Les sources sont dans `course3d/src` ; après une modification : `npm install` puis `npm run build` dans `course3d`. Moteur 3D : [three.js](https://threejs.org) (licence MIT).
+## La course 3D
+`course.html`, à ouvrir par double-clic. Les viewers écrivent `!play`, `!play 5` ou `!play jaune` (100 coureurs au maximum), puis tout se joue seul en une minute environ.
+- Événements surprises toutes les 10 secondes environ, ou avec le bouton.
+- Subs, subs offerts et bits donnent un boost, limité à 10 secondes par joueur et par course. À décocher si la course fait gagner un vrai lot.
+- Cliquer sur un pseudo du classement pour le suivre ; touche H pour cacher les boutons.
+- Garder la fenêtre visible à l'écran : le navigateur met en pause une page cachée.
+
+Les sources sont dans `course3d/src`. Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT.

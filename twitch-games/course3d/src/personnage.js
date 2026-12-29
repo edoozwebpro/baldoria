@@ -222,6 +222,7 @@ export function createCharacter(color = '#8f3fc2') {
   return {
     group, bones,
     setColor(c) { skin.material = skinColor(c); },
+    setLight(on) { skin.geometry = on ? s.skinLight ??= skinGeometry(.2) : s.skin; }, // version allégée
     setFace(name) { if (name !== current) { current = name; face.material = s.faces[name]; } },
     triangles: (s.skin.index.count + s.face.index.count + s.belly.index.count) / 3,
   };

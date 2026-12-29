@@ -20,8 +20,8 @@ const LOOPS = {
     p.tail1 = [0, sin(t * 2.6) * .35, 0]; p.tail2 = [0, sin(t * 2.6 - .8) * .4, 0];
     return p;
   },
-  course(t, speed = 1) {
-    const w = t * 12 * speed, s = sin(w), p = zero(), A = .95;
+  course(t) {
+    const w = t * 12, s = sin(w), p = zero(), A = .95;
     p.hips = [.24, s * .13, s * .06]; p.chest = [.06, -s * .24, -s * .05]; p.head = [-.24, s * .12, -s * .04];
     p.sq = 1 + cos(w * 2) * .035; p.y = .3 * s * s; // petit envol quand les jambes sont écartées
     p.legL = [-s * A, 0, 0]; p.legR = [s * A, 0, 0];
@@ -31,10 +31,18 @@ const LOOPS = {
     return p;
   },
   trebuche(t) {
-    const p = LOOPS.course(t, 1.15), k = sin(min(1, t / .9) * PI);
+    const p = LOOPS.course(t * 1.15), k = sin(min(1, t / .9) * PI);
     p.hips = [.17 + k * .5, sin(t * 9) * .2 * k, sin(t * 13) * .2 * k]; p.head = [-.2 - k * .3, 0, sin(t * 11) * .15];
     both(p, 'arm', [-t * 15, 0, .25 * k], [-t * 15 + PI]); // moulinets pour garder l'équilibre
     return p;
+  },
+  vol(t) { // en l'air pendant un saut : la hauteur est donnée par le jeu
+    const p = zero(), s = sin(t * 9) * .12; p.hips = [.12]; p.sq = 1.04;
+    both(p, 'arm', [0, 0, 1.4 + s], [0, 0, 1.4 - s]); both(p, 'leg', [-.75, 0, .15], [.45]); p.tail1 = [.5]; return p;
+  },
+  tombe(t) { // chute dans le vide
+    const p = zero(); p.ground = 0; p.hips = [.5, 0, sin(t * 7) * .3];
+    both(p, 'arm', [-t * 16, 0, .4], [-t * 16 + PI]); both(p, 'leg', [sin(t * 15) * .8], [-sin(t * 15) * .8]); return p;
   },
   danse(t) {
     const w = t * 8.2, s = sin(w), b = abs(sin(w)), half = sin(w / 2), p = zero();
@@ -84,8 +92,8 @@ function mix(a, b, t) {
   for (const n of BONES) { const u = a[n] || NONE, v = b[n] || NONE; p[n] = [0, 1, 2].map(i => (u[i] || 0) + ((v[i] || 0) - (u[i] || 0)) * t); }
   return p;
 }
-function sample(move, t, speed) {
-  if (LOOPS[move]) return LOOPS[move](t, speed);
+function sample(move, t) {
+  if (LOOPS[move]) return LOOPS[move](t);
   const { keys } = CLIPS[move]; let i = 1;
   while (i < keys.length - 1 && t > keys[i][0]) i++;
   const [t0, a] = keys[i - 1], [t1, b] = keys[i];
@@ -94,9 +102,9 @@ function sample(move, t, speed) {
 
 function faceFor(move, t, blink) {
   if (move === 'chute') return t < .5 ? 'surpris' : t < 2.75 ? 'etourdi' : 'neutre';
-  if (move === 'trebuche') return 'surpris';
+  if (move === 'trebuche' || move === 'tombe') return 'surpris';
   if (move === 'danse' || move === 'saut' && t > .2 && t < .95) return 'content';
-  return blink ? 'ferme' : move === 'course' ? 'concentre' : 'neutre';
+  return blink ? 'ferme' : move === 'course' || move === 'vol' ? 'concentre' : 'neutre';
 }
 
 let starGeometry, starMaterial;
@@ -128,9 +136,9 @@ export function createAnimator(character) {
     get move() { return move; },
     play(name, then) { from = pose; fade = 0; move = name; t = 0; next = then ?? (LENGTHS[name] ? next : name); if (!LENGTHS[name]) next = name; },
     update(dt, speed = 1) {
-      dt = min(dt, .05); t += dt; clock += dt;
+      dt = min(dt, .05); t += move === 'course' ? dt * speed : dt; clock += dt;
       if (LENGTHS[move] && t >= LENGTHS[move]) { from = pose; fade = 0; move = next; t = 0; }
-      pose = sample(move, t, speed);
+      pose = sample(move, t);
       if (fade < 1) { fade = min(1, fade + dt / .12); pose = mix(from, pose, ease(fade)); }
 
       for (const n of BONES) { const r = pose[n] || NONE; bones[n].rotation.set(r[0] || 0, r[1] || 0, r[2] || 0); }

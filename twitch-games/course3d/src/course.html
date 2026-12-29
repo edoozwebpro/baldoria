@@ -19,6 +19,8 @@ h1,h2{font-weight:800;font-style:italic;line-height:1}
 #palette{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin-top:12px}
 #palette li{display:flex;gap:9px;align-items:center}
 #palette b{width:38px;height:27px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);display:grid;place-items:center;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000}
+#each{margin-top:8px;font-weight:700;color:var(--gold)}
+#again{position:absolute;left:calc(50% + 175px);bottom:26px;transform:translateX(-50%);padding:10px 34px 12px;text-align:center;font-size:30px;font-weight:700;white-space:nowrap;background:var(--accent);clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%)}#again[hidden]{display:none}#again b{font-size:38px;font-style:italic}#againCount{font-size:20px}
 #count{margin-top:14px;font-size:24px;font-weight:700;color:var(--gold)}
 /* lignes de classement : le numéro sur la couleur du coureur */
 .rows{display:grid;gap:3px}
@@ -73,10 +75,11 @@ details>div{position:absolute;bottom:46px;left:0;width:330px;padding:14px;backgr
 <body>
 <div id="game">
   <div id="stage"></div>
-  <section id="room" class="panel"><p>Pour courir, écris dans le chat</p><h1>!play</h1><p>Choisis ta couleur : <b>!play 5</b> ou <b>!play jaune</b></p><ol id="palette"></ol><p id="count"></p></section>
+  <section id="room" class="panel"><p>Pour courir, écris dans le chat</p><h1>!play</h1><p>Choisis ta couleur : <b>!play 5</b> ou <b>!play jaune</b></p><p id="each">À refaire à chaque course</p><ol id="palette"></ol><p id="count"></p></section>
   <section id="program" class="panel"><h2 id="programTitle"></h2><ol id="programList"></ol><div id="general" hidden><h2>Classement général</h2><ol id="generalList" class="rows"></ol></div></section>
   <section id="rank" class="panel" hidden><h2>En tête</h2><ol id="rankList" class="rows"></ol></section>
   <canvas id="progress" hidden></canvas>
+  <section id="again" hidden><p>Écris <b>!play</b> <span id="againFor"></span></p><p id="againCount"></p></section>
   <section id="results" class="panel" hidden><h2 id="resultTitle">Arrivée</h2><ol id="resultList" class="rows"></ol><div id="resultGeneral" hidden><h2>Classement général</h2><ol id="resultGeneralList" class="rows"></ol></div></section>
   <div id="title" hidden><p id="titleRound"></p><h1 id="titleName"></h1><p id="titleText"></p></div>
   <div id="help" hidden><b>Z Q S D</b><span>se déplacer</span><b>Clic droit</b><span>tourner la caméra</span><b>A et E</b><span>descendre, monter</span><b>Maj</b><span>aller plus vite</span><b>R</b><span>revenir sur la course</span></div>

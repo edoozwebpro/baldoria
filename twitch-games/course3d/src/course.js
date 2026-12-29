@@ -62,7 +62,7 @@ const crown = new THREE.Group(); { const gold = mat({ color: GOLD }), ring = new
 
 /* ---------- Course ---------- */
 let light = store.get('leger', false);
-const entrants = new Map(); let state = 'salle', countdown = 0, slow = 0, follow = null, wins = store.get('victoires', {});
+const entrants = new Map(), waiting = new Map(), shades = new Map(); let state = 'salle', countdown = 0, slow = 0, follow = null, wins = store.get('victoires', {});
 const race = new Race({
   anim(r, move) { r.anim?.play(move, 'course'); },
   hit(r) { place(v, r.s, r.x, r.y + 2.5); for (let i = 0; i < 7; i++) puff(v, i % 2 ? '#fff' : GOLD, 9, .55, .5, 8); },
@@ -79,17 +79,19 @@ function spawn(e) {
 function unspawn(r) { scene.remove(r.char.group); labels.remove(r.tag); r.char.dispose(); r.tag.material.map.dispose(); r.tag.material.dispose(); race.remove(r); }
 // Sans choix, on donne une des couleurs les moins portées.
 function rarest() { const n = COLORS.map(([, c]) => [[...entrants.values()].filter(e => e.color === c).length + Math.random() * .9, c]); return n.sort((x, y) => x[0] - y[0])[0][1]; }
+// Un « !play » vaut pour une seule course : dans la salle d'attente, celle qui va partir ; après le départ, la suivante.
 function join(p, word = '') {
-  let e = entrants.get(p.login); const color = colorOf(plain(word));
+  const list = state === 'salle' ? entrants : waiting, color = colorOf(plain(word)); let e = list.get(p.login); if (color) shades.set(p.login, color);
   if (e) { if (color) { e.color = color; if (e.runner) { e.runner.color = color; e.runner.char.setColor(color); } } return; }
-  if (entrants.size >= MAX) return;
-  e = { login: p.login, name: p.name.slice(0, 25), bot: p.bot, color: color || rarest() }; entrants.set(p.login, e);
-  if (state === 'salle') spawn(e); showCount(); // pendant une course, l'inscription vaut pour la suivante
+  if (list.size >= MAX) return;
+  e = { login: p.login, name: p.name.slice(0, 25), bot: p.bot, color: shades.get(p.login) || gp.players[p.login]?.color || rarest() }; shades.set(p.login, e.color); list.set(p.login, e);
+  if (list === entrants) spawn(e); showCount();
 }
-function leave(login) { const e = entrants.get(login); if (!e) return; if (state === 'salle' && e.runner) unspawn(e.runner); entrants.delete(login); showCount(); }
+function leave(login) { if (waiting.delete(login)) showCount(); if (state !== 'salle') return; const e = entrants.get(login); if (!e) return; if (e.runner) unspawn(e.runner); entrants.delete(login); showCount(); }
 function showCount() {
   const n = entrants.size; $('count').textContent = n ? `${n} coureur${n > 1 ? 's' : ''} prêt${n > 1 ? 's' : ''}` + (n >= MAX ? ' (complet)' : '') : 'Personne pour le moment';
   $('go').disabled = !n && state === 'salle'; $('go').textContent = { salle: 'Lancer la course', survol: 'Passer la présentation', compte: 'Départ…', course: 'Arrêter la course', fin: !points ? 'Course suivante' : last() ? 'Podium du Grand Prix' : 'Course suivante', sacre: 'Nouveau Grand Prix' }[state];
+  const over = state === 'fin' || state === 'sacre', m = waiting.size; $('again').hidden = !over; $('againFor').textContent = !points || (state === 'fin' && !last()) ? 'pour la prochaine course' : 'pour le prochain Grand Prix'; $('againCount').textContent = m ? `${m} inscrit${m > 1 ? 's' : ''}` : 'Personne pour le moment';
   $('format').disabled = !['salle', 'fin', 'sacre'].includes(state);
   $('clear').disabled = state !== 'salle'; $('surprise').disabled = state !== 'course';
 }
@@ -121,6 +123,8 @@ async function change(action) {
   try { action(); render(0); await Promise.race([ink.compile(scene, camera), new Promise(r => setTimeout(r, 8000))]); render(0); } finally { busy = false; poor = 0; $('loading').hidden = true; }
 }
 function room() {
+  if (state === 'fin' || state === 'sacre') { const bots = [...entrants.values()].filter(e => e.bot); entrants.clear(); for (const e of bots) entrants.set(e.login, e); } // course terminée : il faut se réinscrire (sauf les faux joueurs)
+  for (const [login, e] of waiting) if (entrants.size < MAX || entrants.has(login)) entrants.set(login, e); waiting.clear();
   while (race.runners.length) unspawn(race.runners[0]);
   const id = gp.list[gp.index]; if (loaded !== id) loadCourse(loaded = id);
   race.reset(); track.refresh(); state = 'salle'; follow = null; crown.visible = false; slow = 0;
@@ -144,8 +148,10 @@ function finish(order) {
   const top = points ? standing() : []; $('resultGeneral').hidden = !top.length; $('resultGeneralList').replaceChildren(...top.slice(0, 5).map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color)));
   $('results').hidden = false; $('rank').hidden = $('progress').hidden = $('banner').hidden = true; showCount(); cut = true;
 }
+// Sur le podium sans avoir couru la dernière course : on fait venir son personnage.
+function guest(p) { const r = spawn({ login: p.login, name: p.name, color: p.color }); Object.assign(r, { place: MAX + 1, mode: 'done', spot: { s: C.PODIUM, x: 0 } }); return r; }
 function crownChampion() { // dernier podium, avec le total des points
-  const top = standing(); state = 'sacre'; podium(top.map(p => race.runners.find(r => r.login === p.login)).filter(Boolean));
+  const top = standing(); state = 'sacre'; podium(top.slice(0, 3).map(p => race.runners.find(r => r.login === p.login) || guest(p)));
   $('resultTitle').textContent = 'Classement final'; $('resultList').replaceChildren(...top.slice(0, 12).map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color))); $('resultGeneral').hidden = true; banner(top[0].name + ' remporte le Grand Prix !', top[0].pts + ' points', 60); showCount(); cut = true;
 }
 
@@ -306,7 +312,7 @@ renderer.setAnimationLoop(() => {
 /* ---------- Boutons ---------- */
 $('go').onclick = () => ({ salle: launch, survol: countIn, course: () => race.closing === null && !race.finished ? room() : race.close(), fin: () => change(next), sacre: () => change(next) })[state]?.();
 $('format').onchange = () => { $('format').blur(); change(() => { newGrandPrix($('format').value); room(); }); };
-$('clear').onclick = () => { entrants.clear(); room(); };
+$('clear').onclick = () => { entrants.clear(); waiting.clear(); room(); };
 $('surprise').onclick = () => race.event();
 let bot = 0; const NAMES = ['Biscotte', 'Zorblax', 'MamieGamer', 'PixelPanda', 'Croustibat', 'NoobMaster', 'LaPatate', 'Tartiflette', 'KevinDu38', 'Moustache', 'Ficelle', 'Raclette', 'TurboLoutre', 'Pépito', 'ChaussetteSale', 'DragonMou', 'Gribouille', 'Chips', 'SirPouet', 'Nougatine'];
 $('bots').onclick = () => { for (let i = 0; i < 10; i++) { const n = bot++; join({ login: '~bot' + n, name: NAMES[n % NAMES.length] + (n >= NAMES.length ? Math.floor(n / NAMES.length) + 1 : ''), bot: true }); } };
@@ -320,4 +326,4 @@ $('connect').onsubmit = e => { e.preventDefault(); const name = $('channel').val
 $('channel').value = store.get('channel', ''); if ($('channel').value) $('connect').requestSubmit();
 setLight(light, false); if (gp) saveGrandPrix(); else newGrandPrix('complet'); change(room);
 renderer.domElement.addEventListener('webglcontextrestored', () => note('La carte graphique a eu un raté, le jeu a repris'));
-window.course = {info: () => ({ ...renderer.info.render, ...renderer.info.memory }), race, entrants, onMessage, onSub, chat, tick, render, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id) { newGrandPrix('libre', id); room(); }, COLORS };
+window.course = {info: () => ({ ...renderer.info.render, ...renderer.info.memory }), race, entrants, waiting, onMessage, onSub, chat, tick, render, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id) { newGrandPrix('libre', id); room(); }, COLORS };

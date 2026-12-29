@@ -28,6 +28,7 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 ## La course 3D
 `course.html`, à ouvrir par double-clic. Les viewers écrivent `!play`, `!play 5` ou `!play jaune` (100 coureurs au maximum), puis tout se joue seul en deux minutes environ.
 - Six circuits : Minou-Ville, Volcan Griffu, Banquise Polaire, Grand Bleu, Manoir Hanté, Station Croquette.
+- Un `!play` vaut pour une seule course, même dans un Grand Prix : il faut le refaire à chaque course. Écrit après le départ, il inscrit pour la suivante. Les points déjà gagnés restent au classement du Grand Prix, même en ayant raté des courses.
 - Trois formats : Grand Prix de 6 courses, Grand Prix de 3 courses au hasard, ou une seule course au choix. Points par place : 25, 22, 20, 18, 16, 15… puis 1 pour tous les autres. Un Grand Prix en cours est repris si la page est rouverte.
 - Grand Bleu, Volcan Griffu, Banquise Polaire, Manoir Hanté et Station Croquette sont en version réaliste ; Minou-Ville est en bande dessinée.
 - Caméra : automatique, ou libre avec la touche C. En libre : ZQSD pour bouger, clic droit pour tourner, A et E pour descendre et monter, Maj pour aller plus vite, R pour revenir sur la course.

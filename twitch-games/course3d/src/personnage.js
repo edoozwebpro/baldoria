@@ -221,7 +221,7 @@ export function createCharacter(color = '#8f3fc2') {
   face.castShadow = false;
   let current = 'neutre';
   return {
-    group, bones,
+    group, bones, dispose() { skeleton.dispose(); },
     setColor(c) { skin.material = skinColor(c); },
     setLight(on) { skin.geometry = on ? s.skinLight ??= skinGeometry(.2) : s.skin; }, // version allégée
     setFace(name) { if (name !== current) { current = name; face.material = s.faces[name]; } },

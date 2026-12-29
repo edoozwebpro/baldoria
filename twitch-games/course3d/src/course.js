@@ -19,7 +19,7 @@ const colorOf = word => { const n = +word; if (n >= 1 && n <= COLORS.length) ret
 COLORS.forEach(([name, hex], i) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = i + 1; b.style.background = hex; li.append(b, name); $('palette').append(li); });
 
 /* ---------- Scène ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false; $('stage').append(renderer.domElement);
 const scene = new THREE.Scene(), labels = new THREE.Scene(), camera = new THREE.PerspectiveCamera(49, 1, 1, 3400), ink = createInk(renderer);
 const hemi = new THREE.HemisphereLight('#fff', '#fff', 1), sun = new THREE.DirectionalLight('#fff', 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .08;
@@ -27,7 +27,8 @@ Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, n
 const v = new THREE.Vector3(), w = new THREE.Vector3();
 let world, track, decor; // le circuit affiché
 function loadCourse(id) {
-  if (world) { scene.remove(world); world.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); }); }
+  if (world) { scene.remove(world); world.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) m?.map?.dispose(); // les matières restent : leurs calculs graphiques resservent au monde suivant
+    if (o.isInstancedMesh) o.dispose(); }); }
   choisir(id); world = new THREE.Group(); scene.add(world); decor = buildWorld(world, id); const t = decor.theme; track = buildTrack(world, t); decor.setLight(light); decor.setChannel(store.get('channel', ''));
   hemi.color.set(t.ambiance[0]); hemi.groundColor.set(t.ambiance[1]); hemi.intensity = t.ambiance[2]; sun.color.set(t.lumiere[0]); sun.intensity = t.lumiere[1]; scene.fog.color.set(t.brume[0]); scene.fog.near = t.brume[1]; scene.fog.far = t.brume[2]; ink.color.set(t.encre);
   document.documentElement.style.setProperty('--accent', C.def.couleur);
@@ -75,7 +76,7 @@ function spawn(e) {
   const c = createCharacter(e.color), r = race.add({ login: e.login, name: e.name, color: e.color, bot: e.bot, char: c });
   r.anim = createAnimator(c); r.anim.play('tombe', 'attente'); c.setLight(light); r.tag = nameTag(e.name); c.group.scale.setScalar(.8); r.pending = e.pending || 0; scene.add(c.group); labels.add(r.tag); e.runner = r; return r;
 }
-function unspawn(r) { scene.remove(r.char.group); labels.remove(r.tag); r.tag.material.map.dispose(); r.tag.material.dispose(); race.remove(r); }
+function unspawn(r) { scene.remove(r.char.group); labels.remove(r.tag); r.char.dispose(); r.tag.material.map.dispose(); r.tag.material.dispose(); race.remove(r); }
 // Sans choix, on donne une des couleurs les moins portées.
 function rarest() { const n = COLORS.map(([, c]) => [[...entrants.values()].filter(e => e.color === c).length + Math.random() * .9, c]); return n.sort((x, y) => x[0] - y[0])[0][1]; }
 function join(p, word = '') {
@@ -106,13 +107,19 @@ function showProgram() {
   const free = !points, list = free ? ids : gp.list; $('programTitle').textContent = free ? 'Choisis le circuit' : `Grand Prix, course ${gp.index + 1} sur ${gp.list.length}`;
   $('programList').replaceChildren(...list.map((id, i) => {
     const c = info(id), li = document.createElement('li'), b = document.createElement(free ? 'button' : 'div'), n = document.createElement('b'), t = document.createElement('span'), s = document.createElement('small'), now = id === gp.list[gp.index];
-    b.className = 'stage'; b.style.setProperty('--c', c.couleur); b.toggleAttribute('data-now', now); n.textContent = i + 1; t.textContent = c.nom; s.textContent = !free && gp.winners[i] ? 'Gagné par ' + gp.winners[i] : now ? c.texte : ''; b.append(n, t, s); if (free) b.onclick = () => { newGrandPrix('libre', id); room(); }; li.append(b); return li;
+    b.className = 'stage'; b.style.setProperty('--c', c.couleur); b.toggleAttribute('data-now', now); n.textContent = i + 1; t.textContent = c.nom; s.textContent = !free && gp.winners[i] ? 'Gagné par ' + gp.winners[i] : now ? c.texte : ''; b.append(n, t, s); if (free) b.onclick = () => { change(() => { newGrandPrix('libre', id); room(); }); }; li.append(b); return li;
   }));
   const top = points ? standing().slice(0, 5) : []; $('general').hidden = !top.length; $('generalList').replaceChildren(...top.map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color)));
 }
 const row = (n, name, right, color) => { const li = document.createElement('li'); li.style.setProperty('--c', color); li.append(...[['b', n], ['span', name], ['small', right]].map(([tag, x]) => { const s = document.createElement(tag); s.textContent = x; return s; })); return li; };
 
-let loaded = '';
+let loaded = '', busy = false;
+// Changer de monde prend un instant : on affiche l'écran de chargement, on prépare tout, puis on montre.
+async function change(action) {
+  if (busy) return; if (window.frozen) return action();
+  busy = true; $('loading').hidden = false; await new Promise(r => setTimeout(r, 60));
+  try { action(); render(0); await Promise.race([ink.compile(scene, camera), new Promise(r => setTimeout(r, 8000))]); render(0); } finally { busy = false; poor = 0; $('loading').hidden = true; }
+}
 function room() {
   while (race.runners.length) unspawn(race.runners[0]);
   const id = gp.list[gp.index]; if (loaded !== id) loadCourse(loaded = id);
@@ -287,18 +294,18 @@ function render(dt) {
   const now = performance.now() / 1000; renderer.info.reset(); moveCamera(dt); track.update(state === 'course' ? race.time : now, dt); draw(dt); updateParts(dt); decor.update(now, dt, camera.position);
   if (!manual) lit = camera.position.z > look.z ? 1 : -1;
   sun.target.position.copy(look); sun.position.copy(look).add(v.set(-48, 62, 26 * lit)); // la lumière vient du côté de la caméra : ce qu'on regarde n'est jamais dans l'ombre
-  if (light) renderer.render(scene, camera); else ink.render(scene, camera);
+  ink.render(scene, camera, !light);
   renderer.autoClear = false; renderer.render(labels, camera); renderer.autoClear = true;
 }
 const timer = new THREE.Timer(); let frames = 0, since = 0, poor = 0;
 renderer.setAnimationLoop(() => {
-  timer.update(); const real = timer.getDelta(); if (window.frozen) return; const dt = tick(Math.min(real, .1)); render(dt);
+  timer.update(); const real = timer.getDelta(); if (window.frozen || busy) return; const dt = tick(Math.min(real, .1)); render(dt);
   frames++; since += real; if (since > 1) { const fps = Math.round(frames / since); $('fps').textContent = fps + ' images/s'; frames = since = 0; poor = fps < 32 && document.hasFocus() ? poor + 1 : 0; if (poor >= 5 && !light) { setLight(true); note('Mode léger activé pour garder un jeu fluide'); } }
 });
 
 /* ---------- Boutons ---------- */
-$('go').onclick = () => ({ salle: launch, survol: countIn, course: () => race.closing === null && !race.finished ? room() : race.close(), fin: next, sacre: next })[state]?.();
-$('format').onchange = () => { newGrandPrix($('format').value); $('format').blur(); room(); };
+$('go').onclick = () => ({ salle: launch, survol: countIn, course: () => race.closing === null && !race.finished ? room() : race.close(), fin: () => change(next), sacre: () => change(next) })[state]?.();
+$('format').onchange = () => { $('format').blur(); change(() => { newGrandPrix($('format').value); room(); }); };
 $('clear').onclick = () => { entrants.clear(); room(); };
 $('surprise').onclick = () => race.event();
 let bot = 0; const NAMES = ['Biscotte', 'Zorblax', 'MamieGamer', 'PixelPanda', 'Croustibat', 'NoobMaster', 'LaPatate', 'Tartiflette', 'KevinDu38', 'Moustache', 'Ficelle', 'Raclette', 'TurboLoutre', 'Pépito', 'ChaussetteSale', 'DragonMou', 'Gribouille', 'Chips', 'SirPouet', 'Nougatine'];
@@ -311,5 +318,6 @@ const toggle = () => { const f = document.querySelector('footer'); f.hidden = !f
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !/^(INPUT|SELECT)$/.test(e.target.tagName)) toggle(); });
 $('connect').onsubmit = e => { e.preventDefault(); const name = $('channel').value.trim().toLowerCase().replace(/^.*twitch\.tv\//, '').replace(/^[@#]/, '').replace(/[/?].*$/, ''); if (!/^\w{2,25}$/.test(name)) { $('status').dataset.kind = 'bad'; $('status').textContent = 'Nom de chaîne invalide'; return; } $('channel').value = name; store.set('channel', name); decor?.setChannel(name); chat.connect(name); };
 $('channel').value = store.get('channel', ''); if ($('channel').value) $('connect').requestSubmit();
-setLight(light, false); if (gp) saveGrandPrix(); else newGrandPrix('complet'); room();
+setLight(light, false); if (gp) saveGrandPrix(); else newGrandPrix('complet'); change(room);
+renderer.domElement.addEventListener('webglcontextrestored', () => note('La carte graphique a eu un raté, le jeu a repris'));
 window.course = {info: () => ({ ...renderer.info.render, ...renderer.info.memory }), race, entrants, onMessage, onSub, chat, tick, render, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id) { newGrandPrix('libre', id); room(); }, COLORS };

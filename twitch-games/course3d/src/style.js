@@ -47,21 +47,23 @@ export function scatter(scene, [solid, glow], items, tints) {
 export function createInk(renderer) {
   const target = new THREE.WebGLRenderTarget(8, 8, { samples: 4, type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(8, 8, THREE.UnsignedIntType) });
   const material = new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, uniforms: { image: { value: target.texture }, depth: { value: target.depthTexture }, px: { value: new THREE.Vector2() }, range: { value: new THREE.Vector2() }, ink: { value: new THREE.Color() } },
+    depthTest: false, depthWrite: false, uniforms: { image: { value: target.texture }, depth: { value: target.depthTexture }, px: { value: new THREE.Vector2() }, range: { value: new THREE.Vector2() }, force: { value: 1 }, ink: { value: new THREE.Color() } },
     vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `varying vec2 u; uniform sampler2D image, depth; uniform vec2 px, range; uniform vec3 ink;
+    fragmentShader: `varying vec2 u; uniform sampler2D image, depth; uniform vec2 px, range; uniform float force; uniform vec3 ink;
       float inv(vec2 p){ return mix(1. / range.x, 1. / range.y, texture2D(depth, p).x); }
       void main(){
         float c = inv(u), l = inv(u - vec2(px.x, 0.)), r = inv(u + vec2(px.x, 0.)), d = inv(u - vec2(0., px.y)), t = inv(u + vec2(0., px.y));
         float near = max(c, max(max(l, r), max(d, t))), edge = max(abs(l + r - 2. * c), abs(d + t - 2. * c)) / near;
-        float a = smoothstep(.006, .02, edge) * mix(.12, .92, smoothstep(1. / 420., 1. / 70., near));
+        float a = force * smoothstep(.006, .02, edge) * mix(.12, .92, smoothstep(1. / 420., 1. / 70., near));
         gl_FragColor = vec4(mix(texture2D(image, u).rgb, ink, a), 1.);
         #include <colorspace_fragment>
       }` });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material), stage = new THREE.Scene(), eye = new THREE.Camera(), size = new THREE.Vector2(); quad.frustumCulled = false; stage.add(quad);
   return {
     color: material.uniforms.ink.value,
-    render(scene, camera) {
+    async compile(scene, camera) { renderer.setRenderTarget(target); const done = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await done; },
+    render(scene, camera, lines = true) {
+      material.uniforms.force.value = lines ? 1 : 0;
       renderer.getDrawingBufferSize(size); if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
       const w = Math.max(1, size.y / 820); material.uniforms.px.value.set(w / size.x, w / size.y); material.uniforms.range.value.set(camera.near, camera.far);
       renderer.setRenderTarget(target); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(stage, eye);

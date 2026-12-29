@@ -316,7 +316,7 @@ export class Race {
       for (const r of this.runners) if (!r.place) for (const b of h.balls) if (r.y < 4.5 && hypot(r.s - b.s, r.x - b.x) < b.r + 1.1) this.hit(r, sign(r.x - b.x || 1) * 6, -11, 10);
     }
     for (const z of C.rollers) {
-      if (near(z.a - 40, z.b) && (z.timer -= dt) <= 0) { z.timer = rnd(1.9, 2.7); z.bars.push({ s: z.b, v: rnd(8, 11) }); }
+      if (near(z.a - 40, z.b) && (z.timer -= dt) <= 0) { z.timer = rnd(1.9, 2.7); z.bars.push({ s: z.b, v: 9.5 }); }
       for (const b of z.bars) b.s -= b.v * dt; z.bars = z.bars.filter(b => b.s > z.a - 1);
     }
     for (const m of this.meteors) { m.t -= dt; if (m.t < 0 && !m.landed) { m.landed = true; for (const r of this.runners) { const d = hypot(r.s - m.s, r.x - m.x); if (d < m.r + 1.3 && r.y < 5) this.hit(r, (r.x - m.x) / (d || 1) * 9, (r.s - m.s) / (d || 1) * 9, 10); } } }

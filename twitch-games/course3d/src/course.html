@@ -50,6 +50,7 @@ button.stage{cursor:pointer}button.stage:hover{background:var(--ink2)}button.sta
 #gifts p{width:fit-content;background:var(--gold);color:var(--ink);padding:6px 28px 7px 20px;font-size:22px;font-weight:700;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
 #results{left:0;width:350px;max-height:calc(100% - 44px);overflow:hidden}
 #resultTitle{font-size:44px!important}
+#loading{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:var(--ink);font-size:64px;font-weight:800;font-style:italic}
 #help{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);width:max-content;max-width:96%;background:var(--ink);padding:7px 18px;display:flex;flex-wrap:wrap;gap:2px 8px;font-size:18px}#help span{margin-right:12px}
 #help b{font-weight:700;color:var(--gold)}
 footer{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 18px;background:var(--ink)}
@@ -82,6 +83,7 @@ details>div{position:absolute;bottom:46px;left:0;width:330px;padding:14px;backgr
   <div id="gifts" aria-live="polite"></div>
   <div id="banner" role="status" hidden><h2></h2><p></p></div>
   <div id="big" hidden></div>
+  <div id="loading" role="status"><p>Chargement du circuit</p></div>
 </div>
 <footer>
   <button id="go">Lancer la course</button>

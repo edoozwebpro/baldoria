@@ -5,7 +5,7 @@ import { mat, canvas, FONT, Kit, cyl, cone, box as cube, blob, solidMat, glowMat
 
 const { sin, cos, PI, abs, floor, min, max } = Math, WHITE = '#ffffff';
 export const INK = '#140f2e', GOLD = '#ffd400';
-export function put(object, s, x = 0, y = 0) { place(object.position, s, x, y); object.rotation.y = frame(s).th; return object; }
+export function put(object, s, x = 0, y = 0) { place(object.position, s, x, y); object.rotation.set(0, frame(s).th, 0); return object; }
 
 const stripes = (a, b, n = 8) => canvas(256, 32, (g, w, h) => { for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? a : b; g.fillRect(i * w / n, 0, w / n + 1, h); } });
 const chevrons = (bg, fg) => canvas(128, 128, g => { g.fillStyle = bg; g.fillRect(0, 0, 128, 128); g.fillStyle = fg; g.beginPath(); for (const [x, y] of [[0, 128], [64, 64], [128, 128], [128, 80], [64, 16], [0, 80]]) g.lineTo(x, y); g.fill(); });

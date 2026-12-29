@@ -113,7 +113,7 @@ export function buildVille(scene) {
   /* ---------- Les grandes tours, puis la ville autour ---------- */
   const kinds = ['etoiles', 'nom', '', 'chat', 'nom', ''], spots = []; for (let i = 0; i < Math.floor((C.LENGTH + 20) / 41); i++) { const left = i % 2 === 0, s = 26 + i * 41; spots.push({ s, x: left ? 58 + i % 3 * 3 : -38 - i % 3 * 4, r: left ? 9.5 : 7.5, h: [7, 14, 3, 19][i % 4], screen: kinds[i % 6] }); }
   towers(scene, spots, screens);
-  const strings = new Kit(); for (let i = 0; i + 1 < spots.length; i += 2) { const a = spots[i].top.clone(), b = spots[i + 1].top.clone(); a.y = b.y = max(a.y, b.y, place(new THREE.Vector3(), spots[i].s, 0, 0).y + 33); for (const [p, o] of [[a, spots[i]], [b, spots[i + 1]]]) strings.add(cyl(.25, .35, p.y - o.top.y + 6, 6), '#ffc400', p.x, (p.y + o.top.y - 6) / 2, p.z); garland(strings, a, b, 6); }
+  const strings = new Kit(); for (let i = 0; i + 1 < spots.length; i += 2) { const a = spots[i].top.clone(), b = spots[i + 1].top.clone(); a.y = b.y = max(a.y, b.y, place(new THREE.Vector3(), spots[i].s, 0, 0).y + (C.forks.some(g => spots[i].s > g.a - 90 && spots[i].s < g.b + 60) ? 60 : 33)); for (const [p, o] of [[a, spots[i]], [b, spots[i + 1]]]) strings.add(cyl(.25, .35, p.y - o.top.y + 6, 6), '#ffc400', p.x, (p.y + o.top.y - 6) / 2, p.z); garland(strings, a, b, 6); }
   strings.bake().forEach((g, i) => scene.add(new THREE.Mesh(g, i ? glowMat : solidMat)));
 
   const types = houses(), lots = types.map(() => []), green = [], pink = [], lamps = [], free = (x, z, d) => abs(x - river(z)) > 21 + d && !spots.some(o => Math.hypot(o.top.x - x, o.top.z - z) < 13 + d) && ![-165, 0, 165].some(q => abs(x - q) < 6 + d * .5);

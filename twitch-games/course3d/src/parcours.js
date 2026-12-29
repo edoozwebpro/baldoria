@@ -1,6 +1,6 @@
 // Construction en 3D du circuit choisi : la piste, ses obstacles, le départ, l'arrivée et le podium.
 import * as THREE from 'three';
-import { C, HALF, BEGIN, LANES, DOOR_COUNT, DOOR_W, HAMMER, TILE, TILE_FALL, TILE_BACK, doorX, frame, place, gapAt, hammerAt, gloveAt, pressAt } from './circuits.js';
+import { C, HALF, BEGIN, LANES, DOOR_COUNT, DOOR_W, HAMMER, TILE, TILE_FALL, TILE_BACK, doorX, frame, place, forkAt, gapAt, WAY, hammerAt, gloveAt, pressAt } from './circuits.js';
 import { mat, canvas, FONT, Kit, cyl, cone, box as cube, blob, solidMat, floorMat, glowMat } from './style.js';
 
 const { sin, cos, PI, abs, floor, min, max } = Math, WHITE = '#ffffff';
@@ -11,7 +11,7 @@ const stripes = (a, b, n = 8) => canvas(256, 32, (g, w, h) => { for (let i = 0; 
 const chevrons = (bg, fg) => canvas(128, 128, g => { g.fillStyle = bg; g.fillRect(0, 0, 128, 128); g.fillStyle = fg; g.beginPath(); for (const [x, y] of [[0, 128], [64, 64], [128, 128], [128, 80], [64, 16], [0, 80]]) g.lineTo(x, y); g.fill(); });
 // Bande posée sur la piste, qui suit ses virages.
 function strip(s0, s1, x0, x1, y) {
-  const n = max(1, Math.ceil((s1 - s0) / 2)), pos = [], uv = [], idx = [], v = new THREE.Vector3();
+  const n = max(1, Math.ceil(s1 - s0)), pos = [], uv = [], idx = [], v = new THREE.Vector3();
   for (let i = 0; i <= n; i++) {
     const s = s0 + (s1 - s0) * i / n; for (const [x, u] of [[x0, 1], [x1, 0]]) { place(v, s, x, y); pos.push(...v); uv.push(u, (s - s0) / (x1 - x0)); }
     if (i) { const a = i * 2 - 2; idx.push(a, a + 2, a + 3, a, a + 3, a + 1); }
@@ -43,19 +43,23 @@ export function buildTrack(scene, theme) {
     quad(P(s0, x1, top), P(s0, x1, bottom), P(s0, x0, bottom), P(s0, x0, top), side); quad(P(s1, x0, top), P(s1, x0, bottom), P(s1, x1, bottom), P(s1, x1, top), side);
   };
   const pattern = PATTERNS[T.motif], floorColor = (s, x) => T.sol[pattern(s + 600, x)];
-  const holes = [...C.gaps, ...C.tiles].sort((a, b) => a.a - b.a), cuts = [BEGIN, ...holes.flatMap(g => [g.a, g.b]), C.END];
+  const holes = [...C.gaps, ...C.tiles, ...C.forks].sort((a, b) => a.a - b.a), cuts = [BEGIN, ...holes.flatMap(g => [g.a, g.b]), C.END];
   for (let i = 0; i < cuts.length; i += 2) slab(cuts[i], cuts[i + 1], -HALF, HALF, 0, -3, floorColor, T.cote, 16);
+  for (const g of C.forks) for (const d of [-1, 1]) { // les deux chemins, avec leur bordure du côté du vide
+    const [x0, x1] = d > 0 ? [1.5, HALF] : [-HALF, -1.5]; slab(g.a, g.b, x0, x1, 0, -3, floorColor, T.cote, 8);
+    slab(g.a, g.b, d > 0 ? .3 : -1.5, d > 0 ? 1.5 : -.3, .9, -3.2, s => T.bord[floor((s + 600) / 4) % 2], T.bord[0]);
+  }
   const open = [...C.gaps, ...C.winds].sort((a, b) => a.a - b.a), edges = [BEGIN, ...open.flatMap(g => [g.a, g.b]), C.END];
   for (let i = 0; i < edges.length; i += 2) for (const d of [-1, 1]) slab(edges[i], edges[i + 1], d > 0 ? HALF : -HALF - 1.2, d > 0 ? HALF + 1.2 : -HALF, .9, -3.2, s => T.bord[floor((s + 600) / 4) % 2], T.bord[0]);
   for (const g of C.gaps) for (const [x, w] of g.bridges || []) slab(g.a, g.b, x - w, x + w, 0, -1.4, s => T.bord[floor(s / 3) % 2], T.cote);
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, floorMat); m.receiveShadow = true; scene.add(m); }
 
   if (T.pilier) { // piliers
-    const spots = []; for (let s = BEGIN + 12; s < C.END; s += 30) if (!gapAt(s)) spots.push(P(s, 0, -48)); const m = new THREE.InstancedMesh(cyl(2.4, 3.4, 90, 8), mat({ color: T.pilier }), spots.length), M = new THREE.Matrix4(); spots.forEach((p, i) => m.setMatrixAt(i, M.makeTranslation(p.x, p.y, p.z))); m.computeBoundingSphere(); scene.add(m);
+    const spots = []; for (let s = BEGIN + 12; s < C.END; s += 30) if (forkAt(s)) spots.push(P(s, -WAY, -48.5), P(s, WAY, -48.5)); else if (!gapAt(s)) spots.push(P(s, 0, -48)); const m = new THREE.InstancedMesh(cyl(2.4, 3.4, 90, 8), mat({ color: T.pilier }), spots.length), M = new THREE.Matrix4(); spots.forEach((p, i) => m.setMatrixAt(i, M.makeTranslation(p.x, p.y, p.z))); m.computeBoundingSphere(); scene.add(m);
   }
 
   // Boosts, tapis roulants, glace, bourrasques
-  const padMap = chevrons(...T.boost || [GOLD, '#ff2e63']), padMat = new THREE.MeshBasicMaterial({ map: padMap }); for (const p of C.pads) scene.add(new THREE.Mesh(strip(p.s - p.l, p.s + p.l, p.x - p.w, p.x + p.w, .08), padMat));
+  const padMap = chevrons(...T.boost || [GOLD, '#ff2e63']), padMat = new THREE.MeshBasicMaterial({ map: padMap }); for (const p of C.pads) scene.add(new THREE.Mesh(strip(p.s - p.l, p.s + p.l, p.x - p.w, p.x + p.w, .12), padMat));
   const good = chevrons('#00b35a', '#8dffb9'), bad = chevrons('#d3143f', '#ff8fa6'), goodMat = mat({ map: good }), badMat = mat({ map: bad }), lw = HALF * 2 / LANES; bad.repeat.y = -1;
   const belts = C.belts.map(b => b.lanes.map((_, i) => { const m = new THREE.Mesh(strip(b.a, b.b, -HALF + i * lw + .15, -HALF + (i + 1) * lw - .15, .05), goodMat); m.receiveShadow = true; scene.add(m); return m; }));
   const iceMat = mat({ map: canvas(256, 256, g => { g.fillStyle = '#8fe3ff'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#d9f7ff'; for (const [x, y, w, h] of [[20, 0, 26, 120], [60, 0, 9, 120], [150, 90, 34, 130], [196, 90, 10, 130], [90, 170, 16, 86]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w - 40, y + h); g.lineTo(x - 40, y + h); g.fill(); } }) });
@@ -111,7 +115,18 @@ export function buildTrack(scene, theme) {
   const pressFace = canvas(256, 160, (g, w, h) => { g.fillStyle = A; g.fillRect(0, 0, w, h); g.fillStyle = WHITE; for (const d of [-1, 1]) { g.beginPath(); g.moveTo(128 + d * 22, 62); g.lineTo(128 + d * 96, 30); g.lineTo(128 + d * 88, 82); g.lineTo(128 + d * 30, 84); g.fill(); } g.fillStyle = INK; for (const d of [-1, 1]) { g.beginPath(); g.arc(128 + d * 50, 66, 11, 0, 7); g.fill(); } g.fillRect(58, 108, 140, 32); g.fillStyle = WHITE; for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(60 + i * 20, 108); g.lineTo(78 + i * 20, 108); g.lineTo(69 + i * 20, 126); g.fill(); } });
   const pressMats = [bMat, bMat, bMat, hazard, mat({ map: pressFace }), mat({ map: pressFace })], markMat = new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: .28, depthWrite: false });
   const presses = C.presses.map(p => { const g = put(new THREE.Group(), p.s, p.x), m = shade(new THREE.Mesh(new THREE.BoxGeometry(9.4, 5, 6.4), pressMats)), rod = new THREE.Mesh(cyl(1, 1, 14, 8), frameMat), mark = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 6.4).rotateX(-PI / 2), markMat); rod.position.y = 9.5; mark.position.y = .09; m.add(rod); g.add(m, mark); scene.add(g); return { p, m }; });
-  for (const s of new Set(C.presses.map(p => p.s))) { const k = new Kit(); k.add(cube, T.cadre, 0, 21, 0, 0, 0, 0, HALF * 2 + 8, 2.4, 3); for (const d of [-1, 1]) k.add(cube, T.cadre, d * (HALF + 3), 9, 0, 0, 0, 0, 2, 26, 3); scene.add(put(k.group(true), s)); }
+  for (const p of C.presses.filter(p => p.way)) { const k = new Kit(); k.add(cube, T.cadre, 0, 21, 0, 0, 0, 0, 20, 2.4, 3); for (const d of [-1, 1]) k.add(cube, T.cadre, d * 9.4, 8, 0, 0, 0, 0, 1.6, 28, 2.4); scene.add(put(k.group(true), p.s, p.x)); }
+  for (const s of new Set(C.presses.filter(p => !p.way).map(p => p.s))) { const k = new Kit(); k.add(cube, T.cadre, 0, 21, 0, 0, 0, 0, HALF * 2 + 8, 2.4, 3); for (const d of [-1, 1]) k.add(cube, T.cadre, d * (HALF + 3), 9, 0, 0, 0, 0, 2, 26, 3); scene.add(put(k.group(true), s)); }
+
+  // Fourche : un panneau à deux flèches juste avant la séparation
+  for (const g of C.forks) {
+    const { cote, noms } = C.def.fourche, names = cote > 0 ? [noms[1], noms[0]] : noms, sign = put(new THREE.Group(), g.a + 3), k = new Kit(); k.add(cyl(.55, .7, 13, 10), T.cadre, 0, 5); k.add(blob, GOLD, 0, 12, 0, 0, 0, 0, 1); sign.add(k.group(true));
+    for (const d of [-1, 1]) { // vu par les coureurs, x > 0 est à gauche
+      const up = d === cote, color = up ? A : B, board = canvas(512, 160, (c, w, h) => { c.fillStyle = color; c.fillRect(0, 0, w, h); c.fillStyle = up ? INK : WHITE; c.font = `italic 800 92px ${FONT}`; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText(names[d > 0 ? 1 : 0], w / 2 + (d > 0 ? 34 : -34), h / 2 + 6, 380); const x = d > 0 ? 44 : w - 44, y = up ? -1 : 1; c.beginPath(); c.moveTo(x, h / 2 + y * 48); c.lineTo(x - 34, h / 2 - y * 14); c.lineTo(x + 34, h / 2 - y * 14); c.fill(); c.fillRect(x - 12, h / 2 - (y > 0 ? 46 : -4), 24, 42); });
+      const face = mat({ map: board }), side = mat({ color }), q = shade(new THREE.Mesh(new THREE.BoxGeometry(12, 3.75, .6), [side, side, side, side, side, face])); q.position.set(d * 6.4, 8.6, 0); q.rotation.y = d * .14; sign.add(q);
+    }
+    scene.add(sign);
+  }
 
   // Trampolines
   const trampolines = C.gaps.filter(g => g.jump).map(z => { const beds = [-11, 0, 11].map(x => { const k = new Kit(); k.add(new THREE.TorusGeometry(4.4, .7, 8, 28), A, 0, .5, 0, 0, PI / 2); k.add(cyl(4.2, 4.2, .3, 28), INK, 0, .4); k.add(cyl(2.2, 2.2, .34, 24), GOLD, 0, .42); k.add(cyl(1.1, 1.1, .38, 20), INK, 0, .44); const g = put(k.group(), z.a - 2.8, x); scene.add(g); return g; }); return { z, beds }; });

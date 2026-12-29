@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { createCharacter } from './personnage.js';
 import { createAnimator, RUN_SPEED } from './mouvements.js';
-import { C, CIRCUITS, choisir, place, frame } from './circuits.js';
+import { C, CIRCUITS, choisir, place, frame, forkAt, cap } from './circuits.js';
 import { buildTrack, put, INK, GOLD } from './parcours.js';
 import { buildWorld } from './mondes.js';
 import { mat, canvas, createInk, FONT } from './style.js';
-import { Race, rnd } from './simulation.js';
+import { Race, SPECIAL, rnd } from './simulation.js';
+import { createSurprises, bombe } from './surprises.js';
+import { son, allumer, regler, mesurer, NOMS } from './sons.js';
 
 const $ = id => document.getElementById(id), MAX = 100;
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -24,12 +26,12 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), labels = new THREE.Scene(), camera = new THREE.PerspectiveCamera(49, 1, 1, 3400), ink = createInk(renderer);
 const hemi = new THREE.HemisphereLight('#fff', '#fff', 1), sun = new THREE.DirectionalLight('#fff', 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .08;
 Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 170 }); scene.add(hemi, sun, sun.target); scene.fog = new THREE.Fog('#fff', 100, 600);
-const v = new THREE.Vector3(), w = new THREE.Vector3();
+const surprises = createSurprises(scene), v = new THREE.Vector3(), w = new THREE.Vector3();
 let world, track, decor; // le circuit affiché
 function loadCourse(id) {
   if (world) { scene.remove(world); world.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (!m?.map?.userData.garder) m?.map?.dispose(); // les matières restent : leurs calculs graphiques resservent au monde suivant
     if (o.isInstancedMesh) o.dispose(); }); }
-  choisir(id); world = new THREE.Group(); scene.add(world); decor = buildWorld(world, id); const t = decor.theme; track = buildTrack(world, t); decor.setLight(light); decor.setChannel(store.get('channel', ''));
+  choisir(id); world = new THREE.Group(); scene.add(world); decor = buildWorld(world, id); const t = decor.theme; track = buildTrack(world, t); surprises.monde(world); surprises.prepare('banane'); surprises.prepare(id === 'volcan' ? 'flaque' : { defile: 'char', avalanche: 'neige', requin: 'requin', fantome: 'fantome', trounoir: 'trou' }[SPECIAL[id]]); decor.setLight(light); decor.setChannel(store.get('channel', ''));
   hemi.color.set(t.ambiance[0]); hemi.groundColor.set(t.ambiance[1]); hemi.intensity = t.ambiance[2]; sun.color.set(t.lumiere[0]); sun.intensity = t.lumiere[1]; scene.fog.color.set(t.brume[0]); scene.fog.near = t.brume[1]; scene.fog.far = t.brume[2]; ink.color.set(t.encre);
   document.documentElement.style.setProperty('--accent', C.def.couleur);
 }
@@ -65,13 +67,18 @@ let light = store.get('leger', false);
 const entrants = new Map(), waiting = new Map(), shades = new Map(); let state = 'salle', countdown = 0, slow = 0, follow = null, wins = store.get('victoires', {});
 const race = new Race({
   anim(r, move) { r.anim?.play(move, 'course'); },
-  hit(r) { place(v, r.s, r.x, r.y + 2.5); for (let i = 0; i < 7; i++) puff(v, i % 2 ? '#fff' : GOLD, 9, .55, .5, 8); },
+  hit(r) { bruit('choc', r); place(v, r.s, r.x, r.y + 2.5); for (let i = 0; i < 7; i++) puff(v, i % 2 ? '#fff' : GOLD, 9, .55, .5, 8); },
   dust(r) { place(v, r.s, r.x, .3); for (let i = 0; i < 4; i++) puff(v, '#ffffff', 4, .55, .45); },
-  fall() {},
-  arrive(r) { if (r.place <= 3) { for (const x of [-15, 15]) confetti(C.LENGTH, x, 6, r.place === 1 ? 90 : 35); } if (r.place === 1) { slow = 1.1; shot('avant', 6); banner(r.name + ' gagne !', 'Qui complète le podium ?', 4); } },
-  event(key, title, text) { banner(title, text, 4.5); },
+  fall(r) { bruit('tombe', r); },
+  son: (name, r) => bruit(name, r),
+  star(r) { if (!follow && !manual) { star = r; starTime = 4.4; cut = true; } }, // la caméra va voir la victime du fantôme
+  warn(key, text) { son('annonce'); banner(text, 'Un événement arrive', 2.3); },
+  arrive(r) { son(r.place === 1 ? 'gagne' : 'arrive'); if (r.place <= 3) { for (const x of [-15, 15]) confetti(C.LENGTH, x, 6, r.place === 1 ? 90 : 35); } if (r.place === 1) { slow = 1.1; shot('avant', 6); banner(r.name + ' gagne !', 'Qui complète le podium ?', 4); } },
+  event(key, title, text) { son(key); if (key === 'eruption' || key === 'avalanche') shake = 1; banner(title, text, 4.5); },
   end(order) { finish(order); },
 });
+// Plus c'est loin de l'action filmée, moins on l'entend.
+function bruit(name, r) { son(name, Math.max(0, 1 - Math.abs(r.s - focus) / 70) * (manual ? .6 : 1)); }
 function spawn(e) {
   const c = createCharacter(e.color), r = race.add({ login: e.login, name: e.name, color: e.color, bot: e.bot, char: c });
   r.anim = createAnimator(c); r.anim.play('tombe', 'attente'); c.setLight(light); r.tag = nameTag(e.name); c.group.scale.setScalar(.8); r.pending = e.pending || 0; scene.add(c.group); labels.add(r.tag); e.runner = r; return r;
@@ -127,7 +134,7 @@ function room() {
   for (const [login, e] of waiting) if (entrants.size < MAX || entrants.has(login)) entrants.set(login, e); waiting.clear();
   while (race.runners.length) unspawn(race.runners[0]);
   const id = gp.list[gp.index]; if (loaded !== id) loadCourse(loaded = id);
-  race.reset(); track.refresh(); state = 'salle'; follow = null; crown.visible = false; slow = 0;
+  race.reset(); track.refresh(); state = 'salle'; follow = star = null; crown.visible = false; slow = 0;
   for (const e of entrants.values()) { e.runner = null; spawn(e); e.pending = 0; }
   $('room').hidden = $('program').hidden = false; for (const k of ['rank', 'progress', 'results', 'banner', 'big', 'title']) $(k).hidden = true; showProgram(); showCount(); cut = snap = true;
 }
@@ -143,7 +150,7 @@ function finish(order) {
   state = 'fin'; follow = null; const first = order[0];
   if (first && !first.bot && order.length > 1) { wins[first.login] = { name: first.name, n: (wins[first.login]?.n || 0) + 1 }; store.set('victoires', wins); }
   if (points && first) { for (const r of order) { const p = gp.players[r.login] ||= { pts: 0, best: 0 }; r.won = pointsFor(r.place); p.name = r.name; p.color = r.color; p.pts += r.won; p.best = Math.max(p.best, r.won); } gp.winners[gp.index] = first.name; saveGrandPrix(); }
-  podium(order); const time = r => r.finish ? r.finish.toFixed(1).replace('.', ',') + ' s' : 'en route';
+  son('podium'); podium(order); const time = r => r.finish ? r.finish.toFixed(1).replace('.', ',') + ' s' : 'en route';
   $('resultTitle').textContent = 'Arrivée'; $('resultList').replaceChildren(...order.slice(0, points ? 8 : 12).map(r => row(r.place, r.name, points ? '+' + r.won : time(r), r.color)));
   const top = points ? standing() : []; $('resultGeneral').hidden = !top.length; $('resultGeneralList').replaceChildren(...top.slice(0, 5).map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color)));
   $('results').hidden = false; $('rank').hidden = $('progress').hidden = $('banner').hidden = true; showCount(); cut = true;
@@ -151,7 +158,7 @@ function finish(order) {
 // Sur le podium sans avoir couru la dernière course : on fait venir son personnage.
 function guest(p) { const r = spawn({ login: p.login, name: p.name, color: p.color }); Object.assign(r, { place: MAX + 1, mode: 'done', spot: { s: C.PODIUM, x: 0 } }); return r; }
 function crownChampion() { // dernier podium, avec le total des points
-  const top = standing(); state = 'sacre'; podium(top.slice(0, 3).map(p => race.runners.find(r => r.login === p.login) || guest(p)));
+  const top = standing(); state = 'sacre'; son('podium'); podium(top.slice(0, 3).map(p => race.runners.find(r => r.login === p.login) || guest(p)));
   $('resultTitle').textContent = 'Classement final'; $('resultList').replaceChildren(...top.slice(0, 12).map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color))); $('resultGeneral').hidden = true; banner(top[0].name + ' remporte le Grand Prix !', top[0].pts + ' points', 60); showCount(); cut = true;
 }
 
@@ -194,23 +201,29 @@ let angle = 'arriere', angleTime = 9, focus = 0, focusX = 0, cut = true; const e
 const PLAN = ['arriere', 'avant', 'arriere', 'cote']; let planIndex = 0;
 function shot(name, time) { angle = name; angleTime = time; cut = true; }
 function moveCamera(dt) {
-  if (state === 'survol') { const u = Math.min(1, flight / FLIGHT), s = C.LENGTH * u * u * (3 - 2 * u); place(eyeTo, s - 34, Math.sin(u * 9) * 20, 25); place(lookTo, s + 34, 0, 2); cut = true; }
+  if (state === 'survol') { const u = Math.min(1, flight / FLIGHT), s = C.LENGTH * u * u * (3 - 2 * u); place(eyeTo, s - 34, Math.sin(u * 9) * 20, 25, true); place(lookTo, s + 34, 0, 2, true); cut = true; }
   else if (state === 'salle' || state === 'compte') {
     const rows = Math.ceil(race.runners.length / 10), back = Math.min(16, rows * 1.6), sway = Math.sin(performance.now() / 4000) * 3;
     if (state === 'salle') { place(eyeTo, 31 + back * .6, sway * .5, 11 + back * .7); place(lookTo, -9 - back, 0, 3.5); } else { place(eyeTo, -34 - rows * 3.4, 0, 17); place(lookTo, 8, 0, 2); }
   } else if (state === 'fin' || state === 'sacre') { const t = Math.sin(performance.now() / 5000) * 8; place(eyeTo, C.PODIUM + 24, t - 3, 11); place(lookTo, C.PODIUM, -4, 6.5); }
   else {
-    const order = race.order, first = order.find(r => !r.place && r.mode !== 'void') || order.find(r => !r.place) || order[0], f = follow && !follow.place ? follow : first; if (!f) return;
+    const order = race.order, first = order.find(r => !r.place && r.mode !== 'void') || order.find(r => !r.place) || order[0], f = follow && !follow.place ? follow : star || first; if (!f) return; if (star && ((starTime -= dt) <= 0 || star.place)) { star = null; cut = true; }
     const k = cut ? 1 : 1 - Math.exp(-dt * 3.2), chase = order.filter(r => !r.place)[4], s = Math.min(f === first && chase ? f.s - Math.min(9, (f.s - chase.s) * .5) : f.s, C.LENGTH + 6); focus += (s - focus) * k; focusX += (f.x * .55 - focusX) * k;
     if ((angleTime -= dt) <= 0) { planIndex = (planIndex + 1) % PLAN.length; const a = PLAN[planIndex]; shot(a, a === 'arriere' ? rnd(9, 13) : 5); }
     const g = angle === 'avant' ? [focus + 27, focusX * .5 - 5, 10, focus - 5, focusX, 2.5] : angle === 'cote' ? [focus + 7, 40, 15, focus - 2, 0, 1] : [focus - 34, focusX * .8, 17, focus + 14, focusX * .7, 3.2];
+    const fork = C.forks.find(g => focus > g.a - 30 && focus < g.b - 4); // à la fourche, on prend de la hauteur pour voir les deux chemins
+    if (fork) { place(eyeTo, focus - 40, focusX * .3, 30, true); place(lookTo, focus + 17, focusX * .4, 2, true); if (angle !== 'arriere') shot('arriere', 4); if (forking !== fork) { forking = fork; cut = angle !== 'arriere'; } return aimCamera(dt); } forking = null;
     const above = angle !== 'cote' && [...C.presses, ...C.hammers].some(o => Math.abs(o.s - g[0]) < 15) ? 29 : 0; // on passe au-dessus des portiques
     place(eyeTo, g[0], g[1], Math.max(g[2], above) + f.y * .4); place(lookTo, g[3], g[4], g[5] + f.y * .7);
   }
+  aimCamera(dt);
+}
+let forking = null, shake = 0, star = null, starTime = 0;
+function aimCamera(dt) {
   if (manual && !snap) return freeCamera(dt);
   const k = cut ? 1 : 1 - Math.exp(-dt * (state === 'course' ? 7 : 2.5)); eye.lerp(eyeTo, k); look.lerp(lookTo, k); cut = false;
   if (manual) return freeCamera(dt);
-  camera.position.copy(eye); camera.lookAt(look);
+  camera.position.copy(eye); if (shake > 0) { shake = Math.max(0, shake - dt * .6); const t = performance.now() / 1000; camera.position.x += Math.sin(t * 47) * shake * .45; camera.position.y += Math.sin(t * 61) * shake * .35; } camera.lookAt(look);
 }
 
 /* ---------- Caméra libre : ZQSD et clic droit ---------- */
@@ -245,7 +258,7 @@ function setManual(on) { manual = on; snap = true; cut = !on; keys.clear(); befo
 /* ---------- Dessin des coureurs ---------- */
 const ballMeshes = [], frustum = new THREE.Frustum(), sphere = new THREE.Sphere(), PM = new THREE.Matrix4();
 const ballMap = canvas(256, 8, g => { for (let i = 0; i < 8; i++) { g.fillStyle = ['#ff2430', '#ffffff', '#1f6bff', '#ffffff'][i % 4]; g.fillRect(i * 32, 0, 33, 8); } });
-const ballGeo = new THREE.SphereGeometry(1, 28, 18).rotateZ(Math.PI / 2), ballMat = mat({ map: ballMap }), ringGeo = new THREE.RingGeometry(.72, 1, 40).rotateX(-Math.PI / 2), ringMat = new THREE.MeshBasicMaterial({ color: '#ff2430' });
+const lavaMat = bombe(); const ballGeo = new THREE.SphereGeometry(1, 28, 18).rotateZ(Math.PI / 2), ballMat = mat({ map: ballMap }), ringGeo = new THREE.RingGeometry(.72, 1, 40).rotateX(-Math.PI / 2), ringMat = new THREE.MeshBasicMaterial({ color: '#ff2430' });
 // Les pseudos ne se recouvrent pas : les plus proches d'abord, les autres montent un peu ou s'effacent.
 function declutter(lead) {
   const up = 1 / Math.tan(camera.fov * Math.PI / 360), used = [], tries = state === 'salle' ? 7 : 3;
@@ -264,7 +277,7 @@ function draw(dt) {
   for (const r of race.runners) {
     const g = r.char.group; place(g.position, r.s, r.x, r.y); const size = .8 * r.scale, flat = Math.min(1, (r.flat || 0) * 3); g.scale.set(size * (1 + flat * .5), size * (1 - flat * .82), size * (1 + flat * .5));
     const turn = r.mode === 'down' || !r.vs && !r.vx ? 0 : Math.atan2(r.vx, Math.max(4, Math.abs(r.vs))) * .8; r.turn = (r.turn || 0) + (turn - (r.turn || 0)) * Math.min(1, dt * 8);
-    g.rotation.y = frame(r.s).th + r.turn; sphere.center.copy(g.position).y += 2.5; sphere.radius = 5 * r.scale;
+    g.rotation.y = frame(r.s).th + (r.vs ? cap(r.s, r.x) : 0) + r.turn; sphere.center.copy(g.position).y += 2.5; sphere.radius = 5 * r.scale;
     const seen = frustum.intersectsSphere(sphere) && g.position.distanceTo(camera.position) < 230; g.visible = seen;
     r.anim.update(r.mode === 'down' ? dt * 1.3 : dt, Math.max(.25, Math.hypot(r.vs, r.vx) / RUN_SPEED / .8 * .72 / r.scale));
     if (seen && r.boost > 0 && r.mode !== 'void') { place(v, r.s - 1.5, r.x + rnd(-.8, .8), r.y + rnd(.6, 3.4)); puff(v, Math.random() < .5 ? GOLD : r.color, 2, .55, .55); }
@@ -273,9 +286,10 @@ function draw(dt) {
   declutter(lead);
   crown.visible = !!lead && state !== 'salle' && state !== 'compte' && lead.char.group.visible && lead.mode !== 'void'; if (crown.visible) { crown.position.copy(lead.tag.position).y += lead.tag.scale.y * .5 + .5 + Math.sin(performance.now() / 250) * .15; crown.rotation.y += dt * 2; }
   // Ballons : ceux de la montée et ceux qui tombent du ciel
-  const list = [...C.hills.flatMap(h => h.balls).map(b => ({ s: b.s, x: b.x, y: b.y + b.r, r: b.r, roll: -b.s / b.r })), ...race.meteors.map(m => ({ s: m.s, x: m.x, y: m.t > 0 ? m.r + m.t * 42 : m.r + Math.sin(Math.min(1, -m.t / .7) * Math.PI) * 3, r: m.r * Math.min(1, (1.2 + m.t) * 3), roll: m.t * 4, mark: m.t > 0 && m.t < 1.6 ? m.r + 1 : 0 }))];
+  const list = [...C.hills.flatMap(h => h.balls).map(b => ({ s: b.s, x: b.x, y: b.y + b.r, r: b.r, roll: -b.s / b.r })), ...race.meteors.map(m => ({ s: m.s, x: m.x, y: m.t > 0 ? m.r + m.t * 42 : m.r + Math.sin(Math.min(1, -m.t / .7) * Math.PI) * 3, r: m.r * Math.min(1, (1.2 + m.t) * 3), roll: m.t * 4, mark: m.t > 0 && m.t < 1.6 ? m.r + 1 : 0, skin: m.skin }))];
+  surprises.dessine(race.props, camera); for (const m of race.meteors) if (m.skin && m.t > 0 && m.t < 1.4) { place(v, m.s, m.x, m.r + m.t * 42 + 2); puff(v, Math.random() < .5 ? '#ff7a1a' : '#4a3038', 3, 1.3, .6); }
   while (ballMeshes.length < list.length) { const b = new THREE.Mesh(ballGeo, ballMat), ring = new THREE.Mesh(ringGeo, ringMat); b.castShadow = true; scene.add(b, ring); ballMeshes.push([b, ring]); }
-  ballMeshes.forEach(([b, ring], i) => { const o = list[i]; b.visible = !!o; ring.visible = !!o?.mark; if (!o) return; put(b, o.s, o.x, o.y); b.rotateX(o.roll); b.scale.setScalar(Math.max(.01, o.r)); if (o.mark) { put(ring, o.s, o.x, .15); ring.scale.setScalar(o.mark); } });
+  ballMeshes.forEach(([b, ring], i) => { const o = list[i]; b.visible = !!o; ring.visible = !!o?.mark; if (!o) return; put(b, o.s, o.x, o.y); b.material = o.skin ? lavaMat : ballMat; b.rotateX(o.roll); b.scale.setScalar(Math.max(.01, o.r)); if (o.mark) { put(ring, o.s, o.x, .15); ring.scale.setScalar(o.mark); } });
 }
 
 /* ---------- Boucle ---------- */
@@ -284,7 +298,7 @@ function tick(dt) { // une avancée du jeu, sans dessin
   if (slow > 0) { slow -= dt; dt *= .3; }
   if (state === 'survol' && (flight += dt) > FLIGHT) countIn();
   if (state === 'compte') {
-    const before = Math.ceil(countdown - .6); countdown -= dt; const n = Math.ceil(countdown - .6); $('big').hidden = false; if (n !== before || !$('big').textContent) $('big').textContent = n > 0 ? n : 'GO !';
+    countdown -= dt; const n = Math.ceil(countdown - .6); $('big').hidden = false; const said = n > 0 ? String(n) : 'GO !'; if ($('big').textContent !== said) { $('big').textContent = said; son(n > 0 ? 'bip' : 'go'); }
     if (countdown <= .6) { state = 'course'; race.start(); $('rank').hidden = $('progress').hidden = false; planIndex = 0; angle = 'arriere'; angleTime = 14; focus = 0; focusX = 0; showCount(); setTimeout(() => { $('big').hidden = true; $('big').textContent = ''; }, 700); }
   }
   for (let left = Math.min(dt, .1); left > 0; left -= 1 / 60) race.update(Math.min(left, 1 / 60));
@@ -319,6 +333,8 @@ $('bots').onclick = () => { for (let i = 0; i < 10; i++) { const n = bot++; join
 const someone = () => { const l = [...entrants.values()].filter(e => e.runner && !e.runner.place); return l[Math.floor(Math.random() * l.length)] || { login: '?', name: 'Quelqu’un' }; };
 $('fakeSub').onclick = () => onSub({ ...someone(), gifts: 0 }); $('fakeGift').onclick = () => onSub({ ...someone(), gifts: 5 }); $('fakeBits').onclick = () => onBits({ ...someone(), bits: 500 });
 $('paid').checked = store.get('boostsPayants', true); $('paid').onchange = () => store.set('boostsPayants', $('paid').checked);
+$('volume').value = store.get('volume', 60); regler($('volume').value / 100); $('volume').oninput = () => { allumer(); regler($('volume').value / 100); store.set('volume', +$('volume').value); }; $('volume').onchange = () => { son('boost'); $('volume').blur(); };
+for (const t of ['pointerdown', 'keydown']) addEventListener(t, allumer);
 $('light').onchange = () => setLight($('light').checked);
 const toggle = () => { const f = document.querySelector('footer'); f.hidden = !f.hidden; $('help').hidden = f.hidden || !manual; }; $('hide').onclick = toggle;
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !/^(INPUT|SELECT)$/.test(e.target.tagName)) toggle(); });
@@ -326,4 +342,4 @@ $('connect').onsubmit = e => { e.preventDefault(); const name = $('channel').val
 $('channel').value = store.get('channel', ''); if ($('channel').value) $('connect').requestSubmit();
 setLight(light, false); if (gp) saveGrandPrix(); else newGrandPrix('complet'); change(room);
 renderer.domElement.addEventListener('webglcontextrestored', () => note('La carte graphique a eu un raté, le jeu a repris'));
-window.course = {info: () => ({ ...renderer.info.render, ...renderer.info.memory }), race, entrants, waiting, onMessage, onSub, chat, tick, render, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id) { newGrandPrix('libre', id); room(); }, COLORS };
+window.course = {sons: { NOMS, mesurer }, info: () => ({ ...renderer.info.render, ...renderer.info.memory }), race, entrants, waiting, onMessage, onSub, chat, tick, render, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id) { newGrandPrix('libre', id); room(); }, COLORS };

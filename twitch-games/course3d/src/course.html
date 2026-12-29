@@ -57,7 +57,8 @@ button.stage{cursor:pointer}button.stage:hover{background:var(--ink2)}button.sta
 #help b{font-weight:700;color:var(--gold)}
 footer{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 18px;background:var(--ink)}
 footer form,footer div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-footer button,input:not([type=checkbox]),select{font:inherit;font-weight:700;color:#fff;border:0;border-radius:0;background:var(--ink2);padding:8px 14px}
+input[type=range]{width:110px;accent-color:var(--gold)}
+footer button,input:not([type=checkbox]):not([type=range]),select{font:inherit;font-weight:700;color:#fff;border:0;border-radius:0;background:var(--ink2);padding:8px 14px}
 input:not([type=checkbox]){width:9em}::placeholder{color:#b9b0e8}footer button{cursor:pointer}footer button:hover:not(:disabled){background:#443a8c}button:disabled,select:disabled{opacity:.45;cursor:default}
 footer button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -98,6 +99,7 @@ details>div{position:absolute;bottom:46px;left:0;width:330px;padding:14px;backgr
   <label><input type="checkbox" id="paid" checked>Subs et bits donnent un boost</label>
   <details><summary>Essayer sans chat</summary><div><button id="bots">Ajouter 10 faux joueurs</button><button id="fakeSub">Simuler un sub</button><button id="fakeBits">Simuler 500 bits</button><button id="fakeGift">Simuler 5 subs offerts</button></div></details>
   <label><input type="checkbox" id="light">Mode léger</label>
+  <label>Son<input type="range" id="volume" min="0" max="100" value="60"></label>
   <button id="hide">Cacher les boutons (H)</button>
   <a href="index.html">Aller au quiz</a>
   <span id="fps"></span>

@@ -18,6 +18,8 @@ const groundMat = rockMaterial(`
     ${MOSS} float path = smoothstep(.56, .7, rv + (rd - .5) * .3); moss *= .55 + 1.1 * smoothstep(.3, .75, texture2D(roche, vWater.xz * .0043).r); diffuseColor.rgb = mix(moss * 1.1, vec3(.075, .058, .046) * (rd * 1.8), path);`, { force: 0, light: LOWLIGHT });
 groundMat.map = groundMat.normalMap = null;
 
+// Le fantôme qui vient chercher un coureur : une grande image toujours tournée vers la caméra.
+export function esprit(scene) { return plants(scene, [{ type: 'fantome', x: 0, y: -999, z: 0, s: 11, sway: .5 }], { map: T.manoirElements, cells: CELLS, cols: 3, rows: 2, glow: 0, light: [1.15, 1.4, 1.32] }); }
 export function manoir(scene) {
   const W = 1300, L = C.LENGTH + 1400, land = new THREE.PlaneGeometry(W, L, 90, 230).rotateX(-PI / 2), p = land.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) + C.LENGTH / 2; p.setXYZ(i, p.getX(i), ground(p.getX(i), z), z); } land.computeVertexNormals();
   const soil = new THREE.Mesh(land, groundMat); scene.add(soil);

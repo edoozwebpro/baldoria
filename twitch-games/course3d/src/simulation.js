@@ -1,11 +1,15 @@
 // Les règles de la course : qui court, saute, tombe, et les événements surprises.
 // Chacun court tout seul ; les réflexes sont tirés au sort à chaque obstacle, les chances sont égales.
-import { C, HALF, LANES, DOOR_COUNT, TILE, TILE_FALL, doorX, gapAt, iceAt, windAt, tileAt, openAt, cellOf, supported, HAMMER, hammerAt, gloveAt, pressAt, gustAt, melanger, animer } from './circuits.js';
+import { C, HALF, LANES, DOOR_COUNT, TILE, TILE_FALL, doorX, gapAt, iceAt, windAt, tileAt, openAt, cellOf, supported, HAMMER, hammerAt, gloveAt, pressAt, gustAt, forkAt, pente, WALL, melanger, animer } from './circuits.js';
 
-const { min, max, abs, sin, cos, hypot, sign } = Math;
+const { min, max, abs, sin, cos, hypot, sign, floor } = Math;
 export const rnd = (a, b) => a + Math.random() * (b - a);
 const chance = p => Math.random() < p, clamp = (v, a, b) => max(a, min(b, v)), pick = l => l[Math.floor(Math.random() * l.length)];
 const G = 38, JUMP = 15, EDGE = HALF - 1.4, BALL = 2.8;
+// Les surprises communes à tous les circuits, celle de chaque circuit, et ce qu'on annonce deux secondes avant.
+const COMMON = ['turbo', 'ballons', 'geant', 'lune', 'vent', 'cadeaux', 'echange', 'bananes'];
+export const SPECIAL = { ville: 'defile', volcan: 'eruption', banquise: 'avalanche', ocean: 'requin', manoir: 'fantome', espace: 'trounoir' };
+const ANNONCES = { turbo: 'Les derniers s’énervent…', ballons: 'Levez la tête…', geant: 'Quelqu’un grandit…', lune: 'Vous vous sentez légers ?', vent: 'Le vent se lève…', cadeaux: 'Un colis arrive…', echange: 'Ça va changer de place…', bananes: 'Quelqu’un a mangé des bananes…', defile: 'Une fanfare approche…', eruption: 'Le volcan gronde…', avalanche: 'La montagne craque…', requin: 'Un aileron au loin…', fantome: 'Quelqu’un vous regarde…', trounoir: 'L’espace se déforme…' };
 export const MAX_BOOST = 10; // secondes de boost offertes par joueur et par course
 
 export class Race {
@@ -13,14 +17,16 @@ export class Race {
 
   reset() {
     this.time = 0; this.running = false; this.finished = 0; this.closing = null; this.nextEvent = rnd(9, 13); this.lastEvent = '';
-    this.fx = { wind: 0, dir: 1, moon: 0 }; this.meteors = []; melanger();
+    this.fx = { wind: 0, dir: 1, moon: 0 }; this.meteors = []; this.props = []; this.coming = null; melanger();
     this.features = [
+      ...C.forks.map(g => this.fork(g)),
       ...C.pads.map(p => ({ s: p.s - p.l, end: p.s, from: 24, plan: r => { if (chance(.3)) r.tx = p.x + rnd(-1, 1); } })),
       ...C.gaps.map(g => g.jump ? this.trampoline(g) : this.gap(g)), ...C.spinners.map(s => this.spinner(s)), ...C.hammers.map(h => this.hammer(h)), ...C.walls.map(w => this.wall(w)),
       ...C.belts.map(b => ({ s: b.a, end: b.b - 6, from: 20, plan: r => this.lane(r, b) })), ...C.hills.map(h => this.hill(h)), ...C.bumpers.map(b => this.bumper(b)), ...C.rollers.map(z => this.roller(z)),
       ...C.gloves.map(g => this.glove(g)), ...C.tiles.map(z => this.tile(z)), ...C.presses.map(p => this.press(p)),
       ...C.winds.map(z => ({ s: z.a, end: z.b, from: 12, plan: r => { r.tx = chance(.86 + r.help * .05) ? rnd(-6, 6) : rnd(12, 15) * (chance(.5) ? 1 : -1); } })),
     ].sort((a, b) => a.s - b.s);
+    for (const f of this.features) f.way ||= 0;
   }
 
   add(info) {
@@ -69,7 +75,7 @@ export class Race {
   spinner(o) {
     const near = (x, s, angle) => { const dx = x - o.x, ds = s - o.s; return hypot(dx, ds) < o.r + .9 ? abs(dx * cos(angle) - ds * sin(angle)) : 99; };
     return {
-      s: o.s - o.r - 1, end: o.s + o.r + 1, from: 14, plan: (r, p) => { p.sharp = .86; r.tx = rnd(-EDGE, EDGE); },
+      way: o.way, s: o.s - o.r - 1, end: o.s + o.r + 1, from: 14, plan: (r, p) => { p.sharp = .86; r.tx = rnd(-EDGE, EDGE); },
       act: (r, p) => {
         const w = o.w * o.dir, d = near(r.x, r.s, o.angle);
         if (d < 1.35 && r.y < 1.9) { const dx = r.x - o.x, ds = r.s - o.s; this.hit(r, clamp(ds * w * .9, -13, 13), clamp(-dx * w * .9, -13, 6) - 2, 10); return; }
@@ -103,7 +109,7 @@ export class Race {
         if (d > 1.5) return;
         const i = clamp(Math.floor((r.x + HALF) / (HALF * 2 / DOOR_COUNT)), 0, DOOR_COUNT - 1), door = w.doors[i];
         if (door.real || r.giant > 0) { door.opening = true; return; }
-        door.shake = 1; door.known = true; r.s = w.s - 1.6; choose(r, p);
+        this.hooks.son('porte', r); door.shake = 1; door.known = true; r.s = w.s - 1.6; choose(r, p);
         if (!this.hit(r, rnd(-3, 3), -8, 7)) r.vs = -5;
       },
     };
@@ -123,11 +129,12 @@ export class Race {
   }
 
   bumper(b) { // champignon : on rebondit dessus sans tomber
+    const out = d => abs(b.x + d * 6) > EDGE || b.way && (b.x + d * 6) * b.way < 3; // pas de place de ce côté
     return {
-      s: b.s - 3, end: b.s + 3, from: 13, plan: (r, p) => { p.sharp = chance(.6); p.side = sign(r.x - b.x) || 1; if (abs(b.x + p.side * 6) > EDGE) p.side *= -1; },
+      way: b.way, s: b.s - 3, end: b.s + 3, from: 13, plan: (r, p) => { p.sharp = chance(.6); p.side = sign(r.x - b.x) || 1; if (out(p.side)) p.side *= -1; },
       act: (r, p) => {
         const dx = r.x - b.x, ds = r.s - b.s, d = hypot(dx, ds) || .01;
-        if (d < b.r + 1.4 && r.y < 3.2) { b.flash = 1; if (r.giant > 0) return; Object.assign(r, { mode: 'air', vy: 9, y: max(r.y, .01), vs: ds / d * 11, vx: dx / d * 13 }); p.sharp = true; p.side = sign(dx) || 1; if (abs(b.x + p.side * 6) > EDGE) p.side *= -1; this.hooks.anim(r, 'vol'); this.hooks.dust(r); return; }
+        if (d < b.r + 1.4 && r.y < 3.2) { b.flash = 1; if (r.giant > 0) return; Object.assign(r, { mode: 'air', vy: 9, y: max(r.y, .01), vs: ds / d * 11, vx: dx / d * 13 }); this.hooks.son('boing', r); p.sharp = true; p.side = sign(dx) || 1; if (out(p.side)) p.side *= -1; this.hooks.anim(r, 'vol'); this.hooks.dust(r); return; }
         if (p.sharp && ds < 1 && abs(dx) < b.r + 2.2) r.tx = b.x + p.side * (b.r + 3.2);
       },
     };
@@ -147,7 +154,7 @@ export class Race {
   }
   glove(g) {
     return {
-      s: g.s - 2, end: g.s + 3, from: 11, plan: (r, p) => { if (chance(.72 + r.help * .08)) r.tx = -g.side * rnd(6, EDGE); },
+      way: g.way, s: g.s - 2, end: g.s + 3, from: 11, plan: (r, p) => { if (chance(.72 + r.help * .08)) r.tx = -g.side * rnd(6, EDGE); },
       act: r => {
         const x = gloveAt(g, this.time); if (abs(r.s - g.s) > 2.9 || r.y > 5.5 || g.side * x > HALF - 1 || g.side * r.x < g.side * x - 3.4) return;
         if (gloveAt(g, this.time + .03) * g.side < x * g.side - .01) this.hit(r, -g.side * 17, -2, 10); else r.limit = min(r.limit, 5);
@@ -170,7 +177,7 @@ export class Race {
   }
   press(q) {
     return {
-      s: q.s - 4, end: q.s + 4, from: 9, plan: (r, p) => { p.sharp = chance(.84 + r.help * .05); },
+      way: q.way, s: q.s - 4, end: q.s + 4, from: 9, plan: (r, p) => { p.sharp = chance(.84 + r.help * .05); },
       act: (r, p) => {
         const d = q.s - r.s; if (abs(r.x - q.x) > 5.4) return;
         const now = pressAt(q, this.time);
@@ -185,29 +192,90 @@ export class Race {
       act: (r, p) => {
         if (r.s < g.a - 3.4 || r.mode !== 'run') return;
         const end = p.ok ? g.b + rnd(3, 9) : g.b - rnd(4, 9), time = (end - r.s) / 25; Object.assign(r, { mode: 'fly', fly: { t: 0, time, from: r.s, to: end, h: 17 }, vs: 25, vx: 0 });
-        g.bounce = 1; this.hooks.anim(r, 'vol'); this.hooks.dust(r);
+        this.hooks.son('ressort', r); g.bounce = 1; this.hooks.anim(r, 'vol'); this.hooks.dust(r);
       },
     };
   }
 
-  /* ---------- Événements surprises ---------- */
+  /* ---------- La fourche : chacun part d'un côté au hasard ---------- */
+  fork(g) {
+    return {
+      s: g.a, end: g.a + 1, from: 42, plan: (r, p) => { p.way = chance(.5) ? 1 : -1; p.x = p.way * rnd(5, 14); },
+      act: (r, p) => { r.tx = p.x; const d = g.a - r.s; if (d > 0 && d < 8 && r.x * p.way < WALL) r.limit = d < 2 ? 1 : 6; },
+    };
+  }
+
+  /* ---------- Événements surprises : une annonce, puis l'événement deux secondes après ---------- */
   event(name) {
-    const alive = this.order.filter(r => !r.place && r.mode !== 'void' && r.mode !== 'fly'); if (!alive.length) return;
-    const lead = alive[0], names = l => l.map(r => r.name).join(', ');
+    if (this.coming) return; const alive = this.alive(), lead = alive[0]; if (!lead) return;
+    const near = (r, m) => C.forks.some(g => r.s > g.a - m && r.s < g.b + 10), special = SPECIAL[C.def.id], keys = COMMON.filter(k => k !== this.lastEvent && this.possible(k, alive));
+    if (special !== this.lastEvent && !near(lead, 70) && lead.s < C.LENGTH - 90) keys.push(special, special, special); // l'événement du circuit revient plus souvent
+    const key = COMMON.includes(name) || name === special ? name : pick(keys); if (!key) return;
+    this.lastEvent = key; this.coming = { key, t: 2 }; this.hooks.warn(key, ANNONCES[key]);
+  }
+  alive() { return this.order.filter(r => !r.place && ['run', 'air', 'down'].includes(r.mode)); }
+  possible(key, alive) { return key === 'echange' ? !!this.pair(alive) : key === 'turbo' ? alive.length > 2 : key !== 'bananes' || alive[0].s < C.LENGTH - 80; }
+  // Échange : deux coureurs qui se suivent de près, jamais dans le dernier tiers.
+  pair(alive) { const l = []; if (alive[0].s < C.LENGTH * .67) for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) { const d = alive[i].s - alive[j].s; if (d > 8 && d < 40) l.push([alive[i], alive[j]]); } return l.length ? pick(l) : null; }
+  clear(s, m = 7) { return ![...C.gaps, ...C.tiles, ...C.forks].some(g => s > g.a - m && s < g.b + m) && ![...C.walls, ...C.presses, ...C.spinners].some(o => abs(o.s - s) < m); }
+  spot(s, step = 1) { for (let i = 0; i < 80; i++) if (this.clear(s + i * step)) return s + i * step; return s; } // l'endroit dégagé le plus proche
+  strike(key) {
+    const alive = this.alive(); if (!alive.length || this.finished) return;
+    const lead = alive[0], last = alive.at(-1), names = l => l.map(r => r.name).join(', '), add = (kind, o) => this.props.push({ kind, t: 0, ...o });
+    const rain = (n, skin) => { for (let i = 0; i < n; i++) { const r = pick(alive), s = r.s + rnd(6, 34); let x = rnd(-EDGE, EDGE); if (forkAt(s) && abs(x) < 5) x = 9 * (sign(x) || 1); this.meteors.push({ s, x, t: 1.5 + i * .24, r: skin ? 2.6 : 3, skin }); } };
     const all = {
       turbo: () => { const l = alive.slice(-Math.ceil(alive.length / 3)); l.forEach(r => this.boost(r, 3)); return ['Turbo des derniers !', 'Le dernier tiers accélère']; },
-      ballons: () => { for (let i = 0; i < 12; i++) { const r = pick(alive); this.meteors.push({ s: r.s + rnd(6, 34), x: rnd(-EDGE, EDGE), t: 1.5 + i * .28, r: 3 }); } return ['Pluie de ballons !', 'Attention à la tête']; },
+      ballons: () => { rain(12); return ['Pluie de ballons !', 'Attention à la tête']; },
       geant: () => { const r = pick(alive); r.giant = 7; return [r.name + ' devient géant !', 'Impossible à faire tomber']; },
       lune: () => { this.fx.moon = 7; return ['Gravité lunaire !', 'Tout le monde flotte']; },
-      echange: () => { const r = pick(alive.slice(1)); [lead.s, r.s, lead.x, r.x] = [r.s, lead.s, r.x, lead.x]; for (const q of [lead, r]) { q.plans.clear(); q.y = max(q.y, 5); q.vy = 6; q.mode = 'air'; q.immune = 2.5; this.hooks.anim(q, 'vol'); this.hooks.hit(q); } return ['Échange de places !', `${lead.name} ⇄ ${r.name}`]; },
-      banane: () => { lead.immune = 0; lead.giant = 0; this.hit(lead, 0, 8, 8); return ['Peau de banane !', lead.name + ' était en tête…']; },
       vent: () => { this.fx.wind = 4; this.fx.dir = chance(.5) ? 1 : -1; for (const r of alive) if (chance(.2)) this.hit(r, this.fx.dir * 10, 4, 9); return ['Bourrasque !', 'Accrochez-vous']; },
       cadeaux: () => { const l = [...alive].sort(() => Math.random() - .5).slice(0, max(1, Math.round(alive.length / 5))); l.forEach(r => this.boost(r, 3.5)); return ['Boosts gratuits !', names(l.slice(0, 4)) + (l.length > 4 ? '…' : '')]; },
+      echange: () => {
+        const two = this.pair(alive); if (!two) return; const [a, b] = two; [a.s, b.s, a.x, b.x] = [b.s, a.s, b.x, a.x];
+        for (const q of two) { q.plans.clear(); Object.assign(q, { y: max(q.y, 5), vy: 6, mode: 'air', immune: 2.5, way: 0 }); this.hooks.anim(q, 'vol'); this.hooks.hit(q); } return ['Échange de places !', `${a.name} ⇄ ${b.name}`];
+      },
+      bananes: () => { for (let i = 0; i < 9; i++) { const s = lead.s + rnd(13, 48), x = rnd(-EDGE, EDGE); if (supported(s, x) && !tileAt(s)) add('banane', { s, x: forkAt(s) && abs(x) < 4 ? 6 : x }); } return ['Peaux de banane !', 'La piste en est couverte']; },
+      defile: () => { const d = chance(.5) ? 1 : -1, s = this.spot(lead.s + 24); for (let i = 0; i < 3; i++) add('char', { s: s + i * 10, x: -d * (33 + i * 11), v: d * 9, n: i }); return ['Le défilé traverse !', 'Laissez passer les chars']; },
+      eruption: () => { rain(17, 'lave'); return ['Éruption !', 'Des bombes de lave tombent du ciel']; },
+      avalanche: () => { for (let i = 0; i < 10; i++) add('neige', { s: lead.s + 42 + i * 5.5, x: rnd(-EDGE + 2, EDGE - 2), y: 0, vy: 0, v: rnd(13, 17), r: rnd(1.9, 3.2) }); return ['Avalanche !', 'Des boules de neige dévalent la piste']; },
+      requin: () => { for (const i of [0, 1]) add('requin', { s: lead.s + 48 + i * 26, x: 0, x0: (i ? -1 : 1) * rnd(3, 9), v: 23 }); return ['Alerte requins !', 'Ils foncent dans le peloton']; },
+      fantome: () => { const l = alive.slice(0, Math.ceil(alive.length / 2)).filter(r => r.giant <= 0 && r.mode !== 'air' && !forkAt(r.s) && r.s > 40); if (!l.length) return; const r = pick(l); this.hooks.star(r); add('fantome', { r, s: r.s, x: r.x, y: 16 }); return ['Le fantôme a choisi…', r.name + ' est emporté en arrière']; },
+      trounoir: () => { add('trou', { s: this.spot(alive[floor(alive.length / 2)].s + 24), x: 0, y: 8 }); return ['Trou noir !', 'Il aspire, puis il recrache']; },
     };
-    let keys = Object.keys(all).filter(k => k !== this.lastEvent && (alive.length > 2 || !['turbo', 'echange'].includes(k)));
-    const key = all[name] ? name : pick(keys); this.lastEvent = key;
-    if (key === 'echange' && alive.length < 2) return;
-    this.hooks.event(key, ...all[key]());
+    let said = all[key](); if (!said) said = all[key = 'cadeaux'](); this.hooks.event(key, ...said); // annoncé, donc il se passe toujours quelque chose
+  }
+  safe(s) { let k = clamp(s, 5, C.LENGTH - 30); for (let i = 0; i < 90 && !this.clear(k, 3); i++) k--; return k; }
+  carry(r, to, time, h, y0 = 0) { to = this.safe(to); r.fly = { t: 0, time, from: r.s, to, h, y0 }; Object.assign(r, { mode: 'fly', vx: 0, vs: 1, way: 0, boost: 0 }); for (const f of r.plans.keys()) if (f.end > to) r.plans.delete(f); this.hooks.anim(r, 'vol'); }
+  updateProps(dt) {
+    const free = this.runners.filter(r => !r.place && (r.mode === 'run' || r.mode === 'air')), last = this.alive().at(-1);
+    for (const p of this.props) {
+      p.t += dt;
+      if (p.kind === 'char') { p.x += p.v * dt; p.gone = abs(p.x) > 62 && p.x * p.v > 0; for (const r of free) if (abs(r.s - p.s) < 4.4 && abs(r.x - p.x) < 4.6 && r.y < 6) this.hit(r, sign(p.v) * 13, -3, 10); }
+      else if (p.kind === 'neige') {
+        p.s -= p.v * dt; if (supported(p.s, p.x)) { p.y = max(0, p.y); if (!p.y) p.vy = 0; } if (p.y || !supported(p.s, p.x)) { p.vy -= G * dt; p.y += p.vy * dt; if (p.y < 0 && p.y > -1 && supported(p.s, p.x)) p.y = p.vy = 0; }
+        p.gone = p.t > 10 || p.y < -40 || !last || p.s < last.s - 25 || p.s < 0; for (const r of free) if (hypot(r.s - p.s, r.x - p.x) < p.r + 1 && r.y < p.r * 2 && abs(p.y) < 3) this.hit(r, sign(r.x - p.x || 1) * 6, -10, 10);
+      } else if (p.kind === 'requin') { p.s -= p.v * dt; p.x = p.x0 + sin(p.t * 1.9) * 5; if (forkAt(p.s) && abs(p.x) < 5) p.x = 5 * sign(p.x0); p.gone = !last || p.s < last.s - 45 || p.s < -40; for (const r of free) if (abs(r.s - p.s) < 4.5 && abs(r.x - p.x) < 3.4 && r.y < 6) this.hit(r, sign(r.x - p.x || 1) * 12, -6, 12); }
+      else if (p.kind === 'banane') { p.gone = p.t > 14; for (const r of free) if (!p.gone && r.y < .6 && hypot(r.s - p.s, r.x - p.x) < 1.7 && this.hit(r, rnd(-4, 4), 9, 9)) p.gone = true; }
+      else if (p.kind === 'flaque') { p.gone = p.t > 3.2; for (const r of free) if (r.y < .5 && hypot(r.s - p.s, r.x - p.x) < 2.7) this.hit(r, rnd(-5, 5), 5, 11); }
+      else if (p.kind === 'fantome') {
+        const r = p.r; if (!p.held) { if (r.place || r.mode === 'void' || p.t > 5) { p.gone = true; continue; } p.s = r.s; p.x = r.x; p.y = max(1, 16 - p.t * 14); if (p.t > 1.05 && r.mode === 'run') { p.held = true; r.immune = 4; this.carry(r, r.s - 26, 2.3, 7); } }
+        else { p.s = r.s; p.x = r.x; if (r.mode === 'fly') { p.y = r.y + 1; p.end = p.t; } else { p.y += dt * 14; p.gone = p.t > p.end + 1.2; } }
+      } else if (p.kind === 'trou') {
+        const on = p.t < 4.2; p.size = min(1, p.t * 1.6) * (on ? 1 : max(0, 1 - (p.t - 4.2) * 2.5)); p.gone = p.t > 4.7; p.in ||= [];
+        if (on) for (const r of free) { const ds = p.s - r.s, d = hypot(ds, r.x); if (abs(ds) > 19 || r.giant > 0 || r.immune > 0) continue; r.s += sign(ds) * dt * (ds > 0 ? 3 : 7); r.x += (r.x > 0 ? -1 : 1) * dt * 7; if (d < 5.5) { p.in.push(r); Object.assign(r, { mode: 'held', a: rnd(0, 6), vs: 0, vx: 0, boost: 0 }); this.hooks.anim(r, 'tombe'); } }
+        for (const r of p.in) { r.a += dt * 7; r.s = p.s + cos(r.a) * 3.4; r.x = sin(r.a) * 3.4; r.y = p.y - 2 + sin(r.a * .7); }
+        if (!on && p.in.length) { for (const r of p.in) { r.immune = 3; r.tx = rnd(-EDGE, EDGE); this.carry(r, p.s + rnd(-20, 26), rnd(1, 1.5), 6, r.y); } p.in = []; }
+      }
+    }
+    this.props = this.props.filter(p => !p.gone);
+  }
+  dodge(r) { // les plus attentifs évitent ce qui arrive
+    for (const p of this.props) {
+      if (!['char', 'neige', 'requin', 'banane'].includes(p.kind)) continue; const d = p.s - r.s; if (d < 2 || d > 13) continue;
+      p.seen ||= new Map(); if (!p.seen.has(r)) p.seen.set(r, chance(p.kind === 'banane' ? .55 : .6)); if (!p.seen.get(r)) continue;
+      if (p.kind === 'char') { if (d > 4.6 && d < 9 && abs(p.x + p.v * .6 - r.x) < 9) r.limit = min(r.limit, 1); }
+      else { const w = p.kind === 'banane' ? 2.4 : 5; if (abs(r.x - p.x) < w) r.tx = abs(p.x) > HALF - 7 ? p.x - sign(p.x) * (w + 1) : p.x + (sign(r.x - p.x) || 1) * (w + 1); }
+    }
   }
 
   /* ---------- Un pas de temps ---------- */
@@ -216,7 +284,9 @@ export class Race {
     if (this.running) {
       this.time += dt; animer(dt);
       this.fx.wind = max(0, this.fx.wind - dt); this.fx.moon = max(0, this.fx.moon - dt);
-      if (lead && !this.finished && lead.s < C.LENGTH - 45 && this.time > this.nextEvent) { this.nextEvent = this.time + rnd(8, 11); this.event(); }
+      if (lead && !this.finished && lead.s < C.LENGTH - 45 && this.time > this.nextEvent) { this.nextEvent = this.time + rnd(10, 13); this.event(); }
+      if (this.coming && (this.coming.t -= dt) <= 0) { const { key } = this.coming; this.coming = null; this.strike(key); }
+      this.updateProps(dt);
       this.updateBalls(dt);
       if (this.closing !== null && (this.closing -= dt) <= 0) this.close();
     } else animer(dt);
@@ -234,16 +304,17 @@ export class Race {
     }
     if (r.place) return this.celebrate(r, dt);
     if (r.delay > 0) { r.delay -= dt; return; }
+    if (r.mode === 'held') return;
     if (r.mode === 'void') {
       r.vy -= G * dt; r.y += r.vy * dt; r.vs *= .97; r.s = clamp(r.s + r.vs * dt, r.gap ? r.gap.a + 1.4 : -99, r.gap ? r.gap.b - 1.4 : 9999); r.x += r.vx * dt;
       if (r.y < -34) {
-        const s = (r.gap ? r.gap.a : r.s) - 13; Object.assign(r, { s, x: rnd(-8, 8), y: 12, vs: 0, vx: 0, vy: 0, mode: 'air', immune: 1.5, help: r.help + 1 });
+        const s = (r.gap ? r.gap.a : r.s) - 13; Object.assign(r, { s, x: forkAt(s) ? (sign(r.x) || 1) * rnd(6, 12) : rnd(-8, 8), way: 0, y: 12, vs: 0, vx: 0, vy: 0, mode: 'air', immune: 1.5, help: r.help + 1 });
         for (const f of r.plans.keys()) if (f.end > s) r.plans.delete(f);
       }
       return;
     }
     if (r.mode === 'fly') {
-      const f = r.fly, u = min(1, (f.t += dt) / f.time); r.s = f.from + (f.to - f.from) * u; r.y = f.h * 4 * u * (1 - u); r.x += (clamp(r.tx, -EDGE, EDGE) - r.x) * min(1, dt);
+      const f = r.fly, u = min(1, (f.t += dt) / f.time); r.s = f.from + (f.to - f.from) * u; r.y = f.h * 4 * u * (1 - u) + (f.y0 || 0) * (1 - u); r.way = 0; r.x += (clamp(r.tx, -EDGE, EDGE) - r.x) * min(1, dt);
       if (u < 1) return; Object.assign(r, { mode: 'air', y: 0, vy: 0, vs: 14 });
     }
     const before = r.s;
@@ -254,15 +325,19 @@ export class Race {
       if ((r.down -= dt) <= 0 && r.y <= 0) { r.mode = 'run'; r.immune = 1.2; this.hooks.anim(r, 'course'); }
     } else {
       for (const f of this.features) {
-        if (r.s < f.s - f.from || r.s > f.end) continue;
+        if (r.s < f.s - f.from || r.s > f.end || f.way && f.way !== r.way) continue;
         let p = r.plans.get(f); if (!p) { r.plans.set(f, p = {}); f.plan(r, p); }
         f.act?.(r, p); if (r.mode === 'down') return;
       }
+      if (this.props.length) this.dodge(r);
+      if (r.way && r.tx * r.way < 4) r.tx = r.way * clamp(abs(r.tx), 4, EDGE); // on reste sur son chemin
       const boosting = r.boost > 0; if (boosting) r.boost -= dt;
       r.wobble += dt;
       let v = (r.base + sin(r.wobble * .7) * .8 + sin(r.wobble * .23) * .8) * (boosting ? 1.55 : 1);
       if (lead && lead !== r) v *= 1 + clamp((lead.s - r.s) / 130, 0, 1) * .13; // les derniers restent dans la course
       const ice = r.y === 0 && iceAt(r.s); if (ice) v *= 1.3;
+      const slope = r.y === 0 ? pente(r.s, r.x) : 0; v *= 1 - clamp(slope, -.5, .5) * .4; const fk = r.way && forkAt(r.s); if (fk && r.way !== fk.haut) v *= fk.vite; // on peine en montée, on file en descente ; le chemin du bas est plus court
+      if (r.mode === 'run') { r.climb = slope > .22 ? .5 : max(0, (r.climb || 0) - dt); if (slope < .02 && r.climb > 0 && r.vs > 9) { r.climb = 0; if (chance(.45) && !gapAt(r.s + 9)) this.jump(r); } } // un petit saut en haut d'une bosse
       v = min(v, r.limit);
       const grip = r.mode === 'air' ? .35 : ice ? .22 : 1;
       if (!(r.mode === 'air' && v < r.vs)) r.vs += clamp(v - r.vs, -45 * dt, 24 * dt) * grip;
@@ -272,10 +347,11 @@ export class Race {
       r.s += (r.vs + belt) * dt; r.x += (r.vx + (this.fx.wind > 0 ? this.fx.dir * 5 : 0) + (gust && r.giant <= 0 ? gustAt(gust, this.time) : 0)) * dt;
       if (r.mode === 'air') { r.vy -= g * dt; r.y += r.vy * dt; }
       else if (this.fx.moon > 0 && chance(dt * 1.6) && !gapAt(r.s + 14) && !gapAt(r.s + 7) && !gapAt(r.s)) this.jump(r);
-      if (r.y === 0) for (const p of C.pads) if (abs(r.s - p.s) < p.l && abs(r.x - p.x) < p.w + .6 && r.boost < 1.2) this.boost(r, 1.6);
+      if (r.y === 0) for (const p of C.pads) if (abs(r.s - p.s) < p.l && abs(r.x - p.x) < p.w + .6 && r.boost < 1.2) { this.boost(r, 1.6); this.hooks.son('boost', r); }
     }
     // Un mur ne se traverse que par une porte ouverte
     for (const w of C.walls) if (before <= w.s && r.s > w.s - .4) { const d = w.doors[clamp(Math.floor((r.x + HALF) / (HALF * 2 / DOOR_COUNT)), 0, DOOR_COUNT - 1)]; if (!d.opening && r.y < 8) { r.s = w.s - 1.6; r.vs = min(0, r.vs); } }
+    const g2 = forkAt(r.s); if (g2) { r.way ||= sign(r.x) || 1; const m = WALL * min(1, (r.s - g2.a) / 5); if (r.x * r.way < m) { r.x = r.way * m; r.vx = r.mode === 'down' ? r.way * abs(r.vx) * .4 : 0; } } else r.way = 0;
     // Les bordures retiennent, sauf si l'on passe par-dessus
     if (r.y < 1 && abs(r.x) > EDGE && abs(r.x) < HALF + 1.5 && !openAt(r.s)) { r.x = sign(r.x) * EDGE; if (r.mode === 'down') r.vx *= -.4; }
     if (r.y <= 0) {
@@ -319,14 +395,14 @@ export class Race {
       if (near(z.a - 40, z.b) && (z.timer -= dt) <= 0) { z.timer = rnd(1.9, 2.7); z.bars.push({ s: z.b, v: 9.5 }); }
       for (const b of z.bars) b.s -= b.v * dt; z.bars = z.bars.filter(b => b.s > z.a - 1);
     }
-    for (const m of this.meteors) { m.t -= dt; if (m.t < 0 && !m.landed) { m.landed = true; for (const r of this.runners) { const d = hypot(r.s - m.s, r.x - m.x); if (d < m.r + 1.3 && r.y < 5) this.hit(r, (r.x - m.x) / (d || 1) * 9, (r.s - m.s) / (d || 1) * 9, 10); } } }
+    for (const m of this.meteors) { m.t -= dt; if (m.t < 0 && !m.landed) { m.landed = true; for (const r of this.runners) { const d = hypot(r.s - m.s, r.x - m.x); if (d < m.r + 1.3 && r.y < 5) this.hit(r, (r.x - m.x) / (d || 1) * 9, (r.s - m.s) / (d || 1) * 9, 10); } this.hooks.son('boum', m); if (m.skin && supported(m.s, m.x)) this.props.push({ kind: 'flaque', t: 0, s: m.s, x: m.x }); } }
     this.meteors = this.meteors.filter(m => m.t > -1.2);
   }
   separate() { // les coureurs se poussent au lieu de se traverser
     const l = this.runners.filter(r => ['run', 'air', 'wait'].includes(r.mode)).sort((a, b) => a.s - b.s);
     for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length && l[j].s - l[i].s < 5; j++) {
       const a = l[i], b = l[j], reach = 1.3 * (a.scale + b.scale), dx = b.x - a.x, ds = b.s - a.s, d = hypot(dx, ds) || .01;
-      if (d > reach || abs(a.y - b.y) > 3.5) continue;
+      if (d > reach || abs(a.y - b.y) > 3.5 || a.way * b.way < 0) continue;
       if (this.running) { if (a.giant > 0 && b.giant <= 0) this.hit(b, sign(dx || 1) * 10, 5, 9); else if (b.giant > 0 && a.giant <= 0) this.hit(a, sign(-dx || 1) * 10, 0, 9); }
       const push = (reach - d) * .25, ux = dx / d, us = ds / d * .4; a.x -= ux * push; b.x += ux * push; a.s -= us * push; b.s += us * push;
       for (const r of [a, b]) if (!openAt(r.s)) r.x = clamp(r.x, -EDGE, EDGE);

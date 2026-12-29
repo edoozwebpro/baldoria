@@ -161,7 +161,7 @@ function next() {
 }
 function podium(order) { race.runners.forEach(r => { if (r.podium) { r.podium = false; Object.assign(r, { s: r.spot.s, x: r.spot.x, y: 0 }); r.anim.play('attente'); } }); order.slice(0, 3).forEach((r, i) => { Object.assign(r, { s: C.PODIUM, x: [0, 6.4, -6.4][i], y: [6, 4, 2.6][i], vs: 0, vx: 0, moving: false, podium: true }); r.anim.play('danse'); }); }
 function finish(order) {
-  state = 'fin'; follow = null; const first = order[0]; bilan.ajouter(race, C.def.nom); showBilan();
+  state = 'fin'; follow = null; $('gifts').textContent = ''; const first = order[0]; bilan.ajouter(race, C.def.nom); showBilan();
   if (first && !first.bot && order.length > 1) { wins[first.login] = { name: first.name, n: (wins[first.login]?.n || 0) + 1 }; store.set('victoires', wins); }
   if (points && first) { for (const r of order) { const p = gp.players[r.login] ||= { pts: 0, best: 0 }; r.won = pointsFor(r.place); p.name = r.name; p.color = r.color; p.pts += r.won; p.best = Math.max(p.best, r.won); } gp.winners[gp.index] = first.name; saveGrandPrix(); }
   son('podium'); podium(order); const time = r => r.finish ? r.finish.toFixed(1).replace('.', ',') + ' s' : 'en route';
@@ -281,7 +281,7 @@ function moveCamera(dt) {
     const g = angle === 'avant' ? [focus + 27, focusX * .5 - 5, 10, focus - 5, focusX, 2.5] : angle === 'cote' ? [focus + 7, 40, 15, focus - 2, 0, 1] : [focus - 34, focusX * .8, 17, focus + 14, focusX * .7, 3.2];
     const fork = C.forks.find(g => focus > g.a - 30 && focus < g.b - 4); // à la fourche, on prend de la hauteur pour voir les deux chemins
     if (fork) { place(eyeTo, focus - 40, focusX * .3, 30, true); place(lookTo, focus + 17, focusX * .4, 2, true); if (angle !== 'arriere') shot('arriere', 4); if (forking !== fork) { forking = fork; cut = angle !== 'arriere'; } return aimCamera(dt); } forking = null;
-    const above = angle !== 'cote' && (decor.theme.piste.habit ? C.hammers : [...C.presses, ...C.hammers]).some(o => Math.abs(o.s - g[0]) < 15) ? 29 : 0; // on passe au-dessus des portiques
+    const pres = o => Math.abs(o.s - g[0]) < 15, above = angle === 'cote' ? 0 : C.hammers.some(pres) ? 29 : C.presses.some(pres) ? (decor.theme.piste.habit ? 24 : 29) : 0; // on passe au-dessus des portiques, ou entre les idoles et la poutre
     place(eyeTo, g[0], g[1], Math.max(g[2], above) + f.y * .4); place(lookTo, g[3], g[4], g[5] + f.y * .7);
   }
   aimCamera(dt);

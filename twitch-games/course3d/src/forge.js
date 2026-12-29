@@ -10,9 +10,7 @@ export const LAVE = new THREE.Color(4, 1, 1); // cette « couleur » devient de 
 /* ---------- Petits bouts de calcul partagés ---------- */
 export const OUTILS = `uniform sampler2D roche, lave;
   vec4 trois(sampler2D t, vec3 p, vec3 n){ return texture2D(t, p.zy) * n.x + texture2D(t, p.xz) * n.y + texture2D(t, p.xy) * n.z; }
-  vec4 doux(sampler2D t, vec3 p, vec3 n){ return texture2D(t, p.zy, 2.) * n.x + texture2D(t, p.xz, 2.) * n.y + texture2D(t, p.xy, 2.) * n.z; }
   vec3 creux(vec3 n, vec3 p, vec2 dh){ vec3 a = dFdx(p), b = dFdy(p), c = cross(b, n), d = cross(n, a); float k = dot(a, c); return normalize(abs(k) * n - sign(k) * (dh.x * c + dh.y * d) + vec3(1e-6)); }
-  vec3 relief(vec3 n, vec3 p, float h){ return creux(n, p, vec2(dFdx(h), dFdy(h))); }
   float hache(vec2 p){ return fract(sin(dot(floor(p * 2. + .5), vec2(12.9898, 78.233))) * 43758.5453); }
   vec3 hexa(vec2 p){ const vec2 r = vec2(1., 1.7320508), h = r * .5; vec2 a = mod(p, r) - h, b = mod(p - h, r) - h, g = dot(a, a) < dot(b, b) ? a : b, q = abs(g); return vec3(.5 - max(dot(q, vec2(.5, .8660254)), q.x), p - g); }`;
 export const FORGE = { roche: { value: T.roche }, lave: { value: T.lave } };
@@ -25,7 +23,10 @@ export function pierre({ etire = [1, 1, 1], taille = .16, bosse = .5, rugueux = 
       float rd = trois(roche, fp, fn).r, rv = trois(roche, fp * .23 + .3, fn).r, toile = trois(reflets, fp * 1.3 + .07 * rd, fn).r;
       float fondu = max(step(1.5, vBraise), smoothstep(1.15, 2.6, vColor.r)), fente = smoothstep(${seuil[0].toFixed(2)}, ${seuil[1].toFixed(2)}, toile) * min(vBraise, 1.);
       diffuseColor.rgb *= (.4 + 1.05 * rd) * (.72 + .55 * rv) * (1. - .8 * smoothstep(.16, .34, toile) * min(vBraise, 1.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1, .03, .02), fondu); ${plus}`,
-    normal: `float pas = length(fwidth(vLoc)); normal = relief(normal, -vViewPosition, (doux(roche, fp, fn).r + .5 * rv) * ${bosse.toFixed(2)} * clamp(1.3 - pas * 3., 0., 1.));`,
+    // le creux est lu à côté (un pixel, ou deux points de la photo si elle est agrandie), et non déduit par blocs de 2 × 2 : pas de petits carrés de près
+    normal: `{ float pas = length(fwidth(vLoc)); bool px = fn.x >= fn.y && fn.x >= fn.z, py = !px && fn.y >= fn.z; vec3 ex = dFdx(fp), ey = dFdy(fp);
+      vec2 q = px ? fp.zy : py ? fp.xz : fp.xy, qx = px ? ex.zy : py ? ex.xz : ex.xy, qy = px ? ey.zy : py ? ey.xz : ey.xy; float cote = float(textureSize(roche, 0).x), kx = max(1., 2.5 / (length(qx) * cote + 1e-6)), ky = max(1., 2.5 / (length(qy) * cote + 1e-6)); vec2 gx = qx * max(kx, 1.6), gy = qy * max(ky, 1.6); float g0 = textureGrad(roche, q, gx, gy).r;
+      vec2 dh = (vec2(textureGrad(roche, q + qx * kx, gx, gy).r, textureGrad(roche, q + qy * ky, gx, gy).r) - g0) / vec2(kx, ky) + .5 * vec2(dFdx(rv), dFdy(rv)); normal = creux(normal, -vViewPosition, dh * ${(bosse * .45).toFixed(3)} * clamp(1.3 - pas * 3., 0., 1.)); }`,
     light: `float pouls = .84 + .16 * sin(time * 1.9 + vWater.x * .4 + vWater.z * .23);
       outgoingLight += vec3(3.3, .92, .12) * fente * pouls;${lueur ? ` outgoingLight += diffuseColor.rgb * vec3(5., 1.35, .22) * ${lueur.toFixed(2)} * exp(-max(vLoc.y, 0.) * 1.5);` : ''}
       if (fondu > 0.) { vec3 chaud = trois(lave, fp * .8 + time * vec3(.012, -.03, .02), fn).rgb; outgoingLight = mix(outgoingLight, (chaud * vec3(2.1, 1.6, .8) + vec3(.55, .13, 0.) + vec3(1.2, .7, .15) * smoothstep(.3, .6, toile)) * pouls, fondu); } ${feu}` });

@@ -79,7 +79,7 @@ export class Race {
       },
       act: (r, p) => {
         const d = g.a - r.s;
-        if (g.bridges) { r.tx = p.x; r.guide = 1; if (p.ok && d > 0 && d < 7 && abs(r.x - p.c) > p.w * .7) r.limit = d < 2 ? 0 : 5; }
+        if (g.bridges) { if (r.guide && d > 8) return; r.tx = p.x; r.guide = 1; if (p.ok && d > 0 && d < 7 && abs(r.x - p.c) > p.w * .7) r.limit = d < 2 ? 0 : 5; }
         else if (d > 0 && d < p.d) { if (p.ok) r.vs = max(r.vs, 13.5); this.jump(r); }
       },
     };
@@ -115,8 +115,8 @@ export class Race {
     return {
       genre: 'portes', s: w.s, end: w.s + 1.5, from: 17, plan: choose,
       act: (r, p) => {
-        r.tx = p.x; r.guide = 1;
-        const d = w.s - r.s; if (d < 0) return;
+        const d = w.s - r.s; if (d > 8 && (r.guide || gapAt(r.s))) return; r.tx = p.x; r.guide = 1; // chaque obstacle son tour : on finit celui d'avant
+        if (d < 0) return;
         const aligned = abs(r.x - doorX(p.door)) < 1.5; if (d < 4 && !aligned) r.limit = d < 2.2 ? 0 : 4;
         if (d > 1.5) return;
         const i = clamp(Math.floor((r.x + HALF) / (HALF * 2 / DOOR_COUNT)), 0, DOOR_COUNT - 1), door = w.doors[i];

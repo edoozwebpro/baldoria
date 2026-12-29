@@ -51,7 +51,7 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 « Commandes du chat pendant la course » coupe tout d'un coup, par exemple si la course fait gagner un vrai lot.
 
 ### Pistes nouvelles, statistiques et entraînement
-- « Piste nouvelle à chaque course » : 200 pistes par circuit, inventées par le programme puis essayées en simulation. Une piste n'est gardée que si personne ne reste bloqué, si la durée est bonne et si les deux chemins se valent. Décocher pour retrouver les six tracés d'origine.
+- « Piste nouvelle à chaque course » : 200 pistes par circuit, inventées par le programme puis essayées en simulation, deux courses chacune. Une piste n'est gardée que si personne ne reste bloqué, si la durée est bonne et si les deux chemins se valent. Décocher pour retrouver les six tracés d'origine.
 - « Statistiques » : ce qui s'est passé dans les dernières courses, et les chutes piège par piège. « Régler la difficulté toute seule » rend les chats un peu plus ou un peu moins prudents devant un piège qui fait trop ou pas assez tomber. Tout reste dans le navigateur, rien n'est envoyé.
 - Les chats cherchent leur chemin en prévoyant où sera chaque obstacle (`cerveau.js`). Leurs réglages (`savoir.js`) viennent d'un entraînement fait à l'avance ; ils n'apprennent pas pendant le live.
 

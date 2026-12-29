@@ -16,8 +16,9 @@ function fourche(id, graine, vite) { // 40 coureurs, seulement de l'entrée à l
 }
 function essayer(id, graine) {
   let v, f; for (let k = 0; k < 4; k++) { f = fourche(id, graine, v); if (f.reste > 2 || !Number.isFinite(f.rapport)) return null; if (Math.abs(f.rapport - 1) < .05) break; v = Math.max(.9, Math.min(1.45, f.vite * (1 + (f.rapport - 1) * 1.1))); if (k === 3) return null; }
-  v = Math.round(f.vite * 100); const r = courir({ id, graine, des: graine }), dur = id === 'espace' ? 14 : 11;
-  return r.fini && r.premier > 85 && r.premier < 145 && r.race.time < 200 && r.chutes < dur && r.race.runners.every(q => Number.isFinite(q.s + q.x + q.y)) ? [graine, v] : null;
+  v = Math.round(f.vite * 100); for (const des of [graine, graine + 70001]) { // deux courses avec un hasard différent
+    const r = courir({ id, graine, des, coureurs: 20 }); if (!(r.fini && r.premier > 85 && r.premier < 140 && r.race.time < 180 && r.chutes < 9.5 && r.race.runners.every(q => Number.isFinite(q.s + q.x + q.y)))) return null; }
+  return [graine, v];
 }
 if (!isMainThread) parentPort.on('message', ({ id, graine }) => parentPort.postMessage({ id, graine, ok: essayer(id, graine) }));
 else {

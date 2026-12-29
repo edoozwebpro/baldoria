@@ -38,7 +38,7 @@ export class Race {
     r.tx = r.x; r.base = rnd(12.2, 12.8); this.runners.push(r); this.hooks.anim(r, 'tombe'); return r;
   }
   neuf(r) { // chacun a son caractère : les mêmes réglages appris, un peu plus prudent ou un peu plus fonceur
-    Object.assign(r, { vu: new Map(), envie: new Map(), savoir: Object.fromEntries(Object.entries(savoir).map(([k, v]) => [k, v * rnd(.94, 1.06)])), ligne: r.x, changer: rnd(3, 8), nav: rnd(0, .2), recharge: rnd(8, 10), prise: 0, tire: 0, bouclier: 0, soutien: 0 });
+    Object.assign(r, { vu: new Map(), envie: new Map(), savoir: Object.fromEntries(Object.entries(savoir).map(([k, v]) => [k, v * rnd(.94, 1.06)])), ligne: r.x, changer: rnd(3, 8), nav: rnd(0, .2), jalon: null, recharge: rnd(8, 10), prise: 0, tire: 0, bouclier: 0, soutien: 0 });
   }
   remove(r) { this.runners.splice(this.runners.indexOf(r), 1); }
 
@@ -239,7 +239,7 @@ export class Race {
   proteger(r) { const etat = this.action(r); if (etat !== 'ok') return { etat }; r.recharge = RECHARGE; r.bouclier = 10; this.actions.bouclier++; this.hooks.son('bulle', r); return { etat }; }
   soutenir(r) { if (!this.running || r.place || r.soutien >= MAX_SOUTIEN) return false; r.soutien += SOUTIEN; this.actions.soutiens++; this.boost(r, SOUTIEN); return true; }
   alive() { return this.order.filter(r => !r.place && ['run', 'air', 'down'].includes(r.mode)); }
-  possible(key, alive) { return key === 'echange' ? !!this.pair(alive) : key === 'turbo' ? alive.length > 2 : key !== 'bananes' || alive[0].s < C.LENGTH - 80; }
+  possible(key, alive) { return !alive.length ? false : key === 'echange' ? !!this.pair(alive) : key === 'turbo' ? alive.length > 2 : key !== 'bananes' || alive[0].s < C.LENGTH - 80; }
   // Échange : deux coureurs qui se suivent de près, jamais dans le dernier tiers.
   pair(alive) { const l = []; if (alive[0].s < C.LENGTH * .67) for (let i = 0; i < alive.length; i++) for (let j = i + 1; j < alive.length; j++) { const d = alive[i].s - alive[j].s; if (d > 8 && d < 40) l.push([alive[i], alive[j]]); } return l.length ? pick(l) : null; }
   clear(s, m = 7) { return ![...C.gaps, ...C.tiles, ...C.forks].some(g => s > g.a - m && s < g.b + m) && ![...C.walls, ...C.presses, ...C.spinners].some(o => abs(o.s - s) < m); }
@@ -309,7 +309,7 @@ export class Race {
       this.time += dt; animer(dt);
       this.fx.wind = max(0, this.fx.wind - dt); this.fx.moon = max(0, this.fx.moon - dt);
       if (this.vote && lead) { if (lead.s > C.LENGTH - 45 || this.finished) { this.vote = null; this.hooks.vote('annule'); } else this.suivreVote(dt, lead); }
-      if (lead && !this.finished && lead.s < C.LENGTH - 45 && this.time > this.nextEvent) {
+      if (lead && !this.finished && lead.s < C.LENGTH - 45 && this.time > this.nextEvent && this.alive().length) { // (tous en l'air ou dans le vide : on attend)
         if (this.interactif && !this.vote && this.auTour === 'vote' && lead.s < C.LENGTH - 45 - 14 * (VOTE + RETARD + 3)) { this.ouvrirVote(this.alive()); this.auTour = 'hasard'; this.nextEvent = this.time + rnd(9, 11); }
         else if (this.vote) { if (this.auTour === 'hasard') { this.event(); this.auTour = 'vote'; } this.nextEvent = this.time + 2; } // une surprise pendant le vote, puis on attend le résultat
         else { this.nextEvent = this.time + rnd(10, 13); this.event(); this.auTour = 'vote'; }
@@ -346,6 +346,8 @@ export class Race {
       const f = r.fly, u = min(1, (f.t += dt) / f.time); r.s = f.from + (f.to - f.from) * u; r.y = f.h * 4 * u * (1 - u) + (f.y0 || 0) * (1 - u); r.way = 0; r.x += (clamp(r.tx, -EDGE, EDGE) - r.x) * min(1, dt);
       if (u < 1) return; Object.assign(r, { mode: 'air', y: 0, vy: 0, vs: 14 });
     }
+    // Personne ne reste coincé en direct : après 15 s sans avancer, une envolée le dépose un peu plus loin.
+    if (!r.jalon || Math.abs(r.s - r.jalon.s) > 14) r.jalon = { s: r.s, t: this.time }; else if (this.time - r.jalon.t > 15) { r.jalon = null; return this.carry(r, r.s + 34, 1.6, 9, r.y); }
     const before = r.s;
     if (r.mode === 'down') {
       if (r.y > 0) { r.vy -= g * dt; } else { r.vs *= 1 - min(1, 5 * dt); r.vx *= 1 - min(1, 5 * dt); }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HALF, HAMMER, TILE, gapAt } from './circuits.js';
 import { water, canvas, FONT, rock, cyl, rnd } from './style.js';
-import { PANO_GLSL } from './nature.js';
+import { panorama, PANO_GLSL } from './nature.js';
 import { THEMES } from './mondes.js';
 import { pierre, OUTILS, FORGE, LAVE, Forge, foyer, bloc, colonne, tronc, tailler, facettes } from './forge.js';
 

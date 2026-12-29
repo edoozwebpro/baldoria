@@ -35,14 +35,14 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 
   | Circuit | Piste | Ce qui tourne | Ce qui se balance | Ce qui écrase | Ce qui fait rebondir |
   | --- | --- | --- | --- | --- | --- |
-  | Minou-Ville | rue de fête foraine, confettis et marelles | sucres d'orge | maillets | boîtes de pop-corn | cupcakes |
+  | Minou-Ville | rue de fête foraine, confettis et marelles | sucres d'orge | maillets | — | cupcakes |
   | Volcan Griffu | dalles de basalte et lave | troncs brûlés | rochers | idoles de pierre | bulles de lave |
-  | Banquise Polaire | plaques de glace et neige | poissons congelés | bonshommes de neige | glaçons | manchots |
-  | Grand Bleu | cité engloutie et mosaïque | pieuvres | ancres | coffres au trésor | poissons-globes |
+  | Banquise Polaire | plaques de glace et neige | poissons congelés | bonshommes de neige | — | manchots |
+  | Grand Bleu | cité engloutie et mosaïque | pieuvres | — | coffres au trésor | poissons-globes |
   | Manoir Hanté | damier de marbre et tapis rouge | os | citrouilles | pianos hantés | chaudrons |
-  | Station Croquette | coque de vaisseau et néons | lasers | boulets aimantés | robots | bumpers de flipper |
+  | Station Croquette | coque de vaisseau et néons | lasers | — | robots | bumpers de flipper |
 
-  Une piste n'utilise pas forcément tous les obstacles de son circuit.
+  « — » : ce circuit n'a pas cet obstacle. Son apparence est déjà dessinée (pop-corn, glaçon, ancre, boulet), au cas où on l'ajouterait.
 - Caméra automatique : elle filme la course comme à la télé. Elle repère ce qui se passe (chocs, chutes à plusieurs, `!grab`, événements, duels, dépassements, arrivée) et devine souvent un choc une ou deux secondes avant, pour être déjà en place. Entre deux actions, elle varie les plans et montre aussi ceux qu'on voit peu. Un court ralenti souligne les gros moments, et une bande commente ce qu'on voit (case « Commentaires de la caméra » pour l'enlever).
 - Clique sur un nom du classement pour suivre ce joueur, reclique pour revenir à la réalisation.
 - Quand quelqu'un offre un sub ou des bits, son chat passe à l'écran.

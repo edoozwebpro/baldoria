@@ -81,6 +81,8 @@ const MOTS = {
   barres: ['se fait rouler dessus', 'n’a pas sauté à temps'], moulins: ['se fait faucher', 'prend la barre dans les pattes'], dalles: ['passe à travers les dalles', 'n’a plus de sol sous les pattes'], vent: ['s’envole avec le vent'], montee: ['se fait renverser par un ballon', 'fait du bowling, côté quille'],
   requin: ['se fait croquer'], char: ['se fait rouler dessus par un char'], neige: ['devient un bonhomme de neige'], banane: ['glisse sur une peau de banane'], flaque: ['a chaud aux pattes'], boule: ['prend une boule sur la tête'], autre: ['mord la poussière'],
 };
+const MOTS_VOLCAN = { montee: ['se fait renverser par un rocher', 'fait du bowling, côté quille'], marteaux: ['n’a pas vu le rocher', 'prend le rocher de plein fouet', 'part en vol plané'], moulins: ['se fait faucher', 'prend le tronc dans les pattes'], presses: ['finit en crêpe', 'est tout plat', 'passe sous l’idole'] }; // là-bas, les obstacles ont une autre tête
+const phrase = g => pick((C.def?.id === 'volcan' && MOTS_VOLCAN[g]) || MOTS[g]);
 
 export function creerRealisateur({ camera, commente = () => {}, ralenti = () => {} }) {
   const oeil = new THREE.Vector3(), regard = new THREE.Vector3(), c = { s: 0, x: 0, y: 0, v: 0, leve: 0, k: 1, t: 0, n: 0, o: { a: 0, b: 0 } };
@@ -133,11 +135,11 @@ export function creerRealisateur({ camera, commente = () => {}, ralenti = () => 
   function arrive(r, g, vide) {
     recents.push({ r, t: temps, s: r.s }); while (recents[0]?.t < temps - 1.6) recents.shift(); const pres = recents.filter(q => abs(q.s - r.s) < 22), a = action;
     if (voit(r)) { // on l'a en direct : on commente, et si c'est gros on ralentit
-      const gros = pres.length >= 3 || r === race.rangs?.[0] || a?.sujets.includes(r) && a.score > 6; if (pres.length >= 3) dire(`${pres.length} chats au tapis !`); else dire(nom(r), ' ' + pick(MOTS[g]));
+      const gros = pres.length >= 3 || r === race.rangs?.[0] || a?.sujets.includes(r) && a.score > 6; if (pres.length >= 3) dire(`${pres.length} chats au tapis !`); else dire(nom(r), ' ' + phrase(g));
       if (gros && temps - dernierRalenti > 15) { dernierRalenti = temps; ralenti(.75); } if (a && fin - temps < 1.5) fin = temps + 1.5; return;
     }
     if (pres.length >= 3) proposer({ cle: 'groupe', type: 'groupe', sujets: pres.map(q => q.r), score: 5 + pres.length * .5, dure: 2.8, plans: ['prochehaut', 'proche', 'prochedos'], jusque: temps + .5 });
-    else proposer({ cle: r, type: vide ? 'vide' : 'choc', sujets: [r], score: enjeu(r) - (r === race.rangs?.[0] ? .3 : 1.6), dure: vide ? 2.2 : 2.6, plans: vide ? ['vide', 'prochehaut'] : ['proche', 'prochedos', 'prochehaut'], jusque: temps + .35, mots: [nom(r), ' ' + pick(MOTS[g])] });
+    else proposer({ cle: r, type: vide ? 'vide' : 'choc', sujets: [r], score: enjeu(r) - (r === race.rangs?.[0] ? .3 : 1.6), dure: vide ? 2.2 : 2.6, plans: vide ? ['vide', 'prochehaut'] : ['proche', 'prochedos', 'prochehaut'], jusque: temps + .35, mots: [nom(r), ' ' + phrase(g)] });
   }
   const vedette = (r, mots) => { if (race && vivant(r)) proposer({ type: 'vedette', sujets: [r], score: 9.4, dure: 4.2, plans: VEDETTE, jusque: temps + 12, mots }); }; // un cadeau du chat : son chat passe à l'écran
 

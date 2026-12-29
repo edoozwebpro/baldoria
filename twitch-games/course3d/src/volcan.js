@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { C, HALF, BEGIN, place, frame } from './circuits.js';
 import { eau, rnd, pick } from './style.js';
-import { rockery, rockMaterial, settle, plants, flows } from './nature.js';
+import { rockery, rockMaterial, settle, plants, flows, mist } from './nature.js';
 import { T } from './images.js';
 import CELLS from '../images/volcan.json';
 
@@ -69,21 +69,6 @@ export function volcan(scene) {
 
   // Fumées
   const smokes = []; falls.forEach(([x, z, r, , d], i) => { if (i % 2 === 0) smokes.push([x + d * r * 1.7, LAVA - 1, z, rnd(16, 26), .55]); }); for (let i = 0; i < 24; i++) { const z = -40 + i * (C.LENGTH + 260) / 24; smokes.push([middle(z) + beside(i) * rnd(95, 260), LAVA - 2, z, rnd(55, 105), .85]); }
-  const sg = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1, 1, 8).translate(0, .5, 0); sg.index = quad.index; sg.setAttribute('position', quad.attributes.position); sg.setAttribute('uv', quad.attributes.uv); sg.instanceCount = smokes.length;
-  sg.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array(smokes.flatMap(s => s.slice(0, 4))), 4)); sg.setAttribute('force', new THREE.InstancedBufferAttribute(new Float32Array(smokes.map(s => s[4])), 1));
-  const smoke = new THREE.Mesh(sg, new THREE.ShaderMaterial({ fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...uniforms(), map: { value: T.fumee } },
-    vertexShader: `attribute vec4 at; attribute float force; uniform float time; varying vec2 vUv; varying float a, seed;
-      #include <fog_pars_vertex>
-      void main(){ vec3 to = normalize(cameraPosition - at.xyz), side = normalize(cross(vec3(0., 1., 0.), to)); float h = uv.y; seed = at.x * .37 + at.z * .13; vec3 p = at.xyz + side * at.w * (position.x * (mod(floor(at.z), 2.) * 2. - 1.) + h * h * .12 * sin(time * .35 + seed)) + vec3(0., h * at.w * (1.15 + .04 * sin(time * .5 + seed)), 0.);
-        vUv = uv; a = force * smoothstep(8., 40., distance(cameraPosition, at.xyz)); vec4 mvPosition = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }`,
-    fragmentShader: `uniform sampler2D map, roche; uniform float time; varying vec2 vUv; varying float a, seed;
-      #include <common>
-      #include <fog_pars_fragment>
-      void main(){ vec2 n = vec2(texture2D(roche, vUv * .12 + vec2(seed, -time * .012)).r, texture2D(roche, vUv.yx * .13 + vec2(-time * .014, seed)).r) - .5; vec4 k = texture2D(map, vUv + n * .07 * vUv.y); if (k.a < .01) discard;
-        gl_FragColor = vec4(k.rgb * vec3(1.15, .95, .95) + vec3(.12, .03, .03), k.a * a);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, .45 * smoothstep(fogNear, fogFar, vFogDepth));
-      }` })); smoke.frustumCulled = false; smoke.renderOrder = 2; scene.add(smoke);
+  const smoke = mist(scene, smokes);
   return { setLight(on) { green.geometry.instanceCount = Math.floor(all * (on ? .6 : 1)); smoke.visible = !on; }, update() {} };
 }

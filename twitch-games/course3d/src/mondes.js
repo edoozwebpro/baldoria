@@ -4,6 +4,7 @@ import { C, HALF, BEGIN, place, frame } from './circuits.js';
 import { recif, lagon } from './recif.js';
 import { volcan } from './volcan.js';
 import { banquise } from './banquise.js';
+import { manoir } from './manoir.js';
 import { horizon } from './nature.js';
 import { eau, mat, realiste, solidMat, glowMat, Kit, scatter, canvas, cyl, cone, box, ball, blob, dome, rock, rnd, pick, graine } from './style.js';
 import { buildVille } from './ville.js';
@@ -29,8 +30,8 @@ export const THEMES = {
     piste: { sol: ['#f3dcb4', '#d9b98a'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#c9a877', pilier: '#7fb9b6', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#ff8a2e', '#ffa14f'], boost: ['#ff6a1f', '#ffffff'] }, build: recif, flocons: ['#e9fbff', .35, .16],
   },
   manoir: {
-    ciel: ['#0d0626', '#2a0f5c', '#5a1f9c', '#7bd63a'], soleil: [.3, .3, 1, '#fffbd6', 4.5], etoiles: .6, lumiere: ['#e4dcff', 2.1], ambiance: ['#a68bff', '#4a7f3a', 1.5], brume: ['#4d2a94', 110, 560], encre: '#0b0420',
-    piste: { sol: ['#b9a4ee', '#a48bdf'], motif: 'planches', bord: ['#8dff2f', '#2a1060'], cote: '#3c1a80', pilier: '#2a1060', obstacles: ['#ff7a00', '#8dff2f'], cadre: '#210b52', dalles: ['#8dff2f', '#6fe014'] }, build: manoir, flocons: ['#b8ff6a', .8, .5],
+    reel: true, reflets: ['#ff9a4a', .28], lointain: { image: 'manoirLointain', fois: 5, decale: .7, bas: -22, taille: 31, fondu: .22, haut: '#1a0b33' }, lumiere: ['#fff1e2', 2.7], ambiance: ['#e9dff2', '#6fa088', 2.1], brume: ['#214f45', 50, 520], encre: '#0b0420',
+    piste: { sol: ['#e9d3c0', '#bd9f8b'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#5a4a4c', pilier: '#6d7274', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#8a5be0', '#a67cf0'], boost: ['#ff5a1f', '#fff0d8'] }, build: manoir, flocons: ['#c8ff7a', .8, .4],
   },
   espace: {
     ciel: ['#05020f', '#0d0730', '#2a0f66', '#0d0730'], etoiles: 2, soleil: [-.7, .45, 1, '#ffffff', 1.1], lumiere: ['#ffffff', 2.6], ambiance: ['#8fa0ff', '#ff4fc3', 1.35], brume: ['#0d0730', 400, 1600], encre: '#070214',
@@ -74,25 +75,6 @@ function sprinkle(n, d0, d1, make, z0 = BEGIN - 60, z1 = C.END + 120) { const l 
 const plain = (scene, material, y = G) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4200, 4200).rotateX(-PI / 2), material); m.position.set(0, y, C.LENGTH / 2); scene.add(m); return m; };
 const mover = (scene, n, make) => Array.from({ length: n }, (_, i) => { const g = make(i); scene.add(g); return g; });
 const beside = i => (i % 2 ? 1 : -1);
-
-/* ---------- Manoir hanté ---------- */
-function manoir(scene) {
-  plain(scene, mat({ color: '#2f7a3f' }));
-  const hill = new Kit(); for (let i = 0; i < 54; i++) hill.add(blob, pick(['#2a6b3a', '#1f5a3a', '#37873f']), beside(i) * rnd(110, 420), G - 6, i * (C.END + 400) / 54 - 150, 0, 0, 0, rnd(50, 110), rnd(16, 46), rnd(45, 90)); scene.add(hill.group());
-  const tree = new Kit(), grow = (x, y, a, l, r, n) => { const ex = x + sin(a) * l, ey = y + cos(a) * l; tree.add(cyl(r * .6, r, l * 1.08, 6), '#3a1a5e', (x + ex) / 2, (y + ey) / 2, n * .4, 0, 0, -a); if (n) for (const d of [-1, 1]) grow(ex, ey, a + d * rnd(.4, .95), l * .68, r * .6, n - 1); }; grow(0, 0, .08, 11, 1.7, 4); scatter(scene, tree.bake(), sprinkle(150, 10, 170, () => ({ s: rnd(1, 2.4) })));
-  const tomb = new Kit(); tomb.add(box, '#9fb0d8', 0, 1.6, 0, 0, 0, 0, 2.6, 3.2, .7); tomb.add(cyl(1.3, 1.3, .7, 16), '#9fb0d8', 0, 3.2, 0, 0, PI / 2); tomb.add(box, '#5a6ba0', 0, 2.8, .4, 0, 0, 0, .4, 1.7, .1); tomb.add(box, '#5a6ba0', 0, 3.1, .4, 0, 0, 0, 1.2, .4, .1); tomb.add(box, '#4f9a4a', 0, .2, 2, 0, 0, 0, 3, .6, 4); scatter(scene, tomb.bake(), sprinkle(240, 5, 120, () => ({ s: rnd(1.2, 2), roll: rnd(-.14, .14) })));
-  const pumpkin = new Kit(); for (let i = 0; i < 7; i++) pumpkin.add(blob, i % 2 ? '#ff7a00' : '#ff9a1f', sin(i * .9) * 1.1, 1.5, cos(i * .9) * 1.1, 0, 0, 0, 1.3, 1.6, 1.3); pumpkin.add(cyl(.25, .4, 1.2, 6), '#2f9a3f', 0, 3.3, 0, 0, 0, .2); for (const d of [-1, 1]) pumpkin.add(cone(.55, .8, 3), '#fff25c', d * .85, 1.9, 2.2, 0, 0, 0, 1, 1, .5, true); pumpkin.add(box, '#fff25c', 0, .95, 2.35, 0, 0, 0, 2, .4, .4, true); const [ps, pg] = pumpkin.bake();
-  scatter(scene, [ps, pg], sprinkle(120, 5, 90, () => ({ s: rnd(1.4, 3.2), r: rnd(-.7, .7) + PI }))); const edge = []; for (let s = -30; s < C.END; s += 26) for (const d of [-1, 1]) if (!C.winds.some(z => s > z.a - 4 && s < z.b + 4) && !C.gloves.some(g => abs(g.s - s) < 6)) { place(V, s, d * (HALF + 4.4), -1.4); edge.push({ x: V.x, y: V.y, z: V.z, r: frame(s).th + PI + d * .5, s: 1.15 }); }
-  scatter(scene, [ps, pg], edge); const shelf = new Kit(); shelf.add(box, '#3c1a80', 0, -.4, 0, 0, 0, 0, 6, .8, 5); shelf.add(box, '#2a1060', 0, -3, 0, 0, 0, 0, 1, 5, 1); scatter(scene, shelf.bake(), edge.map(o => ({ ...o, s: 1 })));
-  const tower = i => { const k = new Kit(), w = ['#6a4fb0', '#7f62c9', '#54409c'][i % 3], roof = ['#ff2e93', '#1fb5a0', '#3a14a0'][i % 3]; let y = 0, x = 0; for (let j = 0; j < 4; j++) { const h = 20, s = 15 - j * 2.2; k.add(box, w, x, y + h / 2, 0, 0, 0, (j % 2 ? -1 : 1) * .05, s, h, s); k.add(box, '#2a1060', x, y + h, 0, 0, 0, 0, s + 2.4, 1.6, s + 2.4); for (const d of [-1, 1]) for (const q of [-1, 1]) { k.add(box, '#2a1060', x + q * s * .24, y + 11, d * s * .5, 0, 0, 0, 3.6, 7.6, .6); k.add(box, '#c8ff3d', x + q * s * .24, y + 11, d * (s * .5 + .3), 0, 0, 0, 2.5, 6.4, .5, true); k.add(box, '#2a1060', d * (s * .5) + x, y + 11, q * s * .24, 0, 0, 0, .6, 7.6, 3.6); k.add(box, '#c8ff3d', d * (s * .5 + .3) + x, y + 11, q * s * .24, 0, 0, 0, .5, 6.4, 2.5, true); } y += h; x += (j % 2 ? -1 : 1) * 1.4; } k.add(cone(10.5, 24, 4), roof, x, y + 12, 0, PI / 4, 0, .07); k.add(cone(3.6, 11, 4), roof, x + 6, y - 10, 0, PI / 4, 0, -.15); return k.bake(); };
-  for (let i = 0; i < 3; i++) scatter(scene, tower(i), sprinkle(9, 30, 62, () => ({ s: rnd(.8, 1.15), r: rnd(-.3, .3) }), 20 + i * 40, C.END));
-  const ghost = () => { const k = new Kit(); k.add(new THREE.SphereGeometry(1, 16, 8, 0, PI * 2, 0, PI / 2), '#f4f0ff', 0, 2, 0, 0, 0, 0, 2.6, 3, 2.6); k.add(cyl(2.6, 3.1, 4, 16), '#f4f0ff', 0, 0); for (let i = 0; i < 7; i++) k.add(cone(1.25, 2.2, 6), '#f4f0ff', sin(i * .9) * 2.1, -2.8, cos(i * .9) * 2.1, 0, PI); for (const d of [-1, 1]) { k.add(blob, '#170b33', d * .95, 2.6, 2.3, 0, 0, 0, .5, .8, .4); k.add(blob, '#f4f0ff', d * 3, .8, .8, 0, 0, d * .6, 1, .6, .6); } k.add(blob, '#170b33', 0, .9, 2.7, 0, 0, 0, .55, .8, .4); return k.group(); };
-  const ghosts = mover(scene, 22, ghost), bat = new THREE.BufferGeometry(); bat.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .8, 3, .7, 0, 0, 0, -.6, 0, 0, .8, 0, 0, -.6, -3, .7, 0], 3)); bat.computeVertexNormals(); const nb = 60, bats = new THREE.InstancedMesh(bat, basic({ color: '#12062e', side: THREE.DoubleSide }), nb), O = new THREE.Object3D(); bats.frustumCulled = false; scene.add(bats);
-  return { update(t) {
-    ghosts.forEach((g, i) => { const s = 20 + i * C.LENGTH / 22 + sin(t * .3 + i) * 10; place(g.position, s, beside(i) * (HALF + 13 + i % 3 * 6), 6 + i % 4 * 2 + sin(t * 1.3 + i) * 2); g.rotation.set(.1, PI + frame(s).th + beside(i) * .5 + sin(t * .7 + i) * .3, sin(t + i) * .1); g.scale.setScalar(1.25); });
-    for (let i = 0; i < nb; i++) { const s = floor(i / 6) * C.LENGTH / 10 + 40, a = t * .7 + i * 1.05, r = 26 + i % 6 * 7; place(O.position, s, sin(a) * r, 26 + i % 5 * 4 + sin(t * 3 + i) * 2); O.position.z += cos(a) * r; O.rotation.set(0, a + PI / 2, 0); O.scale.set(1, .4 + sin(t * 14 + i) * 2.4, 1); O.updateMatrix(); bats.setMatrixAt(i, O.matrix); } bats.instanceMatrix.needsUpdate = true;
-  } };
-}
 
 /* ---------- Espace ---------- */
 function espace(scene) {

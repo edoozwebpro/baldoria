@@ -26,11 +26,14 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 - `online.js` : questions chargées en direct depuis [QuizzAPI](https://quizzapi.fr) à l'ouverture de la salle d'attente. Sans connexion, le jeu utilise ses propres questions.
 
 ## La course 3D
-`course.html`, à ouvrir par double-clic. Les viewers écrivent `!play`, `!play 5` ou `!play jaune` (100 coureurs au maximum), puis tout se joue seul en une minute environ.
+`course.html`, à ouvrir par double-clic. Les viewers écrivent `!play`, `!play 5` ou `!play jaune` (100 coureurs au maximum), puis tout se joue seul en deux minutes environ.
+- Six circuits : Minou-Ville, Volcan Griffu, Banquise Polaire, Grand Bleu, Manoir Hanté, Station Croquette.
+- Trois formats : Grand Prix de 6 courses, Grand Prix de 3 courses au hasard, ou une seule course au choix. Points par place : 25, 22, 20, 18, 16, 15… puis 1 pour tous les autres. Un Grand Prix en cours est repris si la page est rouverte.
+- Caméra : automatique, ou libre avec la touche C. En libre : ZQSD pour bouger, clic droit pour tourner, A et E pour descendre et monter, Maj pour aller plus vite, R pour revenir sur la course.
 - Événements surprises toutes les 10 secondes environ, ou avec le bouton.
 - Subs, subs offerts et bits donnent un boost, limité à 10 secondes par joueur et par course. À décocher si la course fait gagner un vrai lot.
 - Cliquer sur un pseudo du classement pour le suivre ; touche H pour cacher les boutons.
-- « Mode léger » : retire ombres, voitures, halos et la moitié des arbres. Il s'active seul sous 32 images par seconde.
+- « Mode léger » : retire les ombres, les contours et une partie du décor. Il s'active seul sous 32 images par seconde.
 - Garder la fenêtre visible à l'écran : le navigateur met en pause une page cachée.
 
-Les sources sont dans `course3d/src`. Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT.
+Les sources sont dans `course3d/src` : `circuits.js` (tracés et obstacles), `simulation.js` (règles), `parcours.js` (piste en 3D), `mondes.js` et `ville.js` (décors), `style.js` (rendu bande dessinée). Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT.

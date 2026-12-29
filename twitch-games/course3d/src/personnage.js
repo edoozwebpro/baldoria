@@ -1,6 +1,7 @@
 // Le personnage : sculpté par calcul d'après la planche de référence (4 vues), puis relié à un squelette.
 // Unités : 1 = 100 pixels de la planche. Pieds au sol (y = 0), visage vers +z.
 import * as THREE from 'three';
+import { mat } from './style.js';
 
 /* ---------- Formes de base (distances signées) ---------- */
 const { min, max, abs, sqrt, hypot, exp } = Math;
@@ -159,7 +160,7 @@ export const FACES = ['neutre', 'content', 'concentre', 'surpris', 'etourdi', 'f
 function faceTexture(name) {
   const S = 512, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d'), X = x => S / 2 + x / FACE.rx * S / 2, Y = y => S / 2 - (y - FACE.cy) / FACE.ry * S / 2;
-  g.fillStyle = '#f3e3d3'; g.fillRect(0, 0, S, S);
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, S, S);
   g.lineCap = g.lineJoin = 'round'; g.strokeStyle = g.fillStyle = '#17151a';
   // On dessine en unités du personnage pour que les traits gardent la même épaisseur partout.
   g.setTransform(S / 2 / FACE.rx, 0, 0, -S / 2 / FACE.ry, X(0), Y(0));
@@ -170,7 +171,7 @@ function faceTexture(name) {
     if (['neutre', 'concentre', 'surpris'].includes(name)) {
       oval(x, 3.8, .2, .365, '#17151a'); oval(x, 4.0, .075, .085, '#fff');
       if (name === 'concentre') {
-        g.fillStyle = '#f3e3d3'; g.beginPath(); g.moveTo(d * .2, 3.98); g.lineTo(d * .86, 4.24); g.lineTo(d * .86, 4.5); g.lineTo(d * .2, 4.5); g.fill();
+        g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(d * .2, 3.98); g.lineTo(d * .86, 4.24); g.lineTo(d * .86, 4.5); g.lineTo(d * .2, 4.5); g.fill();
         line(.09, () => { g.moveTo(d * .24, 3.97); g.lineTo(d * .8, 4.2); });
       }
     } else if (name === 'content') line(.11, () => g.arc(x, 3.7, .24, .12, Math.PI - .12));
@@ -187,12 +188,12 @@ function faceTexture(name) {
 let shared;
 function getShared() {
   if (shared) return shared;
-  const plastic = o => new THREE.MeshStandardMaterial({ roughness: .36, ...o });
+  const plastic = mat;
   shared = {
     skin: skinGeometry(.125),
     face: patchGeometry(FACE.cy, FACE.rx, FACE.ry, .1, 9, 56),
     belly: patchGeometry(1.82, .89, .77, .075, 8, 48),
-    cream: plastic({ color: '#f3e3d3' }),
+    cream: plastic({ color: '#ffffff' }),
     faces: Object.fromEntries(FACES.map(n => [n, plastic({ map: faceTexture(n) })])),
     colors: new Map(), plastic,
   };

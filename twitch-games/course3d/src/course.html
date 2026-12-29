@@ -3,71 +3,92 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>La course du chat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,800&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#17324d;--card:#fffdf6;--red:#d8372b;--sun:#ffc53d;--sea:#17777a;--display:"Bowlby One","Arial Black",Impact,sans-serif}
+:root{--ink:#140f2e;--ink2:#2a2258;--gold:#ffd400;--accent:#ff3d2e;--slant:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;font:600 16px/1.35 Rubik,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:#bfe3ee}
-h1,h2,p,ol{margin:0;padding:0}
-h1,h2{font-family:var(--display);font-weight:400;line-height:1.1}
+body{margin:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;font:500 19px/1.25 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;color:#fff;background:var(--ink)}
+h1,h2,p,ol{margin:0;padding:0}ol{list-style:none}
+h1,h2{font-weight:800;font-style:italic;line-height:1}
 #game{position:relative;flex:1;min-height:0;overflow:hidden}
 #stage,#stage canvas{position:absolute;inset:0;display:block}
-.card{position:absolute;background:var(--card);border:3px solid var(--ink);border-radius:12px;padding:14px 16px}
-#room{left:20px;top:20px;width:340px}
-#room h1{font-size:44px;color:var(--red);margin:2px 0 6px}
-#palette{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin:10px 0 0;font-size:16px}
-#palette li{display:flex;gap:8px;align-items:center}
-#palette b{width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:14px;color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
-#count{font-size:18px;margin-top:12px;padding-top:10px;border-top:2px solid var(--ink)}
-#rank{right:20px;top:20px;width:250px;padding:12px 14px}
-#rank h2{font-size:19px;margin-bottom:6px}
-#rank ol{list-style:none}
-#rank button{all:unset;box-sizing:border-box;width:100%;display:flex;gap:8px;align-items:center;padding:2px 6px;border-radius:6px;cursor:pointer}
-#rank button:hover,#rank button[aria-pressed=true]{background:var(--sun)}#rank button:focus-visible{outline:3px solid var(--sea)}
-#rank .n{width:1.6em;text-align:right;font-variant-numeric:tabular-nums}
-#rank .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#rank i{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--ink)}
+.panel{position:absolute;top:22px;background:var(--ink);padding:16px 18px}
+.panel h2{font-size:28px;margin-bottom:10px}
+#room{left:0;width:330px;padding-left:24px}
+#room h1{display:inline-block;margin:6px 0 10px -24px;padding:2px 34px 8px 24px;font-size:84px;background:var(--accent);clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%)}
+#palette{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;margin-top:12px}
+#palette li{display:flex;gap:9px;align-items:center}
+#palette b{width:38px;height:27px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);display:grid;place-items:center;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000}
+#count{margin-top:14px;font-size:24px;font-weight:700;color:var(--gold)}
+/* lignes de classement : le numéro sur la couleur du coureur */
+.rows{display:grid;gap:3px}
+.rows li,.rows button{display:flex;align-items:center;gap:10px;min-width:0}
+.rows b,#rank .n{flex:none;width:42px;padding:3px 0;text-align:center;font-weight:700;background:var(--c);clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);text-shadow:0 0 3px #000,0 0 3px #000;font-variant-numeric:tabular-nums}
+.rows span:not(.n){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:21px}
+.rows small{font-size:19px;font-variant-numeric:tabular-nums}
+#rank{right:0;width:252px;padding:14px 12px}
+#rank button{all:unset;box-sizing:border-box;width:100%;display:flex;gap:10px;align-items:center;cursor:pointer;padding-right:6px}
+#rank button:hover,#rank button[aria-pressed=true]{background:var(--ink2)}
+#rank button:focus-visible{outline:3px solid var(--gold)}
+#program{right:0;width:370px;max-height:calc(100% - 44px);overflow:auto}
+#programList{display:grid;gap:4px}
+.stage{all:unset;box-sizing:border-box;display:grid;grid-template-columns:44px 1fr;column-gap:12px;align-items:center;width:100%;padding:3px 8px 3px 0}
+button.stage{cursor:pointer}button.stage:hover{background:var(--ink2)}button.stage:focus-visible{outline:3px solid var(--gold)}
+.stage b{padding:4px 0;text-align:center;font-weight:700;background:var(--c);clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%);text-shadow:0 0 3px #000}
+.stage span{font-size:23px;font-weight:700}.stage small{grid-column:2;font-size:17px}
+.stage[data-now]{background:var(--c)}.stage[data-now] b{background:var(--ink)}
+#general,#resultGeneral{margin-top:16px}#general h2,#resultGeneral h2{font-size:22px}
 #progress{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(900px,70%);height:34px}
-#banner{position:absolute;left:50%;top:22px;transform:translateX(-50%);text-align:center;background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:12px;padding:12px 28px;max-width:46%;animation:drop .35s cubic-bezier(.2,1.5,.4,1)}
-#banner h2{font-size:34px}#banner p{font-size:19px}
+#banner{position:absolute;left:50%;top:22px;transform:translateX(-50%);text-align:center;background:var(--gold);color:var(--ink);clip-path:polygon(20px 0,100% 0,calc(100% - 20px) 100%,0 100%);padding:8px 48px 11px;max-width:50%;animation:drop .3s cubic-bezier(.2,1,.3,1)}
+#banner h2{font-size:42px}#banner p{font-size:22px;font-weight:700}#results:not([hidden])~#banner{left:calc(50% + 175px);max-width:calc(96% - 370px)}
 @keyframes drop{from{transform:translate(-50%,-140%)}}
-#big{position:absolute;inset:0;display:grid;place-items:center;font:400 190px/1 var(--display);color:var(--sun);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;pointer-events:none}
-#gifts{position:absolute;left:20px;bottom:64px;display:grid;gap:8px;max-width:380px}
-#gifts p{background:var(--sun);border:3px solid var(--ink);border-radius:10px;padding:8px 14px;font-size:18px}
-#results{left:20px;top:20px;width:330px;max-height:calc(100% - 40px);overflow:hidden}
-#results h2{font-size:26px;margin-bottom:8px;color:var(--red)}
-#results ol{padding-left:0;list-style:none}#results li{display:flex;gap:8px;padding:3px 0}#results li span:first-child{width:2em;text-align:right}#results li span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#results li:nth-child(-n+3){font-size:20px;font-weight:800}
-#results small{font-weight:400;font-variant-numeric:tabular-nums;font-size:15px}
-footer{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 18px;background:var(--card);border-top:3px solid var(--ink)}
+#big{position:absolute;inset:0;display:grid;place-items:center;font:italic 800 260px/1 "Barlow Condensed",Impact,sans-serif;color:#fff;-webkit-text-stroke:18px var(--ink);paint-order:stroke fill;pointer-events:none}
+#title{position:absolute;left:0;bottom:12%;max-width:80%;pointer-events:none}
+#title p{width:fit-content;background:var(--ink);padding:5px 40px 7px 40px;font-size:27px;font-weight:700;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+#title h1{width:fit-content;background:var(--accent);font-size:112px;padding:0 70px 12px 40px;clip-path:polygon(0 0,100% 0,calc(100% - 32px) 100%,0 100%)}
+#gifts{position:absolute;left:0;bottom:64px;display:grid;gap:6px;max-width:420px}
+#gifts p{width:fit-content;background:var(--gold);color:var(--ink);padding:6px 28px 7px 20px;font-size:22px;font-weight:700;clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+#results{left:0;width:350px;max-height:calc(100% - 44px);overflow:hidden}
+#resultTitle{font-size:44px!important}
+#help{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);width:max-content;max-width:96%;background:var(--ink);padding:7px 18px;display:flex;flex-wrap:wrap;gap:2px 8px;font-size:18px}#help span{margin-right:12px}
+#help b{font-weight:700;color:var(--gold)}
+footer{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 18px;background:var(--ink)}
 footer form,footer div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-button,input,select{font:inherit;color:inherit;border:2px solid var(--ink);border-radius:8px;background:#fff;padding:7px 12px}
-input{width:9em}footer button{cursor:pointer}footer button:hover:not(:disabled){background:var(--sun)}button:disabled{opacity:.45}
-:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
-#go{background:var(--red);color:#fff;font-weight:800}#go:hover:not(:disabled){background:#b32820!important}
-#status{font-size:14px}#status[data-kind=ok]{color:var(--sea)}#status[data-kind=bad]{color:var(--red)}
-label{display:flex;gap:6px;align-items:center;font-size:15px}label input{width:18px;height:18px}
-a{color:inherit;font-size:15px}
-#fps{margin-left:auto;font-weight:400;font-size:14px;font-variant-numeric:tabular-nums}
+footer button,input:not([type=checkbox]),select{font:inherit;font-weight:700;color:#fff;border:0;border-radius:0;background:var(--ink2);padding:8px 14px}
+input:not([type=checkbox]){width:9em}::placeholder{color:#b9b0e8}footer button{cursor:pointer}footer button:hover:not(:disabled){background:#443a8c}button:disabled,select:disabled{opacity:.45;cursor:default}
+footer button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#go{background:#e0162b;font-size:23px;font-weight:800;font-style:italic;padding:6px 26px 8px;clip-path:var(--slant)}#go:hover:not(:disabled){background:#ff2f45}#go:focus-visible{outline:0;background:var(--gold);color:var(--ink)}
+#status[data-kind=ok]{color:#5dffa0}#status[data-kind=bad]{color:#ff8f9d}
+label{display:flex;gap:7px;align-items:center}label input{width:18px;height:18px;accent-color:var(--gold)}
+a{color:inherit}
+#fps{margin-left:auto;font-variant-numeric:tabular-nums}
 details{position:relative}summary{cursor:pointer;padding:7px 4px}
-details>div{position:absolute;bottom:46px;left:0;width:330px;padding:12px;background:var(--card);border:3px solid var(--ink);border-radius:12px;z-index:3}
-@media(max-width:900px){#rank{width:190px}#room{width:270px}#banner h2{font-size:22px}}
+details>div{position:absolute;bottom:46px;left:0;width:330px;padding:14px;background:var(--ink);z-index:3}
+@media(max-width:1000px){#rank{width:200px}#room{width:270px}#program{width:270px}#banner h2{font-size:28px}#title h1{font-size:64px}}
+@media(max-height:680px){.stage small{display:none}#general{display:none}}
 @media(prefers-reduced-motion:reduce){#banner{animation:none}}
 </style>
 <body>
 <div id="game">
   <div id="stage"></div>
-  <section id="room" class="card"><p>Pour courir, écris dans le chat</p><h1>!play</h1><p>Choisis ta couleur : <b>!play 5</b> ou <b>!play jaune</b></p><ol id="palette"></ol><p id="count"></p></section>
-  <section id="rank" class="card" hidden><h2>En tête</h2><ol id="rankList"></ol></section>
+  <section id="room" class="panel"><p>Pour courir, écris dans le chat</p><h1>!play</h1><p>Choisis ta couleur : <b>!play 5</b> ou <b>!play jaune</b></p><ol id="palette"></ol><p id="count"></p></section>
+  <section id="program" class="panel"><h2 id="programTitle"></h2><ol id="programList"></ol><div id="general" hidden><h2>Classement général</h2><ol id="generalList" class="rows"></ol></div></section>
+  <section id="rank" class="panel" hidden><h2>En tête</h2><ol id="rankList" class="rows"></ol></section>
   <canvas id="progress" hidden></canvas>
-  <section id="results" class="card" hidden><h2>Arrivée</h2><ol id="resultList"></ol></section>
+  <section id="results" class="panel" hidden><h2 id="resultTitle">Arrivée</h2><ol id="resultList" class="rows"></ol><div id="resultGeneral" hidden><h2>Classement général</h2><ol id="resultGeneralList" class="rows"></ol></div></section>
+  <div id="title" hidden><p id="titleRound"></p><h1 id="titleName"></h1><p id="titleText"></p></div>
+  <div id="help" hidden><b>Z Q S D</b><span>se déplacer</span><b>Clic droit</b><span>tourner la caméra</span><b>A et E</b><span>descendre, monter</span><b>Maj</b><span>aller plus vite</span><b>R</b><span>revenir sur la course</span></div>
   <div id="gifts" aria-live="polite"></div>
   <div id="banner" role="status" hidden><h2></h2><p></p></div>
   <div id="big" hidden></div>
 </div>
 <footer>
   <button id="go">Lancer la course</button>
-  <button id="clear">Vider la salle</button>
+  <select id="format" aria-label="Format"><option value="complet">Grand Prix, 6 courses</option><option value="court">Grand Prix, 3 courses au hasard</option><option value="libre">Une seule course, au choix</option></select>
+  <button id="camera" aria-pressed="false">Caméra auto (C)</button>
   <button id="surprise" disabled>Événement surprise</button>
+  <button id="clear">Vider la salle</button>
   <form id="connect"><input id="channel" aria-label="Chaîne Twitch" placeholder="ta_chaine" autocomplete="off" spellcheck="false"><button>Connecter</button><span id="status" role="status">Non connecté</span></form>
   <label><input type="checkbox" id="paid" checked>Subs et bits donnent un boost</label>
   <details><summary>Essayer sans chat</summary><div><button id="bots">Ajouter 10 faux joueurs</button><button id="fakeSub">Simuler un sub</button><button id="fakeBits">Simuler 500 bits</button><button id="fakeGift">Simuler 5 subs offerts</button></div></details>

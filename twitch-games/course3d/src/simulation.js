@@ -1,6 +1,6 @@
 // Les règles de la course : qui court, saute, tombe, et les événements surprises.
 // Chacun court tout seul ; les réflexes sont tirés au sort à chaque obstacle, les chances sont égales.
-import { LENGTH, HALF, GAPS, gapAt, supported, PADS, DOORS, DOOR_COUNT, doorX, BELT, HILL, HAMMER, hammerAt } from './parcours.js';
+import { C, HALF, LANES, DOOR_COUNT, TILE, TILE_FALL, doorX, gapAt, iceAt, windAt, tileAt, openAt, cellOf, supported, HAMMER, hammerAt, gloveAt, pressAt, gustAt, melanger, animer } from './circuits.js';
 
 const { min, max, abs, sin, cos, hypot, sign } = Math;
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -9,16 +9,17 @@ const G = 38, JUMP = 15, EDGE = HALF - 1.4, BALL = 2.8;
 export const MAX_BOOST = 10; // secondes de boost offertes par joueur et par course
 
 export class Race {
-  constructor(track, hooks) { this.track = track; this.hooks = hooks; this.runners = []; this.reset(); }
+  constructor(hooks) { this.hooks = hooks; this.runners = []; this.running = false; }
 
   reset() {
     this.time = 0; this.running = false; this.finished = 0; this.closing = null; this.nextEvent = rnd(9, 13); this.lastEvent = '';
-    this.fx = { wind: 0, dir: 1, moon: 0 }; this.balls = []; this.meteors = []; this.ballTimer = 0; this.track.reset();
+    this.fx = { wind: 0, dir: 1, moon: 0 }; this.meteors = []; melanger();
     this.features = [
-      ...PADS.map(p => ({ s: p.s - p.l, end: p.s, from: 24, plan: r => { if (chance(.3)) r.tx = p.x + rnd(-1, 1); } })),
-      ...GAPS.map(g => this.gap(g)), ...this.track.spinners.map(s => this.spinner(s)), ...this.track.hammers.map(h => this.hammer(h)),
-      ...this.track.walls.map(w => this.wall(w)),
-      { s: BELT.a, end: BELT.b - 6, from: 20, plan: r => this.lane(r) }, this.hill(),
+      ...C.pads.map(p => ({ s: p.s - p.l, end: p.s, from: 24, plan: r => { if (chance(.3)) r.tx = p.x + rnd(-1, 1); } })),
+      ...C.gaps.map(g => g.jump ? this.trampoline(g) : this.gap(g)), ...C.spinners.map(s => this.spinner(s)), ...C.hammers.map(h => this.hammer(h)), ...C.walls.map(w => this.wall(w)),
+      ...C.belts.map(b => ({ s: b.a, end: b.b - 6, from: 20, plan: r => this.lane(r, b) })), ...C.hills.map(h => this.hill(h)), ...C.bumpers.map(b => this.bumper(b)), ...C.rollers.map(z => this.roller(z)),
+      ...C.gloves.map(g => this.glove(g)), ...C.tiles.map(z => this.tile(z)), ...C.presses.map(p => this.press(p)),
+      ...C.winds.map(z => ({ s: z.a, end: z.b, from: 12, plan: r => { r.tx = chance(.86 + r.help * .05) ? rnd(-6, 6) : rnd(12, 15) * (chance(.5) ? 1 : -1); } })),
     ].sort((a, b) => a.s - b.s);
   }
 
@@ -42,7 +43,7 @@ export class Race {
   }
   boost(r, seconds) { r.boost = max(0, r.boost) + seconds; }
 
-  jump(r) { if (r.mode !== 'run') return; r.mode = 'air'; r.vy = JUMP * (this.fx.moon > 0 ? .85 : 1); r.y = .01; this.hooks.anim(r, 'vol'); }
+  jump(r) { if (r.mode !== 'run') return; r.mode = 'air'; r.vy = JUMP * (this.fx.moon > 0 ? .85 : C.gravite < 1 ? .8 : 1); r.y = .01; this.hooks.anim(r, 'vol'); }
   hit(r, vx, vs, vy = 9) {
     if (r.immune > 0 || r.giant > 0 || r.place || !['run', 'air'].includes(r.mode)) return false;
     Object.assign(r, { mode: 'down', down: 2.3, y: max(r.y, .01), vx, vs, vy, boost: 0 }); r.falls++;
@@ -54,7 +55,7 @@ export class Race {
     return {
       s: g.a, end: g.b, from: g.bridges ? 44 : 26,
       plan: (r, p) => {
-        const luck = .84 + r.help * .06;
+        const luck = .86 + r.help * .06;
         if (g.bridges) { const [c, w] = chance(.62) ? g.bridges[1] : pick([g.bridges[0], g.bridges[2]]); p.c = c; p.w = w; p.ok = chance(luck + .04); r.tx = c + rnd(-.5, .5) * w; }
         else { p.ok = chance(luck); p.d = p.ok ? rnd(.5, 1.8) : chance(.5) ? -1 : rnd(4.5, 6); r.tx = clamp(r.x + rnd(-4, 4), -EDGE, EDGE); }
       },
@@ -107,12 +108,12 @@ export class Race {
       },
     };
   }
-  lane(r) { const n = BELT.lanes, i = Math.floor(rnd(0, n)), good = [0, 1, 2, 3].filter(k => this.track.lanes[k].speed > 0); r.tx = -HALF + (chance(.4) ? pick(good) + .5 : i + .5) * HALF * 2 / n + rnd(-2, 2); }
-  hill() {
+  lane(r, b) { const n = LANES, i = Math.floor(rnd(0, n)), good = [0, 1, 2, 3].filter(k => b.lanes[k] > 0); r.tx = -HALF + (chance(.4) ? pick(good) + .5 : i + .5) * HALF * 2 / n + rnd(-2, 2); }
+  hill(h) {
     return {
-      s: HILL.a, end: HILL.b, from: 4, plan: (r, p) => { p.sharp = .82 + r.help * .05; p.seen = new Map(); },
+      s: h.a, end: h.b, from: 4, plan: (r, p) => { p.sharp = .82 + r.help * .05; p.seen = new Map(); },
       act: (r, p) => {
-        for (const b of this.balls) {
+        for (const b of h.balls) {
           const d = b.s - r.s; if (d < -2 || d > 20) continue;
           if (!p.seen.has(b)) p.seen.set(b, chance(p.sharp));
           if (p.seen.get(b) && abs(b.x - r.x) < BALL + 2.2) { const side = abs(b.x) > HALF - 6 ? -sign(b.x) : sign(r.x - b.x) || 1; r.tx = clamp(b.x + side * (BALL + 3), -EDGE, EDGE); }
@@ -121,9 +122,77 @@ export class Race {
     };
   }
 
+  bumper(b) { // champignon : on rebondit dessus sans tomber
+    return {
+      s: b.s - 3, end: b.s + 3, from: 13, plan: (r, p) => { p.sharp = chance(.6); p.side = sign(r.x - b.x) || 1; if (abs(b.x + p.side * 6) > EDGE) p.side *= -1; },
+      act: (r, p) => {
+        const dx = r.x - b.x, ds = r.s - b.s, d = hypot(dx, ds) || .01;
+        if (d < b.r + 1.4 && r.y < 3.2) { b.flash = 1; if (r.giant > 0) return; Object.assign(r, { mode: 'air', vy: 9, y: max(r.y, .01), vs: ds / d * 11, vx: dx / d * 13 }); p.sharp = true; p.side = sign(dx) || 1; if (abs(b.x + p.side * 6) > EDGE) p.side *= -1; this.hooks.anim(r, 'vol'); this.hooks.dust(r); return; }
+        if (p.sharp && ds < 1 && abs(dx) < b.r + 2.2) r.tx = b.x + p.side * (b.r + 3.2);
+      },
+    };
+  }
+  roller(z) { // barres qui roulent vers les coureurs : il faut sauter au bon moment
+    return {
+      s: z.a, end: z.b, from: 3, plan: (r, p) => { p.seen = new Map(); r.tx = rnd(-EDGE, EDGE); },
+      act: (r, p) => {
+        for (const b of z.bars) {
+          const d = b.s - r.s; if (d < -1.5 || d > 9) continue;
+          if (abs(d) < 1.2 && r.y < 1.5) { this.hit(r, rnd(-3, 3), -9, 9); return; }
+          if (!p.seen.has(b)) p.seen.set(b, chance(.87 + r.help * .04) ? .2 : .05);
+          if (d > 0 && r.mode === 'run' && (d - 1.2) / (r.vs + b.v) < p.seen.get(b)) this.jump(r);
+        }
+      },
+    };
+  }
+  glove(g) {
+    return {
+      s: g.s - 2, end: g.s + 3, from: 11, plan: (r, p) => { if (chance(.72 + r.help * .08)) r.tx = -g.side * rnd(6, EDGE); },
+      act: r => {
+        const x = gloveAt(g, this.time); if (abs(r.s - g.s) > 2.9 || r.y > 5.5 || g.side * x > HALF - 1 || g.side * r.x < g.side * x - 3.4) return;
+        if (gloveAt(g, this.time + .03) * g.side < x * g.side - .01) this.hit(r, -g.side * 17, -2, 10); else r.limit = min(r.limit, 5);
+      },
+    };
+  }
+  tile(z) { // dalles qui tombent peu après qu'on a marché dessus
+    const width = HALF * 2 / TILE.cols, solid = (s, x) => { const c = cellOf(z, s, x); return !c || c.t < TILE_FALL * .6; };
+    return {
+      s: z.a, end: z.b, from: 8, plan: (r, p) => { p.sharp = .9 + r.help * .03; p.row = -1; r.tx = -HALF + (Math.floor(rnd(0, TILE.cols)) + .5) * width; },
+      act: (r, p) => {
+        const row = Math.floor((r.s + 5 - z.a) / TILE.size); if (r.mode !== 'run') return;
+        if (row !== p.row) { p.row = row; p.good = chance(p.sharp); }
+        if (!p.good || row < 0 || row >= TILE.rows) return;
+        const ahead = z.a + (row + .5) * TILE.size; if (ahead < r.s || solid(ahead, r.x)) return;
+        const free = Array.from({ length: TILE.cols }, (_, i) => -HALF + (i + .5) * width).filter(x => solid(ahead, x) && abs(x - r.x) < width * 1.6).sort((a, b) => abs(a - r.x) - abs(b - r.x));
+        if (free.length) r.tx = free[0]; if (ahead - TILE.size / 2 - r.s < 1.2) this.jump(r);
+      },
+    };
+  }
+  press(q) {
+    return {
+      s: q.s - 4, end: q.s + 4, from: 9, plan: (r, p) => { p.sharp = chance(.84 + r.help * .05); },
+      act: (r, p) => {
+        const d = q.s - r.s; if (abs(r.x - q.x) > 5.4) return;
+        const now = pressAt(q, this.time);
+        if (abs(d) < 3.9) { if (now < 3.4 && r.y < 4 && this.hit(r, 0, -1, 0)) r.flat = 1.7; return; }
+        if (p.sharp && d > 3.9 && d < 8) { for (let t = (d - 3.9) / 12; t < (d + 4.5) / 11; t += .12) if (pressAt(q, this.time + t) < 4.4) { r.limit = d < 5 ? 0 : 3; break; } }
+      },
+    };
+  }
+  trampoline(g) {
+    return {
+      s: g.a - 1, end: g.a + 3, from: 13, plan: (r, p) => { p.ok = chance(.88 + r.help * .06); r.tx = [-11, 0, 11][clamp(Math.round(r.x / 11) + 1, 0, 2)] + rnd(-1.5, 1.5); },
+      act: (r, p) => {
+        if (r.s < g.a - 3.4 || r.mode !== 'run') return;
+        const end = p.ok ? g.b + rnd(3, 9) : g.b - rnd(4, 9), time = (end - r.s) / 25; Object.assign(r, { mode: 'fly', fly: { t: 0, time, from: r.s, to: end, h: 17 }, vs: 25, vx: 0 });
+        g.bounce = 1; this.hooks.anim(r, 'vol'); this.hooks.dust(r);
+      },
+    };
+  }
+
   /* ---------- Événements surprises ---------- */
   event(name) {
-    const alive = this.order.filter(r => !r.place && r.mode !== 'void'); if (!alive.length) return;
+    const alive = this.order.filter(r => !r.place && r.mode !== 'void' && r.mode !== 'fly'); if (!alive.length) return;
     const lead = alive[0], names = l => l.map(r => r.name).join(', ');
     const all = {
       turbo: () => { const l = alive.slice(-Math.ceil(alive.length / 3)); l.forEach(r => this.boost(r, 3)); return ['Turbo des derniers !', 'Le dernier tiers accélère']; },
@@ -145,12 +214,12 @@ export class Race {
   update(dt) {
     this.dt = dt; const list = this.runners, order = this.order, lead = order.find(r => !r.place);
     if (this.running) {
-      this.time += dt; this.track.update(this.time, dt);
+      this.time += dt; animer(dt);
       this.fx.wind = max(0, this.fx.wind - dt); this.fx.moon = max(0, this.fx.moon - dt);
-      if (lead && !this.finished && lead.s < LENGTH - 45 && this.time > this.nextEvent) { this.nextEvent = this.time + rnd(8, 11); this.event(); }
+      if (lead && !this.finished && lead.s < C.LENGTH - 45 && this.time > this.nextEvent) { this.nextEvent = this.time + rnd(8, 11); this.event(); }
       this.updateBalls(dt);
       if (this.closing !== null && (this.closing -= dt) <= 0) this.close();
-    } else this.track.update(performance.now() / 1000, dt);
+    } else animer(dt);
     for (const r of list) this.move(r, dt, lead);
     this.separate(dt);
     if (this.running && list.length && list.every(r => r.place)) this.close();
@@ -158,7 +227,7 @@ export class Race {
 
   move(r, dt, lead) {
     r.immune -= dt; r.giant = max(0, r.giant - dt); r.scale += ((r.giant ? 1.9 : 1) - r.scale) * min(1, dt * 5); r.limit = 99;
-    const g = G * (this.fx.moon > 0 ? .4 : 1);
+    r.flat = max(0, (r.flat || 0) - dt); const g = G * (this.fx.moon > 0 ? .4 : C.gravite);
     if (!this.running && !r.place) { // salle d'attente : le personnage tombe du ciel et patiente
       if (r.mode === 'air') { r.vy -= G * .6 * dt; r.y += r.vy * dt; if (r.y <= 0) { r.y = 0; r.mode = 'wait'; this.hooks.anim(r, 'attente'); this.hooks.dust(r); } }
       return;
@@ -172,6 +241,10 @@ export class Race {
         for (const f of r.plans.keys()) if (f.end > s) r.plans.delete(f);
       }
       return;
+    }
+    if (r.mode === 'fly') {
+      const f = r.fly, u = min(1, (f.t += dt) / f.time); r.s = f.from + (f.to - f.from) * u; r.y = f.h * 4 * u * (1 - u); r.x += (clamp(r.tx, -EDGE, EDGE) - r.x) * min(1, dt);
+      if (u < 1) return; Object.assign(r, { mode: 'air', y: 0, vy: 0, vs: 14 });
     }
     const before = r.s;
     if (r.mode === 'down') {
@@ -189,33 +262,35 @@ export class Race {
       r.wobble += dt;
       let v = (r.base + sin(r.wobble * .7) * .8 + sin(r.wobble * .23) * .8) * (boosting ? 1.55 : 1);
       if (lead && lead !== r) v *= 1 + clamp((lead.s - r.s) / 130, 0, 1) * .13; // les derniers restent dans la course
+      const ice = r.y === 0 && iceAt(r.s); if (ice) v *= 1.3;
       v = min(v, r.limit);
-      const grip = r.mode === 'air' ? .35 : 1;
+      const grip = r.mode === 'air' ? .35 : ice ? .22 : 1;
       if (!(r.mode === 'air' && v < r.vs)) r.vs += clamp(v - r.vs, -45 * dt, 24 * dt) * grip;
       if (r.limit === 0 && r.mode === 'run' && r.vs > 0) r.vs = 0;
       const want = clamp((clamp(r.tx, -EDGE, EDGE) - r.x) * 2.2, -8, 8); r.vx += (want - r.vx) * min(1, dt * 7 * grip);
-      const belt = r.y === 0 && r.s > BELT.a && r.s < BELT.b ? this.track.lanes[clamp(Math.floor((r.x + HALF) / (HALF * 2 / BELT.lanes)), 0, BELT.lanes - 1)].speed : 0;
-      r.s += (r.vs + belt) * dt; r.x += (r.vx + (this.fx.wind > 0 ? this.fx.dir * 5 : 0)) * dt;
+      const zone = r.y === 0 && C.belts.find(b => r.s > b.a && r.s < b.b), belt = zone ? zone.lanes[clamp(Math.floor((r.x + HALF) / (HALF * 2 / LANES)), 0, LANES - 1)] : 0, gust = windAt(r.s);
+      r.s += (r.vs + belt) * dt; r.x += (r.vx + (this.fx.wind > 0 ? this.fx.dir * 5 : 0) + (gust && r.giant <= 0 ? gustAt(gust, this.time) : 0)) * dt;
       if (r.mode === 'air') { r.vy -= g * dt; r.y += r.vy * dt; }
-      else if (this.fx.moon > 0 && chance(dt * 1.6) && !gapAt(r.s + 14) && !gapAt(r.s + 7)) this.jump(r);
-      if (r.y === 0) for (const p of PADS) if (abs(r.s - p.s) < p.l && abs(r.x - p.x) < p.w + .6 && r.boost < 1.2) this.boost(r, 1.6);
+      else if (this.fx.moon > 0 && chance(dt * 1.6) && !gapAt(r.s + 14) && !gapAt(r.s + 7) && !gapAt(r.s)) this.jump(r);
+      if (r.y === 0) for (const p of C.pads) if (abs(r.s - p.s) < p.l && abs(r.x - p.x) < p.w + .6 && r.boost < 1.2) this.boost(r, 1.6);
     }
     // Un mur ne se traverse que par une porte ouverte
-    for (const w of this.track.walls) if (before <= w.s && r.s > w.s - .4) { const d = w.doors[clamp(Math.floor((r.x + HALF) / (HALF * 2 / DOOR_COUNT)), 0, DOOR_COUNT - 1)]; if (!d.opening && r.y < 8) { r.s = w.s - 1.6; r.vs = min(0, r.vs); } }
+    for (const w of C.walls) if (before <= w.s && r.s > w.s - .4) { const d = w.doors[clamp(Math.floor((r.x + HALF) / (HALF * 2 / DOOR_COUNT)), 0, DOOR_COUNT - 1)]; if (!d.opening && r.y < 8) { r.s = w.s - 1.6; r.vs = min(0, r.vs); } }
     // Les bordures retiennent, sauf si l'on passe par-dessus
-    if (r.y < 1 && abs(r.x) > EDGE && abs(r.x) < HALF + .4 && !gapAt(r.s)) { r.x = sign(r.x) * EDGE; if (r.mode === 'down') r.vx *= -.4; }
+    if (r.y < 1 && abs(r.x) > EDGE && abs(r.x) < HALF + 1.5 && !openAt(r.s)) { r.x = sign(r.x) * EDGE; if (r.mode === 'down') r.vx *= -.4; }
     if (r.y <= 0) {
-      if (!supported(r.s, r.x)) { r.gap = gapAt(r.s); r.mode = 'void'; r.vy = min(r.vy, 0); r.boost = 0; r.falls++; this.hooks.anim(r, 'tombe'); this.hooks.fall(r); return; }
+      const tiles = tileAt(r.s), cell = tiles && cellOf(tiles, r.s, r.x); if (cell && cell !== r.cell) { r.cell = cell; cell.load = (cell.load || 0) + 1; if (!cell.t && cell.load >= this.runners.length / 9) { cell.t = .001; cell.load = 0; } } // plus il y a de monde, plus les dalles sont solides
+      if (!supported(r.s, r.x)) { r.gap = gapAt(r.s) || tileAt(r.s); r.mode = 'void'; r.vy = min(r.vy, 0); r.boost = 0; r.falls++; this.hooks.anim(r, 'tombe'); this.hooks.fall(r); return; }
       if (r.y < 0 || r.mode === 'air') { r.y = 0; r.vy = 0; this.hooks.dust(r); if (r.mode === 'air') { r.mode = 'run'; this.hooks.anim(r, 'course'); } }
     }
-    if (r.s >= LENGTH) this.arrive(r);
+    if (r.s >= C.LENGTH) this.arrive(r);
   }
 
   arrive(r) {
     r.place = ++this.finished; r.finish = this.time; r.boost = 0; r.giant = 0; r.mode = 'done'; r.moving = true;
     this.hooks.anim(r, 'course');
-    r.spot = { s: LENGTH + 12 + Math.floor((r.place - 1) / 12) * 3.6, x: (((r.place - 1) % 12) - 5.5) * 2.6 };
-    if (this.finished === min(3, this.runners.length)) this.closing = 25;
+    r.spot = { s: C.LENGTH + 12 + Math.floor((r.place - 1) / 12) * 3.6, x: (((r.place - 1) % 12) - 5.5) * 2.6 };
+    if (this.finished === min(3, this.runners.length)) this.closing = 30;
     this.hooks.arrive(r);
   }
   celebrate(r, dt) {
@@ -228,18 +303,24 @@ export class Race {
   }
   close() { // fin de course : ceux qui courent encore sont classés selon leur position
     if (!this.running) return;
-    for (const r of this.order) if (!r.place) { r.place = ++this.finished; r.finish = null; r.mode = 'done'; r.y = 0; r.spot = { s: LENGTH + 12 + Math.floor((r.place - 1) / 12) * 3.6, x: (((r.place - 1) % 12) - 5.5) * 2.6 }; r.s = r.spot.s; r.x = r.spot.x; r.vs = r.vx = 0; r.moving = false; r.giant = 0; this.hooks.anim(r, 'attente'); }
+    for (const r of this.order) if (!r.place) { r.place = ++this.finished; r.finish = null; r.mode = 'done'; r.y = 0; r.spot = { s: C.LENGTH + 12 + Math.floor((r.place - 1) / 12) * 3.6, x: (((r.place - 1) % 12) - 5.5) * 2.6 }; r.s = r.spot.s; r.x = r.spot.x; r.vs = r.vx = 0; r.moving = false; r.giant = 0; this.hooks.anim(r, 'attente'); }
     this.running = false; this.closing = null; this.hooks.end(this.order);
   }
 
   updateBalls(dt) {
-    const busy = this.runners.some(r => !r.place && r.s > HILL.a - 45 && r.s < HILL.b - 8);
-    if (busy && (this.ballTimer -= dt) <= 0) { this.ballTimer = rnd(1.2, 1.9); this.balls.push({ s: HILL.b, x: rnd(-EDGE + 1, EDGE - 1), y: 0, vy: 0, v: rnd(13, 18), r: BALL }); }
-    for (const b of this.balls) { b.s -= b.v * dt; if (b.s < 311 || b.y < 0) { b.vy -= G * dt; b.y += b.vy * dt; } }
-    this.balls = this.balls.filter(b => b.y > -40);
+    const near = (a, b) => this.runners.some(r => !r.place && r.s > a && r.s < b);
+    for (const h of C.hills) {
+      if (near(h.a - 45, h.b - 8) && (h.timer -= dt) <= 0) { h.timer = rnd(1.2, 1.9); h.balls.push({ s: h.b, x: rnd(-EDGE + 1, EDGE - 1), y: 0, vy: 0, v: rnd(13, 18), r: BALL }); }
+      for (const b of h.balls) { b.s -= b.v * dt; if (b.s < h.a) b.r -= dt * 6; }
+      h.balls = h.balls.filter(b => b.r > .3);
+      for (const r of this.runners) if (!r.place) for (const b of h.balls) if (r.y < 4.5 && hypot(r.s - b.s, r.x - b.x) < b.r + 1.1) this.hit(r, sign(r.x - b.x || 1) * 6, -11, 10);
+    }
+    for (const z of C.rollers) {
+      if (near(z.a - 40, z.b) && (z.timer -= dt) <= 0) { z.timer = rnd(1.9, 2.7); z.bars.push({ s: z.b, v: rnd(8, 11) }); }
+      for (const b of z.bars) b.s -= b.v * dt; z.bars = z.bars.filter(b => b.s > z.a - 1);
+    }
     for (const m of this.meteors) { m.t -= dt; if (m.t < 0 && !m.landed) { m.landed = true; for (const r of this.runners) { const d = hypot(r.s - m.s, r.x - m.x); if (d < m.r + 1.3 && r.y < 5) this.hit(r, (r.x - m.x) / (d || 1) * 9, (r.s - m.s) / (d || 1) * 9, 10); } } }
     this.meteors = this.meteors.filter(m => m.t > -1.2);
-    for (const r of this.runners) if (!r.place) for (const b of this.balls) if (b.y >= 0 && r.y < 4.5 && hypot(r.s - b.s, r.x - b.x) < b.r + 1.1) this.hit(r, sign(r.x - b.x || 1) * 6, -11, 10);
   }
   separate() { // les coureurs se poussent au lieu de se traverser
     const l = this.runners.filter(r => ['run', 'air', 'wait'].includes(r.mode)).sort((a, b) => a.s - b.s);
@@ -248,7 +329,7 @@ export class Race {
       if (d > reach || abs(a.y - b.y) > 3.5) continue;
       if (this.running) { if (a.giant > 0 && b.giant <= 0) this.hit(b, sign(dx || 1) * 10, 5, 9); else if (b.giant > 0 && a.giant <= 0) this.hit(a, sign(-dx || 1) * 10, 0, 9); }
       const push = (reach - d) * .25, ux = dx / d, us = ds / d * .4; a.x -= ux * push; b.x += ux * push; a.s -= us * push; b.s += us * push;
-      for (const r of [a, b]) if (!gapAt(r.s)) r.x = clamp(r.x, -EDGE, EDGE);
+      for (const r of [a, b]) if (!openAt(r.s)) r.x = clamp(r.x, -EDGE, EDGE);
     }
   }
 }

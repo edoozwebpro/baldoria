@@ -72,7 +72,7 @@ export class Race {
   /* ---------- Obstacles : plan() = décision en arrivant, act() = à chaque instant ---------- */
   gap(g) {
     const genre = g.bridges ? 'passerelles' : 'trous'; return {
-      genre, s: g.a, end: g.b, from: g.bridges ? 44 : 26,
+      genre, objet: g, s: g.a, end: g.b, from: g.bridges ? 44 : 26,
       plan: (r, p) => {
         if (g.bridges) { const [c, w] = chance(.62) ? g.bridges[1] : pick([g.bridges[0], g.bridges[2]]); p.c = c; p.w = w; p.ok = attentif(r, genre); p.x = c + rnd(-.5, .5) * w; }
         else { p.ok = attentif(r, genre); p.d = p.ok ? r.savoir.appel + rnd(0, 1.2) : chance(.5) ? -1 : rnd(4.5, 6); }
@@ -87,7 +87,7 @@ export class Race {
   spinner(o) {
     const near = (x, s, angle) => { const dx = x - o.x, ds = s - o.s; return hypot(dx, ds) < o.r + .9 ? abs(dx * cos(angle) - ds * sin(angle)) : 99; };
     return {
-      genre: 'moulins', way: o.way, s: o.s - o.r - 1, end: o.s + o.r + 1, from: 14, plan: r => { r.ligne = rnd(-EDGE, EDGE); },
+      genre: 'moulins', objet: o, way: o.way, s: o.s - o.r - 1, end: o.s + o.r + 1, from: 14, plan: r => { r.ligne = rnd(-EDGE, EDGE); },
       act: (r, p) => {
         const w = o.w * o.dir, d = near(r.x, r.s, o.angle);
         if (d < 1.35 && r.y < 1.9) { const dx = r.x - o.x, ds = r.s - o.s; this.hit(r, clamp(ds * w * .9, -13, 13), clamp(-dx * w * .9, -13, 6) - 2, 10); return; }
@@ -98,7 +98,7 @@ export class Race {
   }
   hammer(h) {
     return {
-      genre: 'marteaux', s: h.s - 2, end: h.s + 2.5, from: 13, plan: (r, p) => { p.sharp = voit(r, h, 'marteaux'); if (chance(.5)) r.ligne = rnd(-EDGE, EDGE); },
+      genre: 'marteaux', objet: h, s: h.s - 2, end: h.s + 2.5, from: 13, plan: (r, p) => { p.sharp = voit(r, h, 'marteaux'); if (chance(.5)) r.ligne = rnd(-EDGE, EDGE); },
       act: (r, p) => {
         const now = hammerAt(h, this.time), d = h.s - r.s;
         if (abs(d) < 2.7 && hypot(r.x - now.x, r.y + 2.6 - now.y) < HAMMER.radius + 1.5) return this.hit(r, sign(hammerAt(h, this.time + .05).x - now.x) * 15, -3, 9);
@@ -113,7 +113,7 @@ export class Race {
       p.door = pick(near); p.x = doorX(p.door) + rnd(-.8, .8);
     };
     return {
-      genre: 'portes', s: w.s, end: w.s + 1.5, from: 17, plan: choose,
+      genre: 'portes', objet: w, s: w.s, end: w.s + 1.5, from: 17, plan: choose,
       act: (r, p) => {
         const d = w.s - r.s; if (d > 8 && (r.guide || gapAt(r.s))) return; r.tx = p.x; r.guide = 1; // chaque obstacle son tour : on finit celui d'avant
         if (d < 0) return;
@@ -139,7 +139,7 @@ export class Race {
   }
   roller(z) { // barres qui roulent vers les coureurs : il faut sauter au bon moment
     return {
-      genre: 'barres', s: z.a, end: z.b, from: 3, plan: (r, p) => { p.seen = new Map(); r.ligne = rnd(-EDGE, EDGE); },
+      genre: 'barres', objet: z, s: z.a, end: z.b, from: 3, plan: (r, p) => { p.seen = new Map(); r.ligne = rnd(-EDGE, EDGE); },
       act: (r, p) => {
         for (const b of z.bars) {
           const d = b.s - r.s; if (d < -1.5 || d > 9) continue;
@@ -152,7 +152,7 @@ export class Race {
   }
   glove(g) {
     return {
-      genre: 'gants', way: g.way, s: g.s - 2, end: g.s + 3, from: 11, plan() {},
+      genre: 'gants', objet: g, way: g.way, s: g.s - 2, end: g.s + 3, from: 11, plan() {},
       act: r => {
         const x = gloveAt(g, this.time); if (abs(r.s - g.s) > 2.9 || r.y > 5.5 || g.side * x > HALF - 1 || g.side * r.x < g.side * x - 3.4) return;
         if (gloveAt(g, this.time + .03) * g.side < x * g.side - .01) this.hit(r, -g.side * 17, -2, 10); else r.limit = min(r.limit, 5);
@@ -162,7 +162,7 @@ export class Race {
   tile(z) { // dalles qui tombent peu après qu'on a marché dessus : le chemin contourne les trous, un saut rattrape les erreurs
     const width = HALF * 2 / TILE.cols, solid = (s, x) => { const c = cellOf(z, s, x); return !c || c.t < .3; };
     return {
-      genre: 'dalles', s: z.a, end: z.b, from: 8, plan: r => { r.ligne = -HALF + (Math.floor(rnd(0, TILE.cols)) + .5) * width; },
+      genre: 'dalles', objet: z, s: z.a, end: z.b, from: 8, plan: r => { r.ligne = -HALF + (Math.floor(rnd(0, TILE.cols)) + .5) * width; },
       act: r => {
         const row = Math.floor((r.s + 5 - z.a) / TILE.size); if (r.mode !== 'run' || !r.vu.get(z) || row < 0 || row >= TILE.rows) return;
         const ahead = z.a + (row + .5) * TILE.size; if (ahead > r.s && ahead - TILE.size / 2 - r.s < 1.2 && !solid(ahead, r.x + r.vx * .15)) this.jump(r);
@@ -171,7 +171,7 @@ export class Race {
   }
   press(q) {
     return {
-      genre: 'presses', way: q.way, s: q.s - 4, end: q.s + 4, from: 9, plan: (r, p) => { p.sharp = voit(r, q, 'presses'); },
+      genre: 'presses', objet: q, way: q.way, s: q.s - 4, end: q.s + 4, from: 9, plan: (r, p) => { p.sharp = voit(r, q, 'presses'); },
       act: (r, p) => {
         const d = q.s - r.s; if (abs(r.x - q.x) > 5.4) return;
         const now = pressAt(q, this.time);
@@ -182,7 +182,7 @@ export class Race {
   }
   trampoline(g) {
     return {
-      genre: 'tremplin', s: g.a - 1, end: g.a + 3, from: 13, plan: (r, p) => { p.ok = attentif(r, 'tremplin'); p.x = [-11, 0, 11][clamp(Math.round(r.x / 11) + 1, 0, 2)] + rnd(-1.5, 1.5); },
+      genre: 'tremplin', objet: g, s: g.a - 1, end: g.a + 3, from: 13, plan: (r, p) => { p.ok = attentif(r, 'tremplin'); p.x = [-11, 0, 11][clamp(Math.round(r.x / 11) + 1, 0, 2)] + rnd(-1.5, 1.5); },
       act: (r, p) => {
         r.tx = p.x; r.guide = 1; if (r.s < g.a - 3.4 || r.mode !== 'run') return;
         const end = p.ok ? g.b + rnd(3, 9) : g.b - rnd(4, 9), time = (end - r.s) / 25; Object.assign(r, { mode: 'fly', fly: { t: 0, time, from: r.s, to: end, h: 17 }, vs: 25, vx: 0 });
@@ -264,7 +264,7 @@ export class Race {
       eruption: () => { rain(17, 'lave'); return ['Éruption !', 'Des bombes de lave tombent du ciel']; },
       avalanche: () => { for (let i = 0; i < 10; i++) add('neige', { s: lead.s + 42 + i * 5.5, x: rnd(-EDGE + 2, EDGE - 2), y: 0, vy: 0, v: rnd(13, 17), r: rnd(1.9, 3.2) }); return ['Avalanche !', 'Des boules de neige dévalent la piste']; },
       requin: () => { for (const i of [0, 1]) add('requin', { s: lead.s + 48 + i * 26, x: 0, x0: (i ? -1 : 1) * rnd(3, 9), v: 23 }); return ['Alerte requins !', 'Ils foncent dans le peloton']; },
-      fantome: () => { const l = alive.slice(0, Math.ceil(alive.length / 2)).filter(r => r.giant <= 0 && r.mode !== 'air' && !forkAt(r.s) && r.s > 40); if (!l.length) return; const r = pick(l); this.hooks.star(r); add('fantome', { r, s: r.s, x: r.x, y: 16 }); return ['Le fantôme a choisi…', r.name + ' est emporté en arrière']; },
+      fantome: () => { const l = alive.slice(0, Math.ceil(alive.length / 2)).filter(r => r.giant <= 0 && r.mode !== 'air' && !forkAt(r.s) && r.s > 40); if (!l.length) return; const r = pick(l); add('fantome', { r, s: r.s, x: r.x, y: 16 }); return ['Le fantôme a choisi…', r.name + ' est emporté en arrière']; },
       trounoir: () => { add('trou', { s: this.spot(alive[floor(alive.length / 2)].s + 24), x: 0, y: 8 }); return ['Trou noir !', 'Il aspire, puis il recrache']; },
     };
     let said = all[key](); if (!said) said = all[key = 'cadeaux'](); this.hooks.event(key, ...said); // annoncé, donc il se passe toujours quelque chose
@@ -389,7 +389,7 @@ export class Race {
     if (r.y < 1 && abs(r.x) > EDGE && abs(r.x) < HALF + 1.5 && !openAt(r.s)) { r.x = sign(r.x) * EDGE; if (r.mode === 'down') r.vx *= -.4; }
     if (r.y <= 0) {
       const tiles = tileAt(r.s), cell = tiles && cellOf(tiles, r.s, r.x); if (cell && cell !== r.cell) { r.cell = cell; cell.load = (cell.load || 0) + 1; if (!cell.t && cell.load >= this.runners.length / 9) { cell.t = .001; cell.load = 0; } } // plus il y a de monde, plus les dalles sont solides
-      if (!supported(r.s, r.x)) { r.gap = gapAt(r.s) || tileAt(r.s); this.compte(!r.gap ? windAt(r.s) ? 'vent' : 'autre' : r.gap.cells ? 'dalles' : r.gap.jump ? 'tremplin' : r.gap.bridges ? 'passerelles' : 'trous', 'f'); r.mode = 'void'; r.vy = min(r.vy, 0); r.boost = 0; r.falls++; this.hooks.anim(r, 'tombe'); this.hooks.fall(r); return; }
+      if (!supported(r.s, r.x)) { r.gap = gapAt(r.s) || tileAt(r.s); const genre = !r.gap ? windAt(r.s) ? 'vent' : 'autre' : r.gap.cells ? 'dalles' : r.gap.jump ? 'tremplin' : r.gap.bridges ? 'passerelles' : 'trous'; this.compte(genre, 'f'); r.mode = 'void'; r.vy = min(r.vy, 0); r.boost = 0; r.falls++; this.hooks.anim(r, 'tombe'); this.hooks.fall(r, genre); return; }
       if (r.y < 0 || r.mode === 'air') { r.y = 0; r.vy = 0; this.hooks.dust(r); if (r.mode === 'air') { r.mode = 'run'; this.hooks.anim(r, 'course'); } }
     }
     if (r.s >= C.LENGTH) this.arrive(r);

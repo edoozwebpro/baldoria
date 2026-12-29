@@ -8,6 +8,7 @@ import { mat, canvas, createInk, FONT } from './style.js';
 import { Race, SPECIAL, TITRES, RECHARGE, RETARD, rnd } from './simulation.js';
 import { creerBilan, NOMS_PIEGES, CIBLES } from './bilan.js';
 import { createSurprises, bombe } from './surprises.js';
+import { creerRealisateur } from './realisateur.js';
 import { son, allumer, regler, mesurer, NOMS } from './sons.js';
 
 const $ = id => document.getElementById(id), MAX = 100;
@@ -74,13 +75,12 @@ let light = store.get('leger', false);
 const entrants = new Map(), waiting = new Map(), shades = new Map(); let state = 'salle', countdown = 0, slow = 0, follow = null, wins = store.get('victoires', {});
 const race = new Race({
   anim(r, move) { r.anim?.play(move, 'course'); },
-  hit(r) { bruit('choc', r); place(v, r.s, r.x, r.y + 2.5); for (let i = 0; i < 7; i++) puff(v, i % 2 ? '#fff' : GOLD, 9, .55, .5, 8); },
+  hit(r) { if (r.mode === 'down') regie.choc(r, race.cause); bruit('choc', r); place(v, r.s, r.x, r.y + 2.5); for (let i = 0; i < 7; i++) puff(v, i % 2 ? '#fff' : GOLD, 9, .55, .5, 8); },
   dust(r) { place(v, r.s, r.x, .3); for (let i = 0; i < 4; i++) puff(v, '#ffffff', 4, .55, .45); },
-  fall(r) { bruit('tombe', r); },
+  fall(r, genre) { regie.chute(r, genre); bruit('tombe', r); },
   son: (name, r) => { bruit(name, r); if (name === 'boum' && r.skin) exploser(r); },
-  star(r) { if (!follow && !manual) { star = r; starTime = 4.4; cut = true; } }, // la caméra va voir la victime du fantôme
   warn(key, text) { son('annonce'); banner(text, 'Un événement arrive', 2.3); },
-  arrive(r) { son(r.place === 1 ? 'gagne' : 'arrive'); if (r.place <= 3) { for (const x of [-15, 15]) confetti(C.LENGTH, x, 6, r.place === 1 ? 90 : 35); } if (r.place === 1) { slow = 1.1; shot('avant', 6); banner(r.name + ' gagne !', 'Qui complète le podium ?', 4); } },
+  arrive(r) { son(r.place === 1 ? 'gagne' : 'arrive'); if (r.place <= 3) { for (const x of [-15, 15]) confetti(C.LENGTH, x, 6, r.place === 1 ? 90 : 35); } if (r.place === 1) { slow = Math.max(slow, 1.1); banner(r.name + ' gagne !', 'Qui complète le podium ?', 4); } },
   event(key, title, text) { son(key); if (key === 'eruption' || key === 'avalanche') shake = 1; if (key === 'eruption') lueur = 1; banner(title, text, 4.5); },
   vote: (etape, v) => afficherVote(etape, v),
   end(order) { finish(order); },
@@ -148,7 +148,7 @@ function room() {
   for (const [login, e] of waiting) if (entrants.size < MAX || entrants.has(login)) entrants.set(login, e); waiting.clear();
   while (race.runners.length) unspawn(race.runners[0]);
   const id = gp.list[gp.index], graine = $('nouvelles').checked && !window.frozen ? ((gp.graines ||= [])[gp.index] ||= tirer(id)) : forcee; if (loaded !== id + graine) { loadCourse(id, graine); loaded = id + graine; saveGrandPrix(); }
-  race.interactif = $('interactif').checked; race.reset(); $('aideGrab').hidden = !race.interactif; track.refresh(); state = 'salle'; follow = star = null; crown.visible = false; slow = 0;
+  race.interactif = $('interactif').checked; race.reset(); $('aideGrab').hidden = !race.interactif; track.refresh(); state = 'salle'; follow = null; $('regie').hidden = true; crown.visible = false; slow = 0;
   for (const e of entrants.values()) { e.runner = null; spawn(e); e.pending = 0; }
   $('room').hidden = $('program').hidden = false; for (const k of ['rank', 'progress', 'results', 'banner', 'big', 'title', 'vote', 'ordres']) $(k).hidden = true; soutiens.clear(); showProgram(); showCount(); cut = snap = true;
 }
@@ -167,7 +167,7 @@ function finish(order) {
   son('podium'); podium(order); const time = r => r.finish ? r.finish.toFixed(1).replace('.', ',') + ' s' : 'en route';
   $('resultTitle').textContent = 'Arrivée'; $('resultList').replaceChildren(...order.slice(0, points ? 8 : 12).map(r => row(r.place, r.name, points ? '+' + r.won : time(r), r.color)));
   const top = points ? standing() : []; $('resultGeneral').hidden = !top.length; $('resultGeneralList').replaceChildren(...top.slice(0, 5).map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color)));
-  $('results').hidden = false; $('rank').hidden = $('progress').hidden = $('banner').hidden = $('vote').hidden = $('ordres').hidden = true; showCount(); cut = true;
+  $('results').hidden = false; $('rank').hidden = $('progress').hidden = $('banner').hidden = $('vote').hidden = $('ordres').hidden = $('regie').hidden = true; showCount(); cut = true;
 }
 // Sur le podium sans avoir couru la dernière course : on fait venir son personnage.
 function guest(p) { const r = spawn({ login: p.login, name: p.name, color: p.color }); Object.assign(r, { place: MAX + 1, mode: 'done', spot: { s: C.PODIUM, x: 0 } }); return r; }
@@ -186,12 +186,13 @@ function reward(login, seconds) { // renvoie vrai si le joueur en profite
 }
 const secs = n => n.toFixed(1).replace('.0', '').replace('.', ',') + ' s';
 function thanks(name, why, given) { note(given ? `${name} : ${why}, boost de ${secs(given)}${state === 'course' ? '' : ' au départ'} !` : `Merci ${name} : ${why} !`); }
+const aLImage = m => { const r = entrants.get(m.login)?.runner; if (r && state === 'course' && $('paid').checked) regie.vedette(r, [{ name: r.name, color: r.color }, ' met le turbo !']); }; // merci : son chat passe à l'écran
 const bitSeconds = b => b >= 5000 ? 5 : b >= 1000 ? 4 : b >= 500 ? 3 : b >= 100 ? 2 : 1;
-function onBits(m) { if ($('paid').checked) thanks(m.name, m.bits + ' bits', reward(m.login, bitSeconds(m.bits))); }
+function onBits(m) { if ($('paid').checked) thanks(m.name, m.bits + ' bits', reward(m.login, bitSeconds(m.bits))); aLImage(m); }
 function onSub(m) {
   if (!$('paid').checked) return;
   thanks(m.name, m.gifts ? `${m.gifts} sub${m.gifts > 1 ? 's' : ''} offert${m.gifts > 1 ? 's' : ''}` : 'sub', reward(m.login, m.gifts ? 5 : 4));
-  if (m.gifts) { let n = 0; for (const e of entrants.values()) if (e.login !== m.login && reward(e.login, 1.5)) n++; if (n) note('Petit boost pour tout le monde !'); }
+  aLImage(m); if (m.gifts) { let n = 0; for (const e of entrants.values()) if (e.login !== m.login && reward(e.login, 1.5)) n++; if (n) note('Petit boost pour tout le monde !'); }
 }
 /* ---------- Le chat joue pendant la course ---------- */
 const soutiens = new Map(); let dernierGrab = 0; // qui a encouragé, et quand
@@ -264,10 +265,11 @@ function dessinerProfil(order) {
   for (let i = order.length - 1; i >= 0; i--) { const r = order[i], k = i ? r === follow ? 1.15 : .74 : 1.3, s = Math.min(C.LENGTH, Math.max(0, r.s)); g.setTransform(d * k, 0, 0, d * k, X(s) * d, (profil.Y(hauteur(s, r.x || .1)) - 8 * k) * d); g.fillStyle = r.color; g.fill(TETE); g.lineWidth = 2.4 / Math.sqrt(k); g.strokeStyle = '#17131a'; g.stroke(TETE); }
 }
 
-/* ---------- Caméra : un petit réalisateur automatique ---------- */
-let angle = 'arriere', angleTime = 9, focus = 0, focusX = 0, cut = true; const eye = new THREE.Vector3(), look = new THREE.Vector3(), eyeTo = new THREE.Vector3(), lookTo = new THREE.Vector3();
-const PLAN = ['arriere', 'avant', 'arriere', 'cote']; let planIndex = 0;
-function shot(name, time) { angle = name; angleTime = time; cut = true; }
+/* ---------- Caméra : pendant la course, le réalisateur choisit les plans (realisateur.js) ---------- */
+let focus = 0, cut = true, visee = 49; const eye = new THREE.Vector3(), look = new THREE.Vector3(), eyeTo = new THREE.Vector3(), lookTo = new THREE.Vector3();
+const regie = creerRealisateur({ camera, commente: mots => { if (!mots) $('regie').hidden = true; else if (!manual && $('commentaires').checked) commenter(mots); }, ralenti: t => { if (!manual) slow = Math.max(slow, t); } });
+const shot = (name, time) => regie.forcer(name, time); // pour les essais : un plan imposé
+let motTime = 0; function commenter(mots) { const p = creer('p', '', 'bande'); p.append(...mots.map(m => m.name ? teinter(creer('i', m.name), m.color) : m)); $('regie').replaceChildren(p); $('regie').hidden = false; motTime = 3.2; }
 function moveCamera(dt) {
   if (state === 'survol') { const u = Math.min(1, flight / FLIGHT), s = C.LENGTH * u * u * (3 - 2 * u); place(eyeTo, s - 34, Math.sin(u * 9) * 20, 25, true); place(lookTo, s + 34, 0, 2, true); cut = true; }
   else if (state === 'salle' || state === 'compte') {
@@ -275,23 +277,18 @@ function moveCamera(dt) {
     if (state === 'salle') { place(eyeTo, 31 + back * .6, sway * .5, 11 + back * .7); place(lookTo, -9 - back, 0, 3.5); } else { place(eyeTo, -34 - rows * 3.4, 0, 17); place(lookTo, 8, 0, 2); }
   } else if (state === 'fin' || state === 'sacre') { const t = Math.sin(performance.now() / 5000) * 8; place(eyeTo, C.PODIUM + 24, t - 3, 11); place(lookTo, C.PODIUM, -4, 6.5); }
   else {
-    const order = race.order, first = order.find(r => !r.place && r.mode !== 'void') || order.find(r => !r.place) || order[0], f = follow && !follow.place ? follow : star || first; if (!f) return; if (star && ((starTime -= dt) <= 0 || star.place)) { star = null; cut = true; }
-    const k = cut ? 1 : 1 - Math.exp(-dt * 3.2), chase = order.filter(r => !r.place)[4], s = Math.min(f === first && chase ? f.s - Math.min(9, (f.s - chase.s) * .5) : f.s, C.LENGTH + 6); focus += (s - focus) * k; focusX += (f.x * .55 - focusX) * k;
-    if ((angleTime -= dt) <= 0) { planIndex = (planIndex + 1) % PLAN.length; const a = PLAN[planIndex]; shot(a, a === 'arriere' ? rnd(9, 13) : 5); }
-    const g = angle === 'avant' ? [focus + 27, focusX * .5 - 5, 10, focus - 5, focusX, 2.5] : angle === 'cote' ? [focus + 7, 40, 15, focus - 2, 0, 1] : [focus - 34, focusX * .8, 17, focus + 14, focusX * .7, 3.2];
-    const fork = C.forks.find(g => focus > g.a - 30 && focus < g.b - 4); // à la fourche, on prend de la hauteur pour voir les deux chemins
-    if (fork) { place(eyeTo, focus - 40, focusX * .3, 30, true); place(lookTo, focus + 17, focusX * .4, 2, true); if (angle !== 'arriere') shot('arriere', 4); if (forking !== fork) { forking = fork; cut = angle !== 'arriere'; } return aimCamera(dt); } forking = null;
-    const pres = o => Math.abs(o.s - g[0]) < 15, above = angle === 'cote' ? 0 : C.hammers.some(pres) ? 29 : C.presses.some(pres) ? (decor.theme.piste.habit ? 24 : 29) : 0; // on passe au-dessus des portiques, ou entre les idoles et la poutre
-    place(eyeTo, g[0], g[1], Math.max(g[2], above) + f.y * .4); place(lookTo, g[3], g[4], g[5] + f.y * .7);
+    regie.filmer(dt, follow && !follow.place ? follow : null); if (regie.coupe) cut = true; eyeTo.copy(regie.oeil); lookTo.copy(regie.regard); focus = regie.s;
   }
   aimCamera(dt);
 }
-let forking = null, shake = 0, star = null, starTime = 0;
+let shake = 0, coupee = true;
+function zoomer(a) { if (Math.abs(camera.fov - a) > .01) { camera.fov = a; camera.updateProjectionMatrix(); } }
 function aimCamera(dt) {
-  if (manual && !snap) return freeCamera(dt);
-  const k = cut ? 1 : 1 - Math.exp(-dt * (state === 'course' ? 7 : 2.5)); eye.lerp(eyeTo, k); look.lerp(lookTo, k); cut = false;
+  if (manual && !snap) { zoomer(49); return freeCamera(dt); }
+  const k = cut ? 1 : 1 - Math.exp(-dt * (state === 'course' ? 7 : 2.5)); eye.lerp(eyeTo, k); look.lerp(lookTo, k); coupee ||= cut; cut = false;
+  zoomer(state === 'course' && !manual ? regie.angle : 49);
   if (manual) return freeCamera(dt);
-  camera.position.copy(eye); if (shake > 0) { shake = Math.max(0, shake - dt * .6); const t = performance.now() / 1000; camera.position.x += Math.sin(t * 47) * shake * .45; camera.position.y += Math.sin(t * 61) * shake * .35; } camera.lookAt(look);
+  camera.position.copy(eye); if (shake > 0) { shake = Math.max(0, shake - dt * .6); const t = performance.now() / 1000; camera.position.x += Math.sin(t * 47) * shake * .45; camera.position.y += Math.sin(t * 61) * shake * .35; } camera.lookAt(look); camera.updateMatrixWorld();
 }
 
 /* ---------- Caméra libre : ZQSD et clic droit ---------- */
@@ -330,7 +327,7 @@ const lavaMat = bombe(); const ballGeo = new THREE.SphereGeometry(1, 28, 18).rot
 const bulles = [], bulleGeo = new THREE.SphereGeometry(1, 28, 18), bulleMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec3 n, e; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); e = normalize(-p.xyz); gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 n, e; void main(){ float f = 1. - max(dot(normalize(n), normalize(e)), 0.), r = smoothstep(.45, 1., f), h = smoothstep(.93, .97, dot(normalize(n), normalize(vec3(-.45, .6, .65)))); gl_FragColor = vec4(mix(vec3(.25, .75, 1.), vec3(1.), max(r * r, h)), .1 + .75 * r + .8 * h); }' });
 // Les pseudos ne se recouvrent pas : les plus proches d'abord, les autres montent un peu ou s'effacent.
 let caches = [], cacheTime = 0;
-function zones() { const g = $('game').getBoundingClientRect(); caches = ['rank', 'vote', 'progress', 'ordres', 'banner', 'gifts', 'room', 'program', 'results'].filter(k => !$(k).hidden).map(k => $(k).getBoundingClientRect()).filter(b => b.width).map(b => ({ x: ((b.left + b.right) / 2 - g.left) / g.width * 2 - 1, y: 1 - ((b.top + b.bottom) / 2 - g.top) / g.height * 2, hw: b.width / g.width, hh: b.height / g.height })); }
+function zones() { const g = $('game').getBoundingClientRect(); caches = ['rank', 'vote', 'progress', 'ordres', 'banner', 'gifts', 'regie', 'room', 'program', 'results'].filter(k => !$(k).hidden).map(k => $(k).getBoundingClientRect()).filter(b => b.width).map(b => ({ x: ((b.left + b.right) / 2 - g.left) / g.width * 2 - 1, y: 1 - ((b.top + b.bottom) / 2 - g.top) / g.height * 2, hw: b.width / g.width, hh: b.height / g.height })); }
 function declutter(lead) {
   const up = 1 / Math.tan(camera.fov * Math.PI / 360), used = [...caches], tries = state === 'salle' ? 7 : 3;
   for (const r of race.runners) r.pret.visible = false; const tags = race.runners.filter(r => r.tag.visible).map(r => ({ r, d: r.tag.position.distanceTo(camera.position) - (r === lead || r === follow ? 999 : 0) })).sort((a, b) => a.d - b.d);
@@ -353,10 +350,10 @@ function draw(dt) {
     const seen = frustum.intersectsSphere(sphere) && g.position.distanceTo(camera.position) < 230; g.visible = seen;
     r.anim.update(r.mode === 'down' ? dt * 1.3 : dt, Math.max(.25, Math.hypot(r.vs, r.vx) / RUN_SPEED / .8 * .72 / r.scale));
     if (seen && r.boost > 0 && r.mode !== 'void') { place(v, r.s - 1.5, r.x + rnd(-.8, .8), r.y + rnd(.6, 3.4)); puff(v, Math.random() < .5 ? GOLD : r.color, 2, .55, .55); }
-    const d = g.position.distanceTo(camera.position), h = Math.min(2.6, Math.max(1, d * .034)) * (d > 75 ? .75 : 1); r.tag.visible = seen && d < 140; r.tag.scale.set(h * r.tag.userData.ratio, h, 1); r.tag.position.copy(g.position).y += (r.mode === 'down' ? 4 : 5.1) * r.scale + h * .5; r.tag.renderOrder = 1000 - d;
+    const d = g.position.distanceTo(camera.position) * Math.tan(camera.fov * Math.PI / 360) / .4557, h = Math.min(2.6, Math.max(Math.min(1, d * .046), d * .034)) * (d > 75 ? .75 : 1); r.tag.visible = seen && d < 140; r.tag.scale.set(h * r.tag.userData.ratio, h, 1); r.tag.position.copy(g.position).y += (r.mode === 'down' ? 4 : 5.1) * r.scale + h * .5; r.tag.renderOrder = 1000 - d;
   }
   declutter(lead);
-  crown.visible = !!lead && state !== 'salle' && state !== 'compte' && lead.char.group.visible && lead.mode !== 'void'; if (crown.visible) { crown.position.copy(lead.tag.position).y += lead.tag.scale.y * .5 + .5 + Math.sin(performance.now() / 250) * .15; crown.rotation.y += dt * 2; }
+  crown.visible = !!lead && state !== 'salle' && state !== 'compte' && lead.char.group.visible && lead.mode !== 'void'; if (crown.visible) { const k = Math.min(1, lead.tag.scale.y); crown.scale.setScalar(k); crown.position.copy(lead.tag.position).y += lead.tag.scale.y * .5 + .5 * k + Math.sin(performance.now() / 250) * .15; crown.rotation.y += dt * 2; }
   // Boucliers
   let nb = 0; for (const r of race.runners) if (r.bouclier > 0 && !r.place && r.char.group.visible) { let b = bulles[nb]; if (!b) scene.add(b = bulles[nb] = new THREE.Mesh(bulleGeo, bulleMat)); nb++; b.visible = true; b.position.copy(r.char.group.position).y += 2.1 * r.scale; const k = 3 * r.scale * Math.min(1, r.bouclier * 4); b.scale.setScalar(k * (1 + Math.sin(performance.now() / 160 + nb) * .025)); } for (let i = nb; i < bulles.length; i++) bulles[i].visible = false;
   // Flammes des bombes de lave
@@ -375,11 +372,11 @@ function tick(dt) { // une avancée du jeu, sans dessin
   if (state === 'survol' && (flight += dt) > FLIGHT) countIn();
   if (state === 'compte') {
     countdown -= dt; const n = Math.ceil(countdown - .6); $('big').hidden = false; const said = n > 0 ? String(n) : 'GO !'; if ($('big').textContent !== said) { $('big').textContent = said; son(n > 0 ? 'bip' : 'go'); }
-    if (countdown <= .6) { state = 'course'; race.start(); $('rank').hidden = $('progress').hidden = false; $('ordres').hidden = !race.interactif; for (const b of bandes.values()) b.remove(); bandes.clear(); planIndex = 0; angle = 'arriere'; angleTime = 14; focus = 0; focusX = 0; showCount(); setTimeout(() => { $('big').hidden = true; $('big').textContent = ''; }, 700); }
+    if (countdown <= .6) { state = 'course'; race.start(); $('rank').hidden = $('progress').hidden = false; $('ordres').hidden = !race.interactif; for (const b of bandes.values()) b.remove(); bandes.clear(); regie.demarrer(race, !!decor.theme.piste.habit); cut = true; showCount(); setTimeout(() => { $('big').hidden = true; $('big').textContent = ''; }, 700); }
   }
   if (state === 'course' && race.interactif) fauxChat(dt); if (voteTime > 0 && (voteTime -= dt) <= 0) $('vote').hidden = true; if ((cacheTime -= dt) <= 0) { cacheTime = .3; zones(); }
   for (let left = Math.min(dt, .1); left > 0; left -= 1 / 60) race.update(Math.min(left, 1 / 60));
-  if (bannerTime > 0 && (bannerTime -= dt) <= 0) $('banner').hidden = true;
+  if (bannerTime > 0 && (bannerTime -= dt) <= 0) $('banner').hidden = true; if (motTime > 0 && (motTime -= dt) <= 0) $('regie').hidden = true;
   if (state === 'course' && (rankTime -= dt) <= 0) { rankTime = .2; showRank(); }
   if ((state === 'fin' || state === 'sacre') && (party -= dt) <= 0) { party = .8; confetti(C.PODIUM, rnd(-14, 14), 14, 22); }
   return dt;
@@ -389,7 +386,7 @@ let lit = -1;
 function render(dt) {
   const box = $('game'), W = box.clientWidth, H = box.clientHeight, size = renderer.getSize(new THREE.Vector2()); if (size.x !== W || size.y !== H) { renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   const now = performance.now() / 1000; renderer.info.reset(); moveCamera(dt); track.update(state === 'course' ? race.time : now, dt, camera.position, Math.min(decor.theme.brume[2], 900) * (light ? .5 : .8)); draw(dt); updateParts(dt); decor.update(now, dt, camera.position);
-  if (!manual) lit = camera.position.z > look.z ? 1 : -1;
+  if (!manual && (coupee || state !== 'course')) lit = camera.position.z > look.z ? 1 : -1; coupee = false; // (elle ne change de côté qu'au changement de plan)
   sun.target.position.copy(look); sun.position.copy(look).add(v.set(-48, 62, 26 * lit)); // la lumière vient du côté de la caméra : ce qu'on regarde n'est jamais dans l'ombre
   if (lueur > 0) lueur = Math.max(0, lueur - dt * .35); hemi.intensity = decor.theme.ambiance[2] * (1 + lueur * (.35 + .25 * Math.sin(now * 17)));
   ink.render(scene, camera, !light && !decor.theme.reel, light ? 0 : decor.theme.halo || 0, echelle);
@@ -427,7 +424,7 @@ let bot = 0; const NAMES = ['Biscotte', 'Zorblax', 'MamieGamer', 'PixelPanda', '
 $('bots').onclick = () => { for (let i = 0; i < 10; i++) { const n = bot++; join({ login: '~bot' + n, name: NAMES[n % NAMES.length] + (n >= NAMES.length ? Math.floor(n / NAMES.length) + 1 : ''), bot: true }); } };
 const someone = () => { const l = [...entrants.values()].filter(e => e.runner && !e.runner.place); return l[Math.floor(Math.random() * l.length)] || { login: '?', name: 'Quelqu’un' }; };
 $('fakeSub').onclick = () => onSub({ ...someone(), gifts: 0 }); $('fakeGift').onclick = () => onSub({ ...someone(), gifts: 5 }); $('fakeBits').onclick = () => onBits({ ...someone(), bits: 500 });
-for (const [k, d] of [['interactif', true], ['nouvelles', true], ['auto', true]]) { $(k).checked = store.get(k, d); $(k).addEventListener('change', () => { store.set(k, $(k).checked); $(k).blur(); if (k === 'auto') regle(0); else if (state === 'salle') change(room); }); }
+for (const [k, d] of [['interactif', true], ['nouvelles', true], ['commentaires', true], ['auto', true]]) { $(k).checked = store.get(k, d); $(k).addEventListener('change', () => { store.set(k, $(k).checked); $(k).blur(); if (k === 'auto') regle(0); else if (k === 'commentaires') $('regie').hidden = true; else if (state === 'salle') change(room); }); }
 $('paid').checked = store.get('boostsPayants', true); $('paid').onchange = () => store.set('boostsPayants', $('paid').checked);
 $('volume').value = store.get('volume', 60); regler($('volume').value / 100); $('volume').oninput = () => { allumer(); regler($('volume').value / 100); store.set('volume', +$('volume').value); }; $('volume').onchange = () => { son('boost'); $('volume').blur(); };
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, allumer);
@@ -438,4 +435,4 @@ $('connect').onsubmit = e => { e.preventDefault(); const name = $('channel').val
 $('channel').value = store.get('channel', ''); if ($('channel').value) $('connect').requestSubmit();
 setLight(light, false); if (gp) saveGrandPrix(); else newGrandPrix('complet'); document.fonts.load(`800 20px ${FONT}`).finally(() => change(room));
 renderer.domElement.addEventListener('webglcontextrestored', () => note('La carte graphique a eu un raté, le jeu a repris'));
-window.course = {sons: { NOMS, mesurer }, info: () => ({ ...renderer.info.render, ...renderer.info.memory }), race, entrants, waiting, onMessage, onSub, chat, tick, render, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id, graine = 0) { newGrandPrix('libre', id); forcee = graine; room(); }, regle, bilan, COLORS };
+window.course = {sons: { NOMS, mesurer }, info: () => ({ ...renderer.info.render, ...renderer.info.memory }), race, entrants, waiting, onMessage, onSub, chat, tick, render, viser: moveCamera, regie, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id, graine = 0) { newGrandPrix('libre', id); forcee = graine; room(); }, regle, bilan, COLORS };

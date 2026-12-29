@@ -56,7 +56,8 @@ button.stage{cursor:pointer}button.stage:hover,.stage[data-now],button.stage:foc
 #vote li{--p:0%;display:flex;gap:10px;align-items:baseline;width:270px;padding:9px 16px 4px 24px;font-size:22px;font-weight:800;clip-path:var(--dechire);background:var(--trame),linear-gradient(90deg,var(--c) var(--p),#fff calc(var(--p) + .5%));transition:--p .4s,opacity .3s,width .3s}
 #vote li b{font-weight:900;font-size:26px;min-width:20px}#vote li span{flex:1}#vote[data-fini] li:not([data-gagne]){opacity:.35}#vote li[data-gagne]{width:290px}
 #ordres{position:absolute;left:-8px;bottom:12px;display:grid;gap:3px;font-size:17px;pointer-events:none}#ordres p{padding-left:20px}#ordres b{font-weight:900}#ordres p:nth-child(1){--c:var(--jaune)}#ordres p:nth-child(2){margin-left:5px}
-#gifts{position:absolute;left:-8px;bottom:104px;display:grid;gap:3px;max-width:420px}#gifts p{padding-left:20px;font-size:18px;font-weight:700}#gifts i{font-style:normal;margin:0 -3px;padding:4px 7px 1px;background:var(--c);color:var(--t)}
+#gifts{position:absolute;left:-8px;bottom:166px;display:grid;gap:3px;max-width:420px}#gifts p{padding-left:20px;font-size:18px;font-weight:700}#regie{position:absolute;left:50%;bottom:112px;transform:translateX(-50%) rotate(-.8deg);width:max-content;max-width:64%}#regie p{--c:var(--noir);--t:#fff;padding:8px 26px 3px;font-size:26px;font-weight:800;text-align:center;animation:coller .2s ease-out}
+#gifts i,#regie i{font-style:normal;margin:0 -3px;padding:4px 7px 1px;background:var(--c);color:var(--t)}
 #results{left:-8px;width:360px;max-height:calc(100% - 40px);overflow:hidden}#resultTitle{font-size:46px;--c:var(--accent);--t:#fff;padding:12px 30px 2px 26px;transform:rotate(-1.5deg);margin-bottom:6px}#results .rows li{padding-left:22px}
 #loading{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:var(--accent);color:#fff;font-size:60px;font-weight:900}
 #help{position:absolute;left:50%;bottom:102px;transform:translateX(-50%);width:max-content;max-width:96%;padding:7px 22px 4px;font-size:17px}#help b{font-weight:900}#help span{margin:0 14px 0 6px}
@@ -76,7 +77,7 @@ details>div{position:absolute;bottom:44px;left:0;width:330px;padding:14px;backgr
 #bilan>div{width:470px;display:block;left:auto;right:0}#bilan table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}#bilan td,#bilan th{padding:3px 6px 1px 0;text-align:right;font-variant-numeric:tabular-nums}#bilan th{font-weight:700;color:#c9c0d2}#bilan :is(td,th):first-child{text-align:left}#bilan p{margin-bottom:6px}
 @media(max-width:1000px){#rank,#vote{width:190px}#room{width:290px}#program{width:280px}.stage,.stage[data-now]{width:250px}#banner h2{font-size:28px}#title h1{font-size:64px}#ordres{display:none}}
 @media(max-height:680px){.stage small{display:none}#general,.aide{display:none!important}#room h1{font-size:76px}}
-@media(prefers-reduced-motion:reduce){#banner>*{animation:none}#rankList button{transition:none}}
+@media(prefers-reduced-motion:reduce){#banner>*,#regie p{animation:none}#rankList button{transition:none}}
 </style>
 <body>
 <div id="game">
@@ -93,6 +94,7 @@ details>div{position:absolute;bottom:44px;left:0;width:330px;padding:14px;backgr
   <div id="title" hidden><p id="titleRound" class="bande"></p><h1 id="titleName" class="bande"></h1><p id="titleText" class="bande"></p></div>
   <div id="help" class="bande" hidden><b>Z Q S D</b><span>se déplacer</span><b>Clic droit</b><span>tourner la caméra</span><b>A et E</b><span>descendre, monter</span><b>Maj</b><span>aller plus vite</span><b>R</b><span>revenir sur la course</span></div>
   <div id="gifts" aria-live="polite"></div>
+  <div id="regie" hidden></div>
   <div id="banner" role="status" hidden><h2></h2><p></p></div>
   <div id="big" hidden></div>
   <div id="loading" role="status"><p>On installe la piste</p></div>
@@ -109,6 +111,7 @@ details>div{position:absolute;bottom:44px;left:0;width:330px;padding:14px;backgr
   <label><input type="checkbox" id="nouvelles" checked>Piste nouvelle à chaque course</label>
   <details><summary>Essayer sans chat</summary><div><button id="bots">Ajouter 10 faux joueurs</button><button id="fakeSub">Simuler un sub</button><button id="fakeBits">Simuler 500 bits</button><button id="fakeGift">Simuler 5 subs offerts</button></div></details>
   <details id="bilan"><summary>Statistiques</summary><div><p id="bilanTexte"></p><table id="bilanTable"></table><label><input type="checkbox" id="equilibrage" checked>Régler la difficulté toute seule après chaque course</label><p><button id="bilanVider">Remettre à zéro</button></p></div></details>
+  <label><input type="checkbox" id="commentaires" checked>Commentaires de la caméra</label>
   <label><input type="checkbox" id="auto" checked>Qualité automatique</label>
   <label><input type="checkbox" id="light">Mode léger</label>
   <label>Son<input type="range" id="volume" min="0" max="100" value="60"></label>

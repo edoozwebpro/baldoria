@@ -19,7 +19,6 @@ let isOpen = false; // ouvert par « Lancer ma salle d'attente », fermé au lan
 let questionText = store.get('questions', DEFAULT_QUESTIONS);
 let useBank = store.get('useBank', true);
 let useOnline = store.get('useOnline', true);
-let wordText = store.get('words', DEFAULT_WORDS);
 
 /* ---------- Joueurs ---------- */
 const dot = p => `<i class="dot" style="background:${p.color}"></i>`;
@@ -123,7 +122,7 @@ async function play(key) {
   }
   if (key === 'quiz' && !questionPool($('theme').value).some(x =>
     ['MIX', x.level].includes($('level').value))) {
-    $('notice').textContent = 'Aucune question pour ce thème et ce niveau. Ajoutes-en avec « Questions et mots ».';
+    $('notice').textContent = 'Aucune question pour ce thème et ce niveau. Ajoutes-en avec « Mes questions ».';
     return;
   }
   current = { botMove: def.botMove };
@@ -141,111 +140,11 @@ async function play(key) {
   }
 }
 
-// Limite les rendus quand beaucoup de messages arrivent d'un coup.
-function throttled(fn) { let t; return () => { if (!t) t = setTimeout(() => { t = null; if (onAnswer) fn(); }, 120); }; }
 const delay = () => Number($('delay').value);
 const percent = (n, total) => total ? Math.round(n / total * 100) : 0;
 const present = list => list.filter(p => players.has(p.login));
 
-/* ---------- Jeu 1 : Plancher piégé ---------- */
-async function runFloor() {
-  const zones = [...'ABCDEF'];
-  let alive = [...players.values()];
-  const where = new Map(alive.map(p => [p, zones[rand(6)]]));
-
-  const draw = (title, fallen = null) => {
-    stage.innerHTML = `<h2>${title}</h2><p class="lead">Écris une lettre de A à F pour changer de dalle. Sans réponse, tu restes où tu es. ${plural(alive.length, 'joueur')} encore en jeu.</p>
-      <div class="floor">${zones.map(z => {
-        const here = alive.filter(p => where.get(p) === z);
-        return `<div class="zone ${fallen ? (fallen.includes(z) ? 'fall' : 'safe') : ''}"><b>${z}</b>${chips(here, 12)}</div>`;
-      }).join('')}</div>`;
-  };
-
-  for (let round = 1; round <= 15 && alive.length > 1; round++) {
-    const title = `Manche ${round} : choisis ta dalle`;
-    draw(title);
-    const redraw = throttled(() => draw(title));
-    await collect(delay(), 'Déplacements', (p, text) => {
-      const z = pick(text, 'ABCDEF');
-      if (z && alive.includes(p)) { where.set(p, z); redraw(); }
-    });
-    alive = present(alive);
-    const fallen = shuffle(zones).slice(0, alive.length > 30 || alive.length <= 3 || round > 5 ? 3 : 2);
-    const survivors = alive.filter(p => !fallen.includes(where.get(p)));
-    const names = [...fallen].sort().join(', ');
-    draw(survivors.length ? `Les dalles ${names} s'effondrent !` : `${names} : tout le monde tombe, on rejoue !`, fallen);
-    if (survivors.length) alive = survivors;
-    await wait(5, 'Manche suivante');
-    alive = present(alive);
-  }
-  return alive.map(p => ({ p, points: 50 }));
-}
-
-/* ---------- Jeu 2 : La course ---------- */
-async function runRace() {
-  const GOAL = 10;
-  let racers = [...players.values()].map(p => ({ p, pos: 0, choice: '1', move: '' }));
-  const byPlayer = new Map(racers.map(r => [r.p, r]));
-
-  stage.innerHTML = `<h2 id="raceTitle"></h2>
-    <div class="options">
-      <div class="option"><b>1</b>Marcher<br>+1 case, à coup sûr</div>
-      <div class="option"><b>2</b>Courir<br>+2 cases, 7 chances sur 10</div>
-      <div class="option"><b>3</b>Sauter<br>+4 cases ou −1, 45 % de réussite</div>
-    </div>
-    <p class="lead">Écris 1, 2 ou 3. Sans réponse, ton dernier choix est rejoué. <span id="raceCount"></span></p><div class="lanes" id="lanes"></div>`;
-
-  const draw = title => {
-    $('raceTitle').textContent = title;
-    $('raceCount').textContent = racers.length > 10 ? `Les 10 premiers sur ${racers.length} :` : '';
-    const top = [...racers].sort((a, b) => b.pos - a.pos).slice(0, 10);
-    // On garde les couloirs existants pour que les pions glissent.
-    const old = new Map([...$('lanes').children].map(el => [el.dataset.login, el]));
-    $('lanes').replaceChildren(...top.map(r => {
-      let el = old.get(r.p.login);
-      if (!el) {
-        el = document.createElement('div');
-        el.className = 'lane'; el.dataset.login = r.p.login;
-        el.innerHTML = `${chip(r.p)}<div class="road"><i style="background:${r.p.color};left:0"></i></div><span class="move"></span>`;
-      }
-      return el;
-    }));
-    void $('lanes').offsetWidth;
-    top.forEach((r, i) => {
-      const el = $('lanes').children[i];
-      el.classList.toggle('lead1', r.pos > 0 && r.pos === top[0].pos);
-      el.querySelector('.road i').style.left = Math.min(100, r.pos / GOAL * 100) + '%';
-      el.querySelector('.move').textContent = r.move;
-    });
-  };
-
-  for (let turn = 1; ; turn++) {
-    racers.forEach(r => { r.move = ''; });
-    draw(`Tour ${turn} : à toi de jouer`);
-    await collect(delay(), 'Choix', (p, text) => {
-      const c = pick(text, '123'); const r = byPlayer.get(p);
-      if (c && r) r.choice = c;
-    });
-    racers = racers.filter(r => players.has(r.p.login));
-    if (!racers.length) return [];
-    for (const r of racers) {
-      const luck = Math.random();
-      const step = r.choice === '1' ? 1 : r.choice === '2' ? (luck < .7 ? 2 : 0) : (luck < .45 ? 4 : -1);
-      r.pos = Math.max(0, r.pos + step);
-      r.move = step > 0 ? `avance de ${step}` : step < 0 ? 'tombe !' : 'trébuche';
-    }
-    const best = Math.max(...racers.map(r => r.pos));
-    draw(best >= GOAL ? "Ligne d'arrivée franchie !" : `Tour ${turn} : résultat`);
-    await wait(5, best >= GOAL ? 'Résultats' : 'Tour suivant');
-    if (best >= GOAL) {
-      const places = [...new Set(racers.map(r => r.pos))].sort((a, b) => b - a);
-      return racers.map(r => ({ p: r.p, points: [50, 30, 15][places.indexOf(r.pos)] || 0 }))
-        .filter(r => r.points).sort((a, b) => b.points - a.points);
-    }
-  }
-}
-
-/* ---------- Jeu 3 : Quiz ---------- */
+/* ---------- Quiz ---------- */
 const LEVELS = { FACILE: { name: 'Facile', points: 20 }, MOYEN: { name: 'Moyen', points: 30 }, DIFFICILE: { name: 'Difficile', points: 40 } };
 // Points selon la place parmi les bonnes réponses : 10 % de moins par place, jamais sous le quart.
 const placePoints = (max, place) => Math.round(max * Math.max(.25, 1 - .1 * (place - 1)));
@@ -365,48 +264,9 @@ async function runQuiz() {
   return results;
 }
 
-/* ---------- Jeu 4 : Mot mélangé ---------- */
-function parseWords(text) {
-  return text.split('\n').map(plain).filter(Boolean).map(w => {
-    if (!/^[A-Z]{4,14}$/.test(w) || new Set(w).size < 2) throw new Error(`Mot « ${w} » : 4 à 14 lettres, sans espace ni tiret`);
-    return w;
-  });
-}
-
-async function runWords() {
-  const list = shuffle(parseWords(wordText)).slice(0, 6);
-  const totals = new Map();
-  for (const [i, word] of list.entries()) {
-    let mixed; do mixed = shuffle(word).join(''); while (mixed === word);
-    current.word = word;
-    let winner = null, shown = -1;
-    const seconds = delay() * 2;
-    stage.innerHTML = `<p class="lead">Mot ${i + 1} sur ${list.length}. Le premier qui l'écrit dans le chat gagne 20 points.</p><h2 id="wordTitle">Quel est ce mot ?</h2>
-      <div class="letters">${[...mixed].map(l => `<span>${l}</span>`).join('')}</div><div class="letters" id="hints"></div>`;
-    const hints = n => { $('hints').innerHTML = [...word].map((l, k) => k < n ? `<span class="hint">${l}</span>` : '<span class="blank">?</span>').join(''); };
-    await collect(seconds, 'Cherchez', (p, text) => {
-      if (!winner && plain(text).replace(/^!/, '') === word) winner = p;
-    }, {
-      until: () => winner,
-      tick: left => {
-        const n = Math.floor((1 - left / seconds) * Math.ceil(word.length * .7));
-        if (n !== shown) { shown = n; hints(n); }
-      },
-    });
-    hints(word.length);
-    $('wordTitle').textContent = winner ? `${winner.name} a trouvé !` : 'Personne n\'a trouvé…';
-    if (winner) totals.set(winner, (totals.get(winner) || 0) + 20);
-    await wait(6, i + 1 < list.length ? 'Mot suivant' : 'Résultats');
-  }
-  return [...totals].map(([p, points]) => ({ p, points })).sort((a, b) => b.points - a.points);
-}
-
 /* ---------- Écrans ---------- */
 const GAMES = {
-  floor: { title: 'Plancher piégé', min: 2, run: runFloor, botMove: () => 'ABCDEF'[rand(6)], text: 'Choisis une dalle et prie. À chaque manche, certaines s\'effondrent. Le dernier debout gagne.', cmd: 'A à F' },
-  race: { title: 'La course', min: 2, run: runRace, botMove: () => '123'[rand(3)], text: 'Marcher, courir ou sauter : plus tu prends de risques, plus tu avances… ou tu tombes.', cmd: '1, 2 ou 3' },
   quiz: { title: 'Le quiz', min: 1, run: runQuiz, botMove: () => 'ABCD'[rand(4)], text: 'Culture générale et logique, en facile, moyen ou difficile.', cmd: 'A, B, C ou D' },
-  words: { title: 'Mot mélangé', min: 1, run: runWords, botMove: () => rand(12) ? 'euh' : current.word, text: 'Les lettres sont dans le désordre. Le premier à écrire le bon mot gagne.', cmd: 'le mot' },
 };
 
 function setOpen(open) {
@@ -460,8 +320,9 @@ $('connect').onsubmit = e => {
   store.set('channel', name);
   chat.connect(name);
 };
-$('gameChoice').insertAdjacentHTML('beforeend', ['quiz', 'floor', 'race', 'words'].map((key, i) =>
+$('gameChoice').insertAdjacentHTML('beforeend', Object.keys(GAMES).map((key, i) =>
   `<label class="pickGame"><input type="radio" name="game" value="${key}" ${i ? '' : 'checked'}><span><b>${GAMES[key].title}</b><span class="about">${GAMES[key].text}</span></span></label>`).join(''));
+$('gameChoice').hidden = Object.keys(GAMES).length < 2; // réapparaît dès qu'un deuxième jeu existe
 $('gameChoice').onchange = () => { $('quizSetup').hidden = $('setup').elements.game.value !== 'quiz'; $('notice').textContent = ''; };
 $('setup').onsubmit = e => { e.preventDefault(); play($('setup').elements.game.value); };
 $('skip').onclick = () => current?.skip?.();
@@ -486,14 +347,14 @@ $('board').onclick = e => {
 $('zero').onclick = () => { if (confirm('Remettre tous les scores à zéro ?')) { players.forEach(p => { p.score = 0; }); refreshPlayers(); } };
 $('clear').onclick = () => { if (confirm('Vider la salle d\'attente ? Tous les joueurs et leurs scores seront retirés.')) { players.clear(); banned.clear(); refreshPlayers(); } };
 
-$('edit').onclick = () => { $('qText').value = questionText; $('wText').value = wordText; $('useBank').checked = useBank; $('useOnline').checked = useOnline; $('editError').textContent = ''; $('editor').showModal(); };
-$('defaults').onclick = () => { $('qText').value = DEFAULT_QUESTIONS; $('wText').value = DEFAULT_WORDS; };
+$('edit').onclick = () => { $('qText').value = questionText; $('useBank').checked = useBank; $('useOnline').checked = useOnline; $('editError').textContent = ''; $('editor').showModal(); };
+$('defaults').onclick = () => { $('qText').value = DEFAULT_QUESTIONS; };
 $('save').onclick = () => {
   try {
-    if (!parseQuestions($('qText').value).length || !parseWords($('wText').value).length) throw new Error('Il faut au moins une question et un mot.');
+    if (!parseQuestions($('qText').value).length) throw new Error('Il faut au moins une question.');
   } catch (e) { $('editError').textContent = e.message; return; }
-  questionText = $('qText').value; wordText = $('wText').value;
-  store.set('questions', questionText); store.set('words', wordText);
+  questionText = $('qText').value;
+  store.set('questions', questionText);
   useBank = $('useBank').checked; store.set('useBank', useBank);
   useOnline = $('useOnline').checked; store.set('useOnline', useOnline);
   if (useOnline) loadOnline(); else $('onlineStatus').textContent = '';

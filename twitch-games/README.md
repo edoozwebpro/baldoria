@@ -1,20 +1,17 @@
 # La Kermesse du chat
 
-Des mini-jeux pour le chat Twitch. Indépendant du site Baldoria : rien à installer, pas de serveur.
+Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, pas de serveur.
 
 1. Ouvrir `index.html` dans Chrome, Edge ou Firefox (garder tous les fichiers dans le même dossier).
 2. Écrire le nom de la chaîne, puis « Connecter ». Aucun mot de passe : le chat est seulement lu.
 3. Dans OBS, ajouter une « Capture de fenêtre » du navigateur.
 4. « Lancer ma salle d'attente » : les viewers écrivent `!entrer` (ou `!enter`), `!quitter` pour sortir.
-5. Choisir le jeu et le nombre de questions, puis « Lancer la partie ». Les inscriptions se ferment.
+5. Choisir le nombre de questions, puis « Lancer la partie ». Les inscriptions se ferment.
 6. Quiz : « Voir la réponse » affiche les %, qui a juste ou faux et le classement ; « Question suivante » continue.
 
 | Jeu | Le chat écrit | Gain |
 | --- | --- | --- |
-| Plancher piégé | A à F | 50 au dernier debout |
-| La course | 1, 2 ou 3 | 50 / 30 / 15 |
 | Le quiz | A, B, C ou D | Facile 20, moyen 30, difficile 40 pour le premier à trouver, puis 10 % de moins par place (minimum le quart) |
-| Mot mélangé | le mot | 20 au premier |
 
 « Ajouter 10 faux joueurs » permet d'essayer sans être en live.
 
@@ -23,7 +20,7 @@ Des mini-jeux pour le chat Twitch. Indépendant du site Baldoria : rien à insta
 - Twitch bloque un message identique renvoyé en moins de 30 s : `A!` ou `!a` marchent aussi.
 - Joueurs, scores et questions sont gardés dans le navigateur.
 - Le thème (culture, logique) et le niveau du quiz se règlent dans la salle d'attente.
-- `bank.js` contient la grande réserve de questions ; elle se désactive dans « Questions et mots ».
+- `bank.js` contient la grande réserve de questions ; elle se désactive dans « Mes questions ».
 - Les questions déjà posées sont retenues d'un live à l'autre et ne reviennent qu'une fois la réserve épuisée.
 - `openquizzdb.js` : questions d'[OpenQuizzDB.org](https://www.openquizzdb.org), sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr) (sélection, niveaux ajoutés). Ce fichier garde cette licence.
 - `online.js` : questions chargées en direct depuis [QuizzAPI](https://quizzapi.fr) à l'ouverture de la salle d'attente. Sans connexion, le jeu utilise ses propres questions.

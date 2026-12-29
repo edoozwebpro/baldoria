@@ -71,22 +71,20 @@
   <label>Temps pour répondre
     <select id="delay"><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option></select>
   </label>
-  <button id="edit">Questions et mots</button>
+  <button id="edit">Mes questions</button>
   <button id="bots">Ajouter 10 faux joueurs</button>
   <button id="zero">Scores à zéro</button>
 </footer>
 
 <dialog id="editor">
   <form method="dialog">
-    <h2>Questions et mots</h2>
+    <h2>Mes questions</h2>
     <label for="qText">Quiz : une question par ligne, la bonne réponse en premier<br>
       <code>Question | bonne | fausse | fausse | fausse | explication (facultative)</code><br>
       Un titre comme <code># Logique / Moyen</code> range les questions qui suivent. Thèmes : Culture, Logique. Niveaux : Facile, Moyen, Difficile.</label>
     <textarea id="qText" rows="11" spellcheck="false"></textarea>
     <label><input type="checkbox" id="useBank"> Ajouter la grande réserve (capitales, films, jeux vidéo, logique calculée, OpenQuizzDB…)</label>
     <label><input type="checkbox" id="useOnline"> Ajouter des questions en ligne (QuizzAPI)</label>
-    <label for="wText">Mots mélangés : un mot par ligne (4 à 14 lettres)</label>
-    <textarea id="wText" rows="6" spellcheck="false"></textarea>
     <p id="editError" role="alert"></p>
     <p class="credits">Certaines questions viennent d'<a href="https://www.openquizzdb.org" target="_blank" rel="noopener">OpenQuizzDB.org</a>, sous licence <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a> (sélection, niveaux ajoutés), et de <a href="https://quizzapi.fr" target="_blank" rel="noopener">QuizzAPI</a>.</p>
     <div class="row">

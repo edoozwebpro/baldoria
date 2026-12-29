@@ -1,5 +1,5 @@
 'use strict';
-// Grande réserve de questions, en plus de celles de « Questions et mots ».
+// Grande réserve de questions, en plus de celles de « Mes questions ».
 // 1) TABLES : des paires « élément=réponse ». Les mauvaises réponses viennent des autres lignes.
 // 2) LOGIC : des questions de logique calculées, renouvelées à chaque partie.
 

@@ -1,4 +1,4 @@
-// Contenu d'origine. Modifiable aussi depuis le bouton « Questions et mots ».
+// Contenu d'origine. Modifiable aussi depuis le bouton « Mes questions ».
 const DEFAULT_QUESTIONS = `# Culture / Facile
 Combien de jours compte une année bissextile ? | 366 | 365 | 364 | 360
 De quelle couleur est une émeraude ? | Verte | Bleue | Rouge | Jaune
@@ -185,34 +185,3 @@ Combien y a-t-il de carrés, de toutes tailles, sur un échiquier ? | 204 | 64 |
 3 chats attrapent 3 souris en 3 minutes. Combien de chats pour 100 souris en 100 minutes ? | 3 | 100 | 33 | 1 | À trois, ils attrapent une souris par minute.
 Aller à 60 km/h, retour par la même route à 30 km/h. Vitesse moyenne ? | 40 km/h | 45 km/h | 50 km/h | 35 km/h | Le retour dure deux fois plus longtemps.
 Un prix augmente de 20 %, puis baisse de 20 %. Au final ? | Il a baissé de 4 % | Il n'a pas changé | Il a augmenté de 4 % | Il a baissé de 2 % | 100 € devient 120 €, puis 96 €.`;
-
-const DEFAULT_WORDS = `manette
-pirate
-fromage
-dragon
-clavier
-croissant
-fantome
-champion
-trampoline
-parachute
-chocolat
-aventure
-kangourou
-tempete
-carnaval
-pingouin
-moustache
-bibliotheque
-astronaute
-crocodile
-trottinette
-labyrinthe
-parapluie
-volcan
-tournevis
-grenouille
-pyramide
-saxophone
-citrouille
-marmotte`;

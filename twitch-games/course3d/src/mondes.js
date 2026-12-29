@@ -13,6 +13,7 @@ import { habitJungle } from './habit_jungle.js';
 import { habitFarwest } from './habit_farwest.js';
 import { habitBonbons } from './habit_bonbons.js';
 import { habitCuisine } from './habit_cuisine.js';
+import { habitTokyo } from './habit_tokyo.js';
 import { banquise } from './banquise.js';
 import { manoir } from './manoir.js';
 import { espace } from './espace.js';
@@ -20,6 +21,7 @@ import { jungle } from './jungle.js';
 import { farwest } from './farwest.js';
 import { bonbons } from './bonbons.js';
 import { cuisine } from './cuisine.js';
+import { tokyo } from './tokyo.js';
 import { horizon } from './nature.js';
 import { eau, mat, realiste, solidMat, glowMat, Kit, scatter, canvas, cyl, cone, box, ball, blob, dome, rock, rnd, pick, graine } from './style.js';
 import { buildVille } from './ville.js';
@@ -72,6 +74,11 @@ export const THEMES = {
     reel: true, reflets: ['#fff', 0], lointain: { image: 'cuisineLointain', fois: 1, decale: .25, bas: -27.8, taille: 77.3, haut: '#efe4d0' }, lumiere: ['#ffe9c4', 3.5], ambiance: ['#fff3e0', '#b98350', 1.9], brume: ['#ead6b6', 240, 1300], encre: '#2a1508',
     halo: .3, boules: 'orange',
     piste: { habit: o => habitCuisine(o), sol: ['#ffffff', '#ffffff'], motif: 'chapes', bord: ['#ffffff', '#ffffff'], cote: '#ffffff', pilier: '#c9ccd4', obstacles: ['#ffc42e', '#b3261e'], cadre: '#6a4426', dalles: ['#d99a4a', '#ff8a5a'], boost: ['#e0341f', '#fff6e4'] }, build: cuisine, flocons: ['#fff6df', .25, .1],
+  },
+  tokyo: {
+    reel: true, reflets: ['#ff4fb0', .3], lointain: { image: 'tokyoLointain', fois: 3, decale: .5, bas: -12, taille: 44.6, haut: '#0b0828' }, lumiere: ['#dcd6ff', 2.5], ambiance: ['#dcd4ff', '#e884bd', 2], brume: ['#4a1d63', 160, 1500], encre: '#0a0418',
+    halo: .5, boules: 'chrome',
+    piste: { habit: o => habitTokyo(o), sol: ['#ffffff', '#ffffff'], motif: 'chapes', bord: ['#ffffff', '#ffffff'], cote: '#ffffff', pilier: '#3b3654', obstacles: ['#25e0ff', '#a3125a'], cadre: '#17122b', dalles: ['#ff4fb0', '#25e0ff'], boost: ['#ff2f7d', '#e8faff'] }, build: tokyo, flocons: ['#ffb8dc', .32, .35],
   },
   farwest: {
     reel: true, reflets: ['#fff', 0], lointain: { image: 'farwestLointain', fois: 3, decale: .2, bas: -12, taille: 44.6, haut: '#4f7f9c' }, lumiere: ['#ffe0b0', 3.9], ambiance: ['#dfe9ff', '#c4693a', 1.9], brume: ['#e2a478', 160, 1150], encre: '#2a0f08',

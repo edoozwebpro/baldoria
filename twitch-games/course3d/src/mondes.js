@@ -11,11 +11,15 @@ import { habitEspace } from './habit_espace.js';
 import { habitVille } from './habit_ville.js';
 import { habitJungle } from './habit_jungle.js';
 import { habitFarwest } from './habit_farwest.js';
+import { habitBonbons } from './habit_bonbons.js';
+import { habitCuisine } from './habit_cuisine.js';
 import { banquise } from './banquise.js';
 import { manoir } from './manoir.js';
 import { espace } from './espace.js';
 import { jungle } from './jungle.js';
 import { farwest } from './farwest.js';
+import { bonbons } from './bonbons.js';
+import { cuisine } from './cuisine.js';
 import { horizon } from './nature.js';
 import { eau, mat, realiste, solidMat, glowMat, Kit, scatter, canvas, cyl, cone, box, ball, blob, dome, rock, rnd, pick, graine } from './style.js';
 import { buildVille } from './ville.js';
@@ -58,6 +62,16 @@ export const THEMES = {
     reel: true, reflets: ['#fff3c0', .35], lointain: { image: 'jungleLointain', fois: 3, decale: .5, bas: -12, taille: 44.6, haut: '#8fb2b4' }, lumiere: ['#ffe9b8', 3.7], ambiance: ['#eaf6e0', '#7d8f3c', 2], brume: ['#b5cf9c', 90, 720], encre: '#0c1f10',
     halo: .35, boules: 'coco',
     piste: { habit: o => habitJungle(o), sol: ['#ffffff', '#ffffff'], motif: 'chapes', bord: ['#ffffff', '#ffffff'], cote: '#ffffff', pilier: '#7a7a62', obstacles: ['#ffb52e', '#1f6b34'], cadre: '#5a4630', dalles: ['#e9b23a', '#ffd66b'], boost: ['#ff5a1f', '#fff0d8'] }, build: jungle, flocons: ['#f6ffb0', .5, .3],
+  },
+  bonbons: {
+    reel: true, reflets: ['#fff', 0], lointain: { image: 'bonbonsLointain', fois: 3, decale: .4, bas: -12, taille: 44.6, haut: '#7fc4ea' }, lumiere: ['#fff3d8', 3.3], ambiance: ['#ffe9f4', '#d98aa8', 2], brume: ['#ffc9de', 150, 900], encre: '#3a1020',
+    halo: .3, boules: 'calot',
+    piste: { habit: o => habitBonbons(o), sol: ['#ffffff', '#ffffff'], motif: 'chapes', bord: ['#ffffff', '#ffffff'], cote: '#ffffff', pilier: '#fff0f0', obstacles: ['#ff7fb0', '#7a2348'], cadre: '#5a2a18', dalles: ['#5a2a18', '#ff7aa8'], boost: ['#e0244f', '#fff6ea'] }, build: bonbons, flocons: ['#ffffff', .4, .22],
+  },
+  cuisine: {
+    reel: true, reflets: ['#fff', 0], lointain: { image: 'cuisineLointain', fois: 1, decale: .25, bas: -27.8, taille: 77.3, haut: '#efe4d0' }, lumiere: ['#ffe9c4', 3.5], ambiance: ['#fff3e0', '#b98350', 1.9], brume: ['#ead6b6', 240, 1300], encre: '#2a1508',
+    halo: .3, boules: 'orange',
+    piste: { habit: o => habitCuisine(o), sol: ['#ffffff', '#ffffff'], motif: 'chapes', bord: ['#ffffff', '#ffffff'], cote: '#ffffff', pilier: '#c9ccd4', obstacles: ['#ffc42e', '#b3261e'], cadre: '#6a4426', dalles: ['#d99a4a', '#ff8a5a'], boost: ['#e0341f', '#fff6e4'] }, build: cuisine, flocons: ['#fff6df', .25, .1],
   },
   farwest: {
     reel: true, reflets: ['#fff', 0], lointain: { image: 'farwestLointain', fois: 3, decale: .2, bas: -12, taille: 44.6, haut: '#4f7f9c' }, lumiere: ['#ffe0b0', 3.9], ambiance: ['#dfe9ff', '#c4693a', 1.9], brume: ['#e2a478', 160, 1150], encre: '#2a0f08',

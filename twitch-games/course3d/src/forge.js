@@ -1,5 +1,6 @@
 // La forge : pierre taillée, bois brûlé, lave et flammes, pour habiller les obstacles aux couleurs d'un monde.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { eau, water, toon, canvas, FONT, rnd } from './style.js';
 import { T } from './images.js';
@@ -103,6 +104,16 @@ export function torsade(L, r, tours, bandes, n = 24) { // un bâton le long de z
 }
 function lisser(g, r) { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) if (abs(n.getZ(i)) < .5) { const x = p.getX(i), y = p.getY(i), d = Math.hypot(x, y) || 1; n.setXYZ(i, x / d, y / d, 0); } }
 export const rayures = (g, ...couleurs) => (x, y, z, i) => couleurs[g.userData.rang[floor(i / 3)] % couleurs.length];
+// Peint face par face (les bords des couleurs restent nets) ; « vriller » découpe en quartiers autour de y, puis tord la forme.
+const centre = (p, t) => [0, 1, 2].map(c => (p.array[t * 3 + c] + p.array[t * 3 + 3 + c] + p.array[t * 3 + 6 + c]) / 3);
+export const peindre = (geo, couleur) => { const g = geo.toNonIndexed(), p = g.attributes.position, l = []; for (let t = 0; t < p.count; t += 3) l.push(couleur(...centre(p, t))); return [g, (x, y, z, i) => l[floor(i / 3)]]; };
+export function vriller(geo, bandes, tour) { const g = geo.toNonIndexed(), p = g.attributes.position, n = g.attributes.normal, l = []; for (let t = 0; t < p.count; t += 3) { const [x, , z] = centre(p, t); l.push(floor(((Math.atan2(z, x) / (PI * 2) + 1) % 1) * bandes * 2)); } for (let i = 0; i < p.count; i++) { const a = tour(p.getY(i)) * PI * 2, c = cos(a), s = sin(a); for (const q of [p, n]) { const x = q.getX(i), z = q.getZ(i); q.setX(i, x * c - z * s); q.setZ(i, x * s + z * c); } } g.userData.rang = l; return g; }
+export function torsadeCourbe(points, r, tours, bandes = 2, n = 16, pas = 60) { // la même torsade, le long d'une courbe
+  const c = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), f = c.computeFrenetFrames(pas, false), g = new THREE.TubeGeometry(c, pas, r, n, false), p = g.attributes.position, m = g.attributes.normal, v = new THREE.Vector3(), o = new THREE.Vector3();
+  for (let j = 0; j <= pas; j++) { c.getPointAt(j / pas, o); for (let i = 0; i <= n; i++) { const a = (i / n + j / pas * tours) * PI * 2; v.copy(f.normals[j]).multiplyScalar(-cos(a)).addScaledVector(f.binormals[j], sin(a)); const t = j * (n + 1) + i; m.setXYZ(t, v.x, v.y, v.z); p.setXYZ(t, o.x + v.x * r, o.y + v.y * r, o.z + v.z * r); } }
+  const q = g.toNonIndexed(), k = n / bandes / 2; q.userData.rang = Array.from({ length: q.attributes.position.count / 3 }, (_, t) => floor(floor(t / 2) % n / k)); return q;
+}
+export const doux = (w, h, d, r, n = 3) => new RoundedBoxGeometry(w, h, d, n, r); // une boîte aux bords bien ronds
 export const chaine = (k, x, haut, bas, couleur, genre = 1.25, r = .5) => { const n = max(1, Math.round((haut - bas) / (r * 2.3))); for (let i = 0; i < n; i++) k.add(new THREE.TorusGeometry(r, r * .3, 4, 8), couleur, [x, haut - (i + .5) * (haut - bas) / n, 0], [0, i % 2 * PI / 2, 0], [1, 1.6, 1], genre); return k; };
 export const tuyau = (points, r, n = 7, pas = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), pas, r, n, false); // un tube qui passe par ces points
 export const une = f => { let v; return (...a) => v ||= f(...a); }; // fabriqué une seule fois, puis réutilisé

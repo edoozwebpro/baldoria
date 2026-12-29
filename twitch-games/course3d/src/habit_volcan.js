@@ -1,8 +1,8 @@
 // L'habillage du Volcan Griffu : basalte, bois brûlé et lave. Les tailles sont celles des obstacles d'origine : seule l'apparence change.
 import * as THREE from 'three';
-import { C, HALF, BEGIN, HAMMER, TILE, place, frame, forkAt, gapAt, tileAt } from './circuits.js';
+import { HALF, HAMMER, TILE, gapAt } from './circuits.js';
 import { water, canvas, FONT, rock, cyl, rnd } from './style.js';
-import { panorama, PANO_GLSL } from './nature.js';
+import { PANO_GLSL } from './nature.js';
 import { THEMES } from './mondes.js';
 import { pierre, OUTILS, FORGE, LAVE, Forge, foyer, bloc, colonne, tronc, tailler, facettes } from './forge.js';
 

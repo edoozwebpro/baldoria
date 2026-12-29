@@ -28,7 +28,7 @@ export function water(m, { force = 1, uniforms = {}, head = '', color = '', vert
 }
 
 /* ---------- Matières : bande dessinée, ou réalistes selon le monde ---------- */
-const toon = o => water(new THREE.MeshToonMaterial({ gradientMap: steps, ...o }), { force: .55 }), GRAIN = { uniforms: { sable: { value: T.sable } }, head: 'uniform sampler2D sable;', color: `vec3 gn = abs(normalize(cross(dFdx(vWater), dFdy(vWater)))); vec2 gp = gn.y > .6 ? vWater.xz : gn.x > gn.z ? vWater.zy : vWater.xy; diffuseColor.rgb *= .42 + .72 * texture2D(sable, gp * .09).g * (.6 + .55 * texture2D(sable, gp * .023).g);` };
+export const toon = (o, plus) => water(new THREE.MeshToonMaterial({ gradientMap: steps, ...o }), { force: .55, ...plus }); const GRAIN = { uniforms: { sable: { value: T.sable } }, head: 'uniform sampler2D sable;', color: `vec3 gn = abs(normalize(cross(dFdx(vWater), dFdy(vWater)))); vec2 gp = gn.y > .6 ? vWater.xz : gn.x > gn.z ? vWater.zy : vWater.xy; diffuseColor.rgb *= .42 + .72 * texture2D(sable, gp * .09).g * (.6 + .55 * texture2D(sable, gp * .023).g);` };
 let real = false; const toonSolid = toon({ vertexColors: true }), realSolid = water(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42 }), { force: .7 }), realFloor = water(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }), { force: 1, ...GRAIN });
 export const mat = ({ roughness = .42, ...o } = {}) => real ? water(new THREE.MeshStandardMaterial({ roughness, ...o }), { force: .7 }) : toon(o);
 export let solidMat = toonSolid, floorMat = toonSolid;

@@ -4,6 +4,11 @@ import { C, HALF, BEGIN, place, frame } from './circuits.js';
 import { recif, lagon } from './recif.js';
 import { volcan } from './volcan.js';
 import { habitVolcan } from './habit_volcan.js';
+import { habitBanquise } from './habit_banquise.js';
+import { habitOcean } from './habit_ocean.js';
+import { habitManoir } from './habit_manoir.js';
+import { habitEspace } from './habit_espace.js';
+import { habitVille } from './habit_ville.js';
 import { banquise } from './banquise.js';
 import { manoir } from './manoir.js';
 import { espace } from './espace.js';
@@ -17,7 +22,8 @@ const basic = o => new THREE.MeshBasicMaterial(o);
 export const THEMES = {
   ville: {
     ciel: ['#0a5fe0', '#1f8cff', '#6cc4ff', '#d6f2ff'], soleil: [.5, .5, 1, '#fff6b0', 1], lumiere: ['#ffffff', 2.5], ambiance: ['#cfe4ff', '#7f9be0', 1.5], brume: ['#bfe6ff', 200, 620], encre: '#141040',
-    piste: { sol: ['#9aa2e6', '#8a92dc', '#ffffff'], motif: 'route', bord: ['#ff2430', '#ffffff'], cote: '#4a3fc4', pilier: '#e8ecff', obstacles: ['#ff2430', '#ffc400'], cadre: '#2a1f9e', dalles: ['#ffc400', '#ffe14d'] }, build: buildVille, nuages: '#ffffff',
+    boules: 'plage',
+    piste: { habit: o => habitVille(o), sol: ['#ffffff', '#ffffff'], motif: 'route', bord: ['#ffffff', '#ffffff'], cote: '#4a3fc4', pilier: '#e8ecff', obstacles: ['#ff2430', '#ffc400'], cadre: '#2a1f9e', dalles: ['#ffc400', '#ffe14d'] }, build: buildVille, nuages: '#ffffff',
   },
   volcan: {
     reel: true, reflets: ['#ff7a2a', .5], lointain: { image: 'volcanLointain', fois: 3, decale: 1.03, bas: -19, taille: 45, haut: '#2b1436' }, lumiere: ['#fff0da', 3.2], ambiance: ['#ffe9ee', '#e08a68', 2], brume: ['#5e2a40', 80, 720], encre: '#1d0620',
@@ -26,19 +32,23 @@ export const THEMES = {
   },
   banquise: {
     reel: true, reflets: ['#ffffff', 0], lointain: { image: 'banquiseLointain', fois: 3, decale: .47, bas: -14, taille: 34, haut: '#0b1d4d' }, lumiere: ['#fff0e0', 3.1], ambiance: ['#eef3ff', '#a3b8d6', 2.4], brume: ['#46699f', 130, 900], encre: '#0a1550',
-    piste: { sol: ['#f6ebe2', '#d3bfb1'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#a8a09c', pilier: '#c4c2c4', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#7fd8ff', '#b5ecff'], boost: ['#ff5a1f', '#fff0d8'] }, build: banquise, flocons: ['#ffffff', -4, .4],
+    halo: .35, boules: 'neige',
+    piste: { habit: o => habitBanquise(o), sol: ['#ffffff', '#ffffff'], motif: 'chapes', bord: ['#ffffff', '#ffffff'], cote: '#ffffff', pilier: '#c4c2c4', obstacles: ['#dc2430', '#1f6fb0'], cadre: '#7a5238', dalles: ['#7fd8ff', '#b5ecff'], boost: ['#ff5a1f', '#fff0d8'] }, build: banquise, flocons: ['#ffffff', -4, .4],
   },
   ocean: {
     reel: true, lumiere: ['#fff3da', 3.1], ambiance: ['#f0fbff', '#93c9c2', 2.6], brume: ['#18a3bd', 25, 400], encre: '#04303f',
-    piste: { sol: ['#f3dcb4', '#d9b98a'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#c9a877', pilier: '#7fb9b6', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#ff8a2e', '#ffa14f'], boost: ['#ff6a1f', '#ffffff'] }, build: recif, flocons: ['#e9fbff', .35, .16],
+    boules: 'perle',
+    piste: { habit: o => habitOcean(o), sol: ['#ffffff', '#ffffff'], motif: 'chapes', bord: ['#ffffff', '#ffffff'], cote: '#ffffff', pilier: '#7fb9b6', obstacles: ['#ff8a2e', '#0f7f8a'], cadre: '#7d5233', dalles: ['#ff8a2e', '#ffa14f'], boost: ['#ff6a1f', '#ffffff'] }, build: recif, flocons: ['#e9fbff', .35, .16],
   },
   manoir: {
     reel: true, reflets: ['#ff9a4a', .28], lointain: { image: 'manoirLointain', fois: 5, decale: .7, bas: -22, taille: 31, fondu: .22, haut: '#1a0b33' }, lumiere: ['#fff1e2', 2.7], ambiance: ['#e9dff2', '#6fa088', 2.1], brume: ['#214f45', 50, 520], encre: '#0b0420',
-    piste: { sol: ['#e9d3c0', '#bd9f8b'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#5a4a4c', pilier: '#6d7274', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#8a5be0', '#a67cf0'], boost: ['#ff5a1f', '#fff0d8'] }, build: manoir, flocons: ['#c8ff7a', .8, .4],
+    halo: .5, boules: 'oeil',
+    piste: { habit: o => habitManoir(o), sol: ['#ffffff', '#ffffff'], motif: 'chapes', bord: ['#ffffff', '#ffffff'], cote: '#ffffff', pilier: '#6d7274', obstacles: ['#8dff4a', '#6d2fc0'], cadre: '#3a2320', dalles: ['#8a5be0', '#a67cf0'], boost: ['#ff5a1f', '#fff0d8'] }, build: manoir, flocons: ['#c8ff7a', .8, .4],
   },
   espace: {
     reel: true, reflets: ['#ffe2c0', .22], lointain: { image: 'espaceLointain', vide: true, fois: 3, decale: .5, bas: -20, taille: 42, haut: '#0a0520' }, lumiere: ['#fff3e4', 3], ambiance: ['#d3ccff', '#8a4fb8', 2], brume: ['#1c0f3c', 350, 1700], encre: '#070214',
-    piste: { sol: ['#e6e0e6', '#a9a3ac'], motif: 'chapes', bord: ['#e01a1a', '#ffffff'], cote: '#565a68', obstacles: ['#ffc21a', '#0f8f7a'], rayure: '#17191c', arche: '#e01a1a', cadre: '#1b4f8a', dalles: ['#4fb8ff', '#86d3ff'], boost: ['#ff5a1f', '#fff0d8'] }, build: espace,
+    halo: .5, boules: 'lune',
+    piste: { habit: o => habitEspace(o), sol: ['#ffffff', '#ffffff'], motif: 'chapes', bord: ['#ffffff', '#ffffff'], cote: '#ffffff', obstacles: ['#ff8a1f', '#5b3fd6'], cadre: '#2a2d3f', dalles: ['#4fb8ff', '#86d3ff'], boost: ['#ff5a1f', '#fff0d8'] }, build: espace,
   },
 };
 

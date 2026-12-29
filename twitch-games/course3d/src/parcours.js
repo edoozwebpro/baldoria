@@ -62,7 +62,7 @@ export function buildTrack(scene, theme) {
 
   // Boosts, tapis roulants, glace, bourrasques
   const padMap = chevrons(...T.boost || [GOLD, '#ff2e63']), padMat = new THREE.MeshBasicMaterial({ map: padMap }); for (const p of C.pads) scene.add(new THREE.Mesh(strip(p.s - p.l, p.s + p.l, p.x - p.w, p.x + p.w, .12), padMat));
-  const good = chevrons('#00b35a', '#8dffb9'), bad = chevrons('#d3143f', '#ff8fa6'), goodMat = mat({ map: good }), badMat = mat({ map: bad }), lw = HALF * 2 / LANES; bad.repeat.y = -1;
+  const good = chevrons('#00b35a', '#8dffb9'), bad = chevrons('#d3143f', '#ff8fa6'), goodMat = H.tapis?.(1) || mat({ map: good }), badMat = H.tapis?.(-1) || mat({ map: bad }), lw = HALF * 2 / LANES; bad.repeat.y = -1;
   const belts = C.belts.map(b => b.lanes.map((_, i) => { const m = new THREE.Mesh(strip(b.a, b.b, -HALF + i * lw + .15, -HALF + (i + 1) * lw - .15, .05), goodMat); m.receiveShadow = true; scene.add(m); return m; }));
   const iceMat = mat({ map: canvas(256, 256, g => { g.fillStyle = '#8fe3ff'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#d9f7ff'; for (const [x, y, w, h] of [[20, 0, 26, 120], [60, 0, 9, 120], [150, 90, 34, 130], [196, 90, 10, 130], [90, 170, 16, 86]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w - 40, y + h); g.lineTo(x - 40, y + h); g.fill(); } }) });
   for (const z of C.ices) { const m = new THREE.Mesh(strip(z.a, z.b, -HALF + .2, HALF - .2, .06), H.glace?.() || iceMat); m.receiveShadow = true; scene.add(m); }
@@ -70,6 +70,7 @@ export function buildTrack(scene, theme) {
   for (const z of C.winds) {
     for (const d of [-1, 1]) scene.add(new THREE.Mesh(strip(z.a, z.b, d * HALF - .9 - (d > 0 ? .9 : -.9), d * HALF + .9 - (d > 0 ? .9 : -.9), .07), hazard));
     for (const d of [-1, 1]) for (let s = z.a + 9; s < z.b; s += 15) { // ventilateurs sur les côtés
+      if (H.ventilo) { const [g, pales] = H.ventilo(); put(g, s, d * (HALF + 5)); g.rotation.y += d > 0 ? 0 : PI; scene.add(g); fans.push(pales); continue; }
       const k = new Kit(); k.add(new THREE.TorusGeometry(5, .8, 8, 24), A, 0, 5, 0, PI / 2); k.add(cyl(.7, .9, 12, 8), T.cadre, 0, -6, 0); const g = put(k.group(true), s, d * (HALF + 5)); scene.add(g);
       const b = new Kit(); for (let i = 0; i < 4; i++) b.add(cube, WHITE, 0, sin(i * PI / 2) * 2.4, cos(i * PI / 2) * 2.4, 0, -i * PI / 2, 0, .3, 1.7, 4); b.add(blob, GOLD, 0, 0, 0, 0, 0, 0, 1); const blades = b.group(); blades.position.y = 5; g.add(blades); fans.push(blades);
     }
@@ -85,6 +86,7 @@ export function buildTrack(scene, theme) {
 
   // Portes
   const DOORS = ['#ff5a1f', '#8d2be2', '#00a651', '#ff2e93', '#1f6bff', '#ffc400'], knobMat = mat({ color: WHITE }), walls = C.walls.map(w => {
+    if (H.porte) { const g = put(new THREE.Group(), w.s), hinges = DOORS.map((color, i) => { const h = new THREE.Group(); h.position.x = doorX(i); h.add(H.porte.battant(color, i)); g.add(h); return h; }); g.add(H.porte.cadre()); scene.add(g); return { w, hinges }; }
     const g = put(new THREE.Group(), w.s), add = (W, h, d, x, y) => { const q = shade(new THREE.Mesh(new THREE.BoxGeometry(W, h, d), frameMat)); q.position.set(x, y, 0); g.add(q); };
     add(HALF * 2 + 2.4, 2, 1.8, 0, 8.4); for (let i = 0; i <= DOOR_COUNT; i++) add(.9, 7.6, 1.5, -HALF + i * DOOR_W, 3.8);
     const hinges = DOORS.map((color, i) => { const h = new THREE.Group(); h.position.x = doorX(i); g.add(h); const q = shade(new THREE.Mesh(new THREE.BoxGeometry(DOOR_W - .9, 7.3, .5), mat({ color }))); q.position.y = 3.65; const k = new THREE.Mesh(new THREE.SphereGeometry(.38, 10, 8), knobMat); k.position.set(-1.5, 3.4, -.4); h.add(q, k); return h; });
@@ -110,7 +112,7 @@ export function buildTrack(scene, theme) {
 
   // Gants de boxe
   const gloveGeo = (() => { const k = new Kit(); k.add(new THREE.SphereGeometry(1, 18, 12), A, -1.2, 3, 0, 0, 0, 0, 3, 2.6, 2.7); k.add(blob, A, -1.4, 4.1, -2, 0, 0, 0, 1.7, 1.2, 1.1); k.add(cyl(1.8, 1.8, 1.6, 14), WHITE, 2, 3, 0, 0, 0, PI / 2); return k.bake()[0]; })();
-  const gloves = C.gloves.map(g => { const m = shade(new THREE.Mesh(gloveGeo, solidMat)), arm = new THREE.Mesh(cyl(.7, .7, 1, 8).rotateZ(PI / 2), frameMat), box = shade(put(new THREE.Mesh(new THREE.BoxGeometry(4, 9, 7), bMat), g.s, g.side * (HALF + 7), 1)); m.userData.mobile = arm.userData.mobile = true; scene.add(m, arm, box); return { g, m, arm }; });
+  const gloves = C.gloves.map(g => { if (H.gant) { const m = H.gant.poing(), arm = H.gant.bras(), box = put(H.gant.boite(), g.s, g.side * (HALF + 7), 0); box.rotation.y += g.side > 0 ? 0 : PI; m.userData.mobile = arm.userData.mobile = true; scene.add(m, arm, box); return { g, m, arm }; } const m = shade(new THREE.Mesh(gloveGeo, solidMat)), arm = new THREE.Mesh(cyl(.7, .7, 1, 8).rotateZ(PI / 2), frameMat), box = shade(put(new THREE.Mesh(new THREE.BoxGeometry(4, 9, 7), bMat), g.s, g.side * (HALF + 7), 1)); m.userData.mobile = arm.userData.mobile = true; scene.add(m, arm, box); return { g, m, arm }; });
 
   // Dalles
   const tileW = HALF * 2 / TILE.cols, tileGeo = new THREE.BoxGeometry(tileW - .35, 1.6, TILE.size - .35), tint = new THREE.Color(), Q = new THREE.Object3D(), skin = H.dalle?.(tileW), tiles = C.tiles.map(z => { const m = new THREE.InstancedMesh(skin?.geo || tileGeo, skin?.mat || mat({}), z.cells.length); m.userData.mobile = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return { z, m }; });

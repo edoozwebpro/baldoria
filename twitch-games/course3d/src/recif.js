@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { C, HALF, BEGIN, place, frame } from './circuits.js';
 import { eau, water, scatter, rnd, pick, WATER_GLSL } from './style.js';
 import { T } from './images.js';
-import INFO from '../images/images.json'; import ROCKS from '../images/rochers.json'; import rockBytes from '../images/rochers.bin'; import thickBytes from '../images/epaisseur.bin';
+import INFO from '../images/images.json'; import ROCKS from '../images/rochers.json'; import rockBytes from '../images/rochers.bin'; import bodyBytes from '../images/animaux.bin';
 
 const { sin, cos, PI, abs, floor, max, min, sqrt, exp } = Math, V = new THREE.Vector3(), O = new THREE.Object3D(), FLOOR = -30;
 const middle = z => frame(z).cx;
@@ -66,15 +66,17 @@ function plants(scene, items) {
 }
 
 /* ---------- Animaux : la photo, gonflée en volume, avec une queue qui ondule ---------- */
-const GX = 40, GY = 25;
-function animal(name, n) {
-  const [cell, thick, tall] = INFO.poissons[name], base = cell * (GX + 1) * (GY + 1), depth = (x, y) => thickBytes[base + y * (GX + 1) + x] / 255 * tall * thick * .5, pos = [], uv = [], idx = [];
-  for (const d of [1, -1]) { const o = pos.length / 3; for (let y = 0; y <= GY; y++) for (let x = 0; x <= GX; x++) { pos.push(x / GX - .5, (.5 - y / GY) * .625, d * (depth(x, y) + .002)); uv.push((cell % 2 + x / GX) / 2, 1 - (floor(cell / 2) + y / GY) / 3); }
-    for (let y = 0; y < GY; y++) for (let x = 0; x < GX; x++) { if (!(depth(x, y) + depth(x + 1, y) + depth(x, y + 1) + depth(x + 1, y + 1))) continue; const a = o + y * (GX + 1) + x, b = a + 1, c = a + GX + 1, e = c + 1; idx.push(...(d > 0 ? [a, c, b, b, c, e] : [a, b, c, b, e, c])); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+let bodies; function body(name) { // un seul bloc fermé : les deux flancs partagent les points du contour
+  if (!bodies) { const buf = bodyBytes.buffer; let at = bodyBytes.byteOffset; bodies = {}; for (const [k, [, n, m]] of Object.entries(INFO.poissons)) { bodies[k] = [new Float32Array(new Int16Array(buf.slice(at, at += n * 6))).map(x => x / 60000), new Uint16Array(buf.slice(at, at += m * 2))]; } }
+  return bodies[name];
+}
+export function animal(name, n) {
+  const [cell] = INFO.poissons[name], [pos, index] = body(name), uv = new Float32Array(pos.length / 3 * 2), g = new THREE.BufferGeometry();
+  for (let i = 0; i < uv.length / 2; i++) { uv[i * 2] = (cell % 2 + pos[i * 3] + .5) / 2; uv[i * 2 + 1] = 1 - (floor(cell / 2) + .5 - pos[i * 3 + 1] * 1.6) / 3; }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.computeVertexNormals();
   const m = new THREE.InstancedMesh(g, fishMats[name === 'tortue' || name === 'manta' ? 1 : 0], n); m.frustumCulled = false; return m;
 }
-const fishMats = [0, 1].map(flap => water(new THREE.MeshStandardMaterial({ map: T.poissons, roughness: .5, alphaTest: .5 }), { force: .7, vertex: flap
+const fishMats = [0, 1].map(flap => water(new THREE.MeshStandardMaterial({ map: T.poissons, roughness: .5 }), { force: .7, vertex: flap
   ? 'float ph = time * 1.6 + float(gl_InstanceID) * 1.9; transformed.y += sin(ph + position.x * 3.) * .035 * smoothstep(.0, .3, abs(position.y)); transformed.z += sin(ph) * .1 * smoothstep(.02, -.3, position.y);'
   : 'float ph = time * 7. + float(gl_InstanceID) * 1.7; transformed.z += sin(ph + position.x * 5.) * .075 * smoothstep(.3, -.5, position.x);' }));
 

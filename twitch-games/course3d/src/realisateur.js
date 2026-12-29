@@ -68,6 +68,10 @@ const PLANS = {
   duelDevant: { duree: [3, 5], suit: 5, f: c => [c.s + 17 + c.n * .5, c.x + c.k * 6, 9.5, c.s, c.x, c.y * .8 + 2.4, 0, max(14, c.n * .8 + 7)] },
   menace: { duree: [3.5, 5.5], f: c => [c.s - 17, c.x * .6 + c.k * 6, 9.5, c.s + 20, c.x * .3, 3, 58] },
   pluie: { duree: [3.5, 5.5], f: c => [c.s - 15, c.x * .5 + c.k * 7, 7.5, c.s + 13, c.x * .4, 8.5, 62] },
+  boulet: { duree: [4, 6], f: c => [c.o.p.s + 34, c.k * 9, 14.5, c.o.p.s + 6, c.o.p.x * .5, 3.5, 50] }, // la boule du temple vue de face, le peloton qui fuit devant
+  bouletDos: { duree: [4, 6], f: c => [c.o.p.s - 23, c.k * 7, 17, c.o.p.s + 12, c.o.p.x * .5, 3, 54] },
+  zilla: { duree: [4, 6.5], f: c => [c.s - 30, c.x * .3 + c.k * 9, 17, c.s + 12, c.x * .2, 6.5, 60] },
+  lieuFace: { duree: [3.5, 5.5], fixe: 0, f: c => [c.o.a + 26, c.k * 13, 13, c.o.a - 3, 0, 4, 54] },
   lieu: { duree: [3.5, 5.5], fixe: 0, f: c => [c.o.a - 27, c.k * 12, 14, c.o.a + 1, 0, 4.5, 52] },
   arrivee: { duree: [3, 60], fixe: 0, f: c => [C.LENGTH + 9.5, c.k * 12, 8.6, min(c.s + 1, C.LENGTH + 3), c.x * .8, 2.8, 0, max(17, c.n * .6 + 13)] },
 };
@@ -79,7 +83,7 @@ const MOTS = {
   marteaux: ['n’a pas vu le marteau', 'prend le marteau de plein fouet', 'part en vol plané'], presses: ['finit en crêpe', 'est tout plat', 'passe sous la presse'], trous: ['a raté la marche', 'saute… dans le vide', 'a oublié de sauter'],
   passerelles: ['tombe de la passerelle', 'n’a pas marché droit'], tremplin: ['rebondit trop court', 'rate son atterrissage'], portes: ['a choisi la mauvaise porte', 'embrasse la porte'], gants: ['se mange un gros coup de gant', 'est K.-O.'],
   barres: ['se fait rouler dessus', 'n’a pas sauté à temps'], moulins: ['se fait faucher', 'prend la barre dans les pattes'], dalles: ['passe à travers les dalles', 'n’a plus de sol sous les pattes'], vent: ['s’envole avec le vent'], montee: ['se fait renverser par un ballon', 'fait du bowling, côté quille'],
-  requin: ['se fait croquer'], char: ['se fait rouler dessus par un char'], neige: ['devient un bonhomme de neige'], banane: ['glisse sur une peau de banane'], flaque: ['a chaud aux pattes'], boule: ['prend une boule sur la tête'], autre: ['mord la poussière'],
+  requin: ['se fait croquer'], char: ['se fait rouler dessus par un char'], neige: ['devient un bonhomme de neige'], banane: ['glisse sur une peau de banane'], rocher: ['se fait aplatir par la boule du temple', 'n’a pas couru assez vite'], train: ['prend le train… en pleine figure', 'a voulu passer avant le train'], lait: ['boit la tasse… de lait', 'est emporté par le lait'], pied: ['passe sous la patte de Chat-Zilla', 'finit en galette de chat'], flaque: ['a chaud aux pattes'], boule: ['prend une boule sur la tête'], autre: ['mord la poussière'],
 };
 // Dans chaque monde, les obstacles ont une autre tête : on les appelle par leur nom.
 const MOTS_MONDES = {
@@ -128,8 +132,11 @@ export function creerRealisateur({ camera, commente = () => {}, ralenti = () => 
       if (p.kind === 'patte') proposer({ type: 'grab', sujets: [a, b], score: (p.rate ? 1.6 : 2.7) + (poids(a) + poids(b)) * .52, dure: 3, plans: ['duel', 'duelDevant', 'prochehaut'], mots: p.rate ? [nom(a), ' rate son grab sur ', nom(b)] : [nom(a), ' attrape ', nom(b), ' !'] });
       else if (p.kind === 'fantome') proposer({ type: 'fantome', sujets: [p.r], score: 9.5, dure: 4.6, plans: ['proche', 'prochehaut', 'prochedos'], jusque: temps + 2 });
       else if (p.kind === 'trou') proposer({ type: 'trou', sujets: [], o: { a: p.s, b: p.s }, score: 9, dure: 5.2, plans: ['lieu'], jusque: temps + 2 });
-      else if (p.kind === 'char') proposer({ cle: 'char', type: 'char', sujets: [], o: { a: p.s, b: p.s }, score: 8.5, dure: 5.5, plans: ['lieu', 'menace'], jusque: temps + 2 });
-      else if (['requin', 'neige', 'banane'].includes(p.kind)) proposer({ cle: p.kind, type: p.kind, tete: true, sujets: [un], score: p.kind === 'banane' ? 6.5 : 8.5, dure: 4.5, plans: ['menace', 'arriere'], jusque: temps + 2 }); }
+      else if (p.kind === 'gomme') proposer({ cle: 'gomme', type: 'gomme', sujets: [p.r], score: 8.6, dure: 5, plans: ['prochehaut', 'proche', 'prochedos'], jusque: temps + 2 });
+      else if (p.kind === 'rocher') proposer({ type: 'rocher', sujets: [], o: { a: p.s, b: p.s, p }, score: 9.2, dure: 6, plans: ['boulet', 'bouletDos'], jusque: temps + 3 });
+      else if (p.kind === 'pied') proposer({ type: 'pied', tete: true, sujets: [un], score: 9, dure: 6.5, plans: ['zilla', 'arriere'], jusque: temps + 2 });
+      else if (p.kind === 'char' || p.kind === 'rails') proposer({ cle: p.kind, type: p.kind, sujets: [], o: { a: p.s, b: p.s }, score: 8.5, dure: 5.5, plans: ['lieu', 'lieuFace', 'menace'], jusque: temps + 2 });
+      else if (['requin', 'neige', 'banane', 'lait'].includes(p.kind)) proposer({ cle: p.kind, type: p.kind, tete: true, sujets: [un], score: p.kind === 'banane' ? 6.5 : 8.5, dure: 4.5, plans: ['menace', 'arriere'], jusque: temps + 2 }); }
     if (race.meteors.some(m => !vus.has(m))) { const l = race.meteors.filter(m => !vus.has(m)); l.forEach(m => vus.add(m)); const s = l.reduce((a, m) => a + m.s, 0) / l.length, r = [...race.rangs].sort((a, b) => abs(a.s + 16 - s) - abs(b.s + 16 - s))[0]; proposer({ cle: 'pluie', type: 'pluie', sujets: [r], score: 8.5, dure: 5, plans: ['pluie', 'avant'], jusque: temps + 2 }); }
     for (const r of race.runners) { const g = r.giant > 0; if (g && !vus.has(r)) { vus.add(r); proposer({ type: 'geant', sujets: [r], score: 8.5, dure: 4.2, plans: ['geant', 'geantHaut'], jusque: temps + 2 }); } else if (!g) vus.delete(r); }
     // Les duels et les dépassements en tête
@@ -137,7 +144,7 @@ export function creerRealisateur({ camera, commente = () => {}, ralenti = () => 
     if (deux && race.finished < 3 && un.s - deux.s < 5 && un.s > 60) { if (temps - (repere.get('duel') ?? -99) > 16) { repere.set('duel', temps); proposer({ type: 'duel', sujets: [un, deux], score: 4 + (un.s > C.LENGTH * .8 ? 2 : 0), dure: 4, plans: ['duel', 'duelDevant'], mots: [nom(un), ' et ', nom(deux), ` se disputent la ${['première', 'deuxième', 'troisième'][race.finished]} place`], jusque: temps + 2 }); } }
   }
   /* Appelés par le jeu au moment du choc */
-  function choc(r, genre) { if (!race || r.place) return; const prop = race.props.find(p => p.kind !== 'patte' && abs(p.s - r.s) < 6), g = genre === 'evenement' ? prop?.kind || 'boule' : genre; arrive(r, MOTS[g] ? g : 'autre', false); }
+  function choc(r, genre) { if (!race || r.place) return; const prop = race.props.find(p => !['patte', 'rails', 'gomme'].includes(p.kind) && abs(p.s - r.s) < 6), g = genre === 'evenement' ? prop?.kind || 'boule' : genre; arrive(r, MOTS[g] ? g : 'autre', false); }
   function chute(r, genre) { if (race && !r.place) arrive(r, MOTS[genre] ? genre : 'autre', true); }
   const recents = [];
   function arrive(r, g, vide) {
@@ -176,6 +183,7 @@ export function creerRealisateur({ camera, commente = () => {}, ralenti = () => 
     if (p.fixe === undefined && f[2] < 14 && !sansMur(min(f[0], c.s), max(f[0], c.s) + v * p.duree[0], f[2])) ok = false; // un mur ou un gant passerait devant l'image
     if (p.fixe !== undefined && (C.winds.some(z => f[0] > z.a - 9 && f[0] < z.b + 9) && abs(f[1]) > HALF && f[2] < 12)) ok = false; // dans un ventilateur
     if (p.fixe && f[0] > C.LENGTH + 20) ok = false;
+    if (nomPlan.startsWith('lieu') && !sansMur(min(f[0], c.o.a), max(f[0], c.o.a), 9)) ok = false; // des portes cacheraient l'événement
     if (ok) { cadrer(true); const v0 = versPiste(oeil); if (!voie && portiques.some(q => abs(q.s - v0.s) < q.ep + 1.5 && bouche(q, v0.x, v0.y))) ok = false; }
     if (ok) { const l = sujets.length && !tete ? sujets.slice(0, 3) : race.rangs.slice(0, 2); let vuS = 0; for (const r of l) { // l'œil avance avec le sujet, ou reste posé
       let n = 0; for (const t of court ? [0, .4, .9, 1.5] : [0, .5, 1, 1.7, 2.5, 3.3]) { if (p.fixe === undefined) { const [es, ex, ey] = p.f(Object.assign(futur, c, { s: c.s + v * t, t })); poser(oeil, es, ex, monter(es, voie ? 0 : ex, ey)); } if (r.y > -4 && vue(oeil, poserSujet(Q, r, r.mode === 'down' ? 0 : v * t))) n++; else if (!t) break; }
@@ -238,5 +246,5 @@ export function creerRealisateur({ camera, commente = () => {}, ralenti = () => 
       if (dit && temps - debut > .35) { dire(...dit); dit = null; }
     },
   };
-  function vueOk() { const l = tete || !sujets.length ? race.rangs.slice(0, 1) : sujets.filter(vivant).slice(0, 2); return !l.length || l.some(r => r.mode === 'void' || r.mode === 'held' || vue(oeil, poserSujet(Q, r, 0))); }
+  function vueOk() { if (action?.o && !sujets.length) return true; const l = tete || !sujets.length ? race.rangs.slice(0, 1) : sujets.filter(vivant).slice(0, 2); return !l.length || l.some(r => r.mode === 'void' || r.mode === 'held' || vue(oeil, poserSujet(Q, r, 0))); }
 }

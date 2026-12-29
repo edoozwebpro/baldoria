@@ -1,17 +1,17 @@
 // Les règles de la course : qui court, saute, tombe, et les événements surprises.
 // Chacun court tout seul et cherche son chemin (cerveau.js) ; ses réflexes sont tirés au sort à chaque obstacle, les chances sont égales.
-import { C, HALF, LANES, DOOR_COUNT, TILE, doorX, gapAt, iceAt, windAt, tileAt, openAt, cellOf, supported, HAMMER, hammerAt, gloveAt, pressAt, gustAt, forkAt, pente, WALL, melanger, animer } from './circuits.js';
+import { C, HALF, LANES, DOOR_COUNT, TILE, doorX, gapAt, iceAt, windAt, tileAt, openAt, cellOf, supported, HAMMER, hammerAt, gloveAt, pressAt, gustAt, forkAt, pente, WALL, WAY, melanger, animer } from './circuits.js';
 import { savoir, attentif, voit, chemin } from './cerveau.js';
 
-const { min, max, abs, sin, cos, hypot, sign, floor } = Math;
+const { min, max, abs, sin, cos, hypot, sign, floor, ceil } = Math;
 export const rnd = (a, b) => a + Math.random() * (b - a);
 const chance = p => Math.random() < p, clamp = (v, a, b) => max(a, min(b, v)), pick = l => l[Math.floor(Math.random() * l.length)];
 const G = 38, JUMP = 15, EDGE = HALF - 1.4, BALL = 2.8;
 // Les surprises communes à tous les circuits, celle de chaque circuit, et ce qu'on annonce deux secondes avant.
 const COMMON = ['turbo', 'ballons', 'geant', 'lune', 'vent', 'cadeaux', 'echange', 'bananes'];
-export const SPECIAL = { ville: 'defile', volcan: 'eruption', banquise: 'avalanche', ocean: 'requin', manoir: 'fantome', espace: 'trounoir' };
-const ANNONCES = { turbo: 'Les derniers s’énervent…', ballons: 'Levez la tête…', geant: 'Quelqu’un grandit…', lune: 'Vous vous sentez légers ?', vent: 'Le vent se lève…', cadeaux: 'Un colis arrive…', echange: 'Ça va changer de place…', bananes: 'Quelqu’un a mangé des bananes…', defile: 'Une fanfare approche…', eruption: 'Le volcan gronde…', avalanche: 'La montagne craque…', requin: 'Un aileron au loin…', fantome: 'Quelqu’un vous regarde…', trounoir: 'L’espace se déforme…' };
-export const TITRES = { turbo: 'Turbo des derniers', ballons: 'Pluie de ballons', geant: 'Un chat géant', lune: 'Gravité lunaire', vent: 'Bourrasque', cadeaux: 'Boosts gratuits', echange: 'Échange de places', bananes: 'Peaux de banane', defile: 'Défilé de chars', eruption: 'Éruption', avalanche: 'Avalanche', requin: 'Requins', fantome: 'Fantôme', trounoir: 'Trou noir' };
+export const SPECIAL = { ville: 'defile', volcan: 'eruption', banquise: 'avalanche', ocean: 'requin', manoir: 'fantome', espace: 'trounoir', jungle: 'rocher', bonbons: 'gommes', farwest: 'train', cuisine: 'lait', tokyo: 'kaiju' };
+const ANNONCES = { turbo: 'Les derniers s’énervent…', ballons: 'Levez la tête…', geant: 'Quelqu’un grandit…', lune: 'Vous vous sentez légers ?', vent: 'Le vent se lève…', cadeaux: 'Un colis arrive…', echange: 'Ça va changer de place…', bananes: 'Quelqu’un a mangé des bananes…', defile: 'Une fanfare approche…', eruption: 'Le volcan gronde…', avalanche: 'La montagne craque…', requin: 'Un aileron au loin…', fantome: 'Quelqu’un vous regarde…', trounoir: 'L’espace se déforme…', rocher: 'Le temple se réveille…', gommes: 'La machine à bulles chauffe…', train: 'Tchou tchou…', lait: 'Quelqu’un a renversé la bouteille…', kaiju: 'Le sol tremble…' };
+export const TITRES = { turbo: 'Turbo des derniers', ballons: 'Pluie de ballons', geant: 'Un chat géant', lune: 'Gravité lunaire', vent: 'Bourrasque', cadeaux: 'Boosts gratuits', echange: 'Échange de places', bananes: 'Peaux de banane', defile: 'Défilé de chars', eruption: 'Éruption', avalanche: 'Avalanche', requin: 'Requins', fantome: 'Fantôme', trounoir: 'Trou noir', rocher: 'La boule du temple', gommes: 'Bulles de chewing-gum', train: 'Le train', lait: 'Raz de marée de lait', kaiju: 'Chat-Zilla' };
 // Le chat : chacun a une action toutes les 30 secondes. Un vote dure 18 secondes à l'écran, plus 5 pour ceux qui voient le live en retard.
 export const RECHARGE = 30, VOTE = 18, RETARD = 5, PORTEE = 24, SOUTIEN = .5, MAX_SOUTIEN = 4;
 export const MAX_BOOST = 10; // secondes de boost offertes par joueur et par course
@@ -266,6 +266,11 @@ export class Race {
       requin: () => { for (const i of [0, 1]) add('requin', { s: lead.s + 48 + i * 26, x: 0, x0: (i ? -1 : 1) * rnd(3, 9), v: 23 }); return ['Alerte requins !', 'Ils foncent dans le peloton']; },
       fantome: () => { const l = alive.slice(0, Math.ceil(alive.length / 2)).filter(r => r.giant <= 0 && r.mode !== 'air' && !forkAt(r.s) && r.s > 40); if (!l.length) return; const r = pick(l); add('fantome', { r, s: r.s, x: r.x, y: 16 }); return ['Le fantôme a choisi…', r.name + ' est emporté en arrière']; },
       trounoir: () => { add('trou', { s: this.spot(alive[floor(alive.length / 2)].s + 24), x: 0, y: 8 }); return ['Trou noir !', 'Il aspire, puis il recrache']; },
+      rocher: () => { add('rocher', { s: max(last.s, lead.s - 90) - 27, x: 0, y: 0, vy: 0, v: 21, a: rnd(0, 6), c: chance(.5) ? 1 : -1 }); return ['La boule du temple !', 'Courez, elle arrive par derrière']; },
+      gommes: () => { const l = alive.slice(1).filter(r => r.giant <= 0 && r.s > 20 && r.s < C.LENGTH - 90 && !forkAt(r.s)).sort(() => Math.random() - .5).slice(0, max(1, min(4, Math.round(alive.length / 6)))); if (!l.length) return; l.forEach((r, i) => add('gomme', { r, s: r.s, x: r.x, y: 0, n: i })); return ['Bulles de chewing-gum !', names(l) + (l.length > 1 ? ' s’envolent' : ' s’envole')]; },
+      train: () => { const d = chance(.5) ? 1 : -1, mur = s => C.walls.some(w => w.s > s - 24 && w.s < s + 9) || [...C.hammers, ...C.gloves].some(o => abs(o.s - s) < 6); let s = this.spot(lead.s + 27); for (let i = 0; i < 40 && mur(s); i++) s = this.spot(s + 2); add('rails', { s, x: 0 }); for (let i = 0; i < 5; i++) add('train', { s, x: -d * (42 + i * 10.4), v: d * 25, n: i }); return ['Attention au train !', 'Il traverse la piste sans freiner']; },
+      lait: () => { add('lait', { s: min(lead.s + 58, C.LENGTH + 20), x: 0, v: 15 }); return ['Raz de marée de lait !', 'Il faut sauter par-dessus']; },
+      kaiju: () => { add('pied', { n: 0, t1: .2, s: lead.s + 14, x: 0, y: 60 }); return ['Chat-Zilla !', 'Il ne regarde pas où il met les pattes']; },
     };
     let said = all[key](); if (!said) said = all[key = 'cadeaux'](); this.hooks.event(key, ...said); // annoncé, donc il se passe toujours quelque chose
   }
@@ -289,6 +294,26 @@ export class Race {
       else if (p.kind === 'fantome') {
         const r = p.r; if (!p.held) { if (r.place || r.mode === 'void' || p.t > 5) { p.gone = true; continue; } p.s = r.s; p.x = r.x; p.y = max(1, 16 - p.t * 14); if (p.t > 1.05 && r.mode === 'run') { p.held = true; r.immune = 4; this.carry(r, r.s - 26, 2.3, 7); } }
         else { p.s = r.s; p.x = r.x; if (r.mode === 'fly') { p.y = r.y + 1; p.end = p.t; } else { p.y += dt * 14; p.gone = p.t > p.end + 1.2; } }
+      } else if (p.kind === 'rocher') { // elle rattrape tout le peloton, et rebondit par-dessus les trous et les portes
+        p.x += ((forkAt(p.s + 8) ? p.c * WAY : 7.5 * sin(p.t * .8 + p.a)) - p.x) * min(1, dt * 3); p.s += p.v * dt; const sol = supported(p.s, p.x);
+        if (!p.y) { let d = 0; if (!supported(p.s + 2, p.x)) while (d < 60 && !supported(p.s + 2 + d, p.x)) d++; const w = C.walls.find(w => w.s > p.s && w.s - p.s < 17); if (d || w) { p.vy = max(w ? 31 : 0, d ? (d + 6) / p.v * G / 2 : 0); p.y = .01; } }
+        if (p.y) { p.vy -= G * dt; p.y += p.vy * dt; if (p.y <= 0 && p.y > -2 && sol) { p.y = p.vy = 0; this.hooks.son('pas', p); } }
+        p.gone = p.t > 16 || p.y < -40 || !last || p.s > this.alive()[0].s + 45 || p.s > C.LENGTH + 30; for (const r of free) if (p.y < 4 && hypot(r.s - p.s, r.x - p.x) < 5.2 && r.y < 8) this.hit(r, sign(r.x - p.x || 1) * 11, 5, 10);
+      } else if (p.kind === 'gomme') { // elle gonfle, elle emporte le chat vers l'avant, puis elle éclate
+        const r = p.r; p.s = r.s; p.x = r.x; p.y = r.y; if (r.place || r.mode === 'void' || p.t > 6) p.gone = true;
+        else if (!p.held) { if (p.t > .9 && r.mode === 'run') { p.held = true; r.immune = 4.5; this.carry(r, r.s + 50, 3, 9); } } else if (r.mode !== 'fly') { p.gone = true; this.hooks.son('bulle', r); this.hooks.dust(r); }
+      } else if (p.kind === 'rails') p.gone = p.t > 7;
+      else if (p.kind === 'train') { p.x += p.v * dt; p.gone = p.x * p.v > 0 && abs(p.x) > 70; for (const r of free) if (abs(r.s - p.s) < 3.6 && abs(r.x - p.x) < 5.6 && r.y < 7) this.hit(r, sign(p.v) * 14, -4, 12); }
+      else if (p.kind === 'lait') { // une vague sur toute la largeur : les attentifs sautent
+        p.s -= p.v * dt; p.gone = !last || p.s < last.s - 25 || p.s < -30;
+        for (const r of free) { const d = r.s - p.s; if (abs(d) < 1.5 && r.y < 1.6) this.hit(r, rnd(-5, 5), -12, 8); else if (d < 0 && d > -12 && r.mode === 'run' && voit(r, p, 'evenement') && (-d - 1.4) / (r.vs + p.v) < r.savoir.rouleau) this.jump(r); }
+      } else if (p.kind === 'pied') { // six pas de géant, chacun près d'un coureur différent
+        if (p.t > p.t1) {
+          if (p.n === 6) { p.gone = true; continue; } const l = this.alive(); if (!l.length) { p.gone = true; continue; } const r = pick(l.slice(0, max(2, ceil(l.length * .7))));
+          let s = r.s + max(6, r.vs) * 1.05 + rnd(-2, 3), x = clamp(r.x + rnd(-4, 4), -11, 11); for (let i = 0; i < 40 && !(supported(s, x) && !tileAt(s)); i++) s++; if (forkAt(s)) x = (x > 0 ? 1 : -1) * WAY; Object.assign(p, { n: p.n + 1, s, x, t0: p.t, t1: p.t + 1.6, pose: false, cle: {} });
+        }
+        const u = p.t - (p.t0 ?? p.t); p.y = p.n ? u < 1 ? 46 * (1 - u ** 3) : u < 1.25 ? 0 : (u - 1.25) * 130 : 60;
+        if (u >= 1 && !p.pose && p.n) { p.pose = true; this.hooks.son('pas', p); for (const r of free) { const d = hypot(r.s - p.s, r.x - p.x); if (d < 5.4 && r.y < 6 && this.hit(r, sign(r.x - p.x || 1) * 6, -2, 3)) { if (d < 3.6) r.flat = 1.7; } } }
       } else if (p.kind === 'trou') {
         const on = p.t < 4.2; p.size = min(1, p.t * 1.6) * (on ? 1 : max(0, 1 - (p.t - 4.2) * 2.5)); p.gone = p.t > 4.7; p.in ||= [];
         if (on) for (const r of free) { const ds = p.s - r.s, d = hypot(ds, r.x); if (abs(ds) > 19 || r.giant > 0 || r.immune > 0) continue; r.s += sign(ds) * dt * (ds > 0 ? 3 : 7); r.x += (r.x > 0 ? -1 : 1) * dt * 7; if (d < 5.5) { p.in.push(r); Object.assign(r, { mode: 'held', a: rnd(0, 6), vs: 0, vx: 0, boost: 0 }); this.hooks.anim(r, 'tombe'); } }
@@ -299,7 +324,7 @@ export class Race {
     this.props = this.props.filter(p => !p.gone);
   }
   dodge(r) { // devant un char qui passe, les plus attentifs freinent
-    for (const p of this.props) if (p.kind === 'char') { const d = p.s - r.s; if (d > 4.6 && d < 9 && voit(r, p, 'evenement') && abs(p.x + p.v * .6 - r.x) < 9) r.limit = min(r.limit, 1); }
+    for (const p of this.props) if (p.kind === 'char' || p.kind === 'train') { const d = p.s - r.s; if (d > 4.6 && d < 9 && voit(r, p, 'evenement') && abs(p.x + p.v * .6 - r.x) < 9) r.limit = min(r.limit, 1); }
   }
 
   /* ---------- Un pas de temps ---------- */

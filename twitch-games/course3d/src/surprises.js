@@ -4,6 +4,7 @@ import { place } from './circuits.js';
 import { put, INK } from './parcours.js';
 import { animal } from './recif.js';
 import { esprit } from './manoir.js';
+import { FAIRE as FAIRE2, BOUGER as BOUGER2 } from './evenements.js';
 import { mat, Kit, cyl, cone, box, blob, rock, eau, canvas, rnd } from './style.js';
 
 const { sin, cos, PI, min, max, abs } = Math, V = new THREE.Vector3();
@@ -52,15 +53,18 @@ export function bombe() {
     const t = (j + .5) / H * PI, f = (i + .5) / W * 2 * PI, x = -cos(f) * sin(t), y = cos(t), z = sin(f) * sin(t); let a = 9, b = 9; for (const [p, q, r] of pts) { const d = Math.hypot(x - p, y - q, z - r); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
     const k = max(0, 1 - (b - a) / .13), s = 34 + 26 * sin(x * 19 + z * 13) * sin(y * 23); img.data.set([s + 230 * k, s * .6 + 150 * k * k, s * .55 + 40 * k ** 4, 255], (j * W + i) * 4); } g.putImageData(img, 0, 0); }) });
 }
+Object.assign(FAIRE, FAIRE2); Object.assign(BOUGER, BOUGER2);
+const modele = p => (p.kind === 'train' ? 'train' + p.n : p.kind); // chaque wagon garde sa forme
 // Les objets sont fabriqués à la première apparition puis resservent.
 export function createSurprises(scene) {
   let pool = {}, world;
   return {
     monde(group) { world = group; pool = {}; }, // un nouveau circuit : les anciens objets partent avec l'ancien
     dessine(props, camera) {
-      const used = {}; for (const p of props) { const l = pool[p.kind] ||= [], i = used[p.kind] = (used[p.kind] ?? -1) + 1; if (!l[i]) { l[i] = FAIRE[p.kind](p, world); if (!l[i].parent) world.add(l[i]); } l[i].visible = true; BOUGER[p.kind](l[i], p, camera); }
+      const used = {}; for (const p of props) { const c = modele(p), l = pool[c] ||= [], i = used[c] = (used[c] ?? -1) + 1; if (!l[i]) { l[i] = FAIRE[p.kind](p, world); if (!l[i].parent) world.add(l[i]); } l[i].visible = true; BOUGER[p.kind](l[i], p, camera); }
       for (const [k, l] of Object.entries(pool)) for (let i = (used[k] ?? -1) + 1; i < l.length; i++) l[i].visible = false;
     },
-    prepare(kind) { const n = { banane: 9, char: 3, neige: 10, requin: 2, flaque: 17, patte: 6 }[kind] || 1, l = pool[kind] ||= []; while (l.length < n) { const m = FAIRE[kind]({ n: l.length }, world); if (!m.parent) world.add(m); m.visible = false; l.push(m); } }, // d'avance, pour que rien ne saccade
+    prepare(kind) { if (kind === 'train') { this.prepare('rails'); for (let n = 0; n < 5; n++) if (!pool['train' + n]) { const m = FAIRE.train({ n }); m.visible = false; world.add(m); pool['train' + n] = [m]; } return; }
+      const n = { banane: 9, char: 3, neige: 10, requin: 2, flaque: 17, patte: 6, gomme: 4 }[kind] || 1, l = pool[kind] ||= []; while (l.length < n) { const m = FAIRE[kind]({ n: l.length }, world); if (!m.parent) world.add(m); m.visible = false; l.push(m); } }, // d'avance, pour que rien ne saccade
   };
 }

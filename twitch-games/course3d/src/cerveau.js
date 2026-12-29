@@ -1,6 +1,6 @@
 // Le cerveau des chats : chacun regarde 36 unités devant lui et cherche le meilleur chemin sur une grille,
 // en prévoyant où sera chaque obstacle quand il y arrivera. Ses réglages viennent de l'entraînement (savoir.js).
-import { C, HALF, LANES, TILE, TILE_FALL, TILE_BACK, forkAt, windAt, pressAt, hammerAt } from './circuits.js';
+import { C, HALF, LANES, TILE, TILE_FALL, TILE_BACK, forkAt, WAY, windAt, pressAt, hammerAt } from './circuits.js';
 import SAVOIR from './savoir.js';
 
 const { min, max, abs, floor, ceil, hypot, sin, sign, random } = Math;
@@ -30,7 +30,9 @@ export function chemin(race, r) {
   for (const p of race.props) {
     if (p.kind === 'banane' || p.kind === 'flaque') { if (near(p) && voit(r, p, 'evenement')) disque(p.s, p.x, (p.kind === 'banane' ? 1.7 : 2.7) + m * .7, 5); }
     else if ((p.kind === 'neige' || p.kind === 'requin') && p.s > r.s - 2 && p.s < r.s + 80 && voit(r, p, 'evenement')) { const a = (p.s - r.s) / (vs + p.v); disque(r.s + a * vs, p.kind === 'requin' ? p.x0 + sin((p.t + a) * 1.9) * 5 : p.x, (p.kind === 'requin' ? 3.8 : p.r + 1) + m, 8); }
-    else if (p.kind === 'char' && near(p, 5) && voit(r, p, 'evenement')) bloc(p.s, p.x + p.v * arrive(p.s), 5, 6, 5);
+    else if (p.kind === 'rocher' && p.s < r.s && p.s > r.s - 60 && voit(r, p, 'evenement')) { const a = (r.s - p.s) / max(4, p.v - vs), x = forkAt(r.s + a * vs) ? p.c * WAY : 7.5 * sin((p.t + a) * .8 + p.a); if (a < 2.6) disque(r.s + a * vs, x, 5.6 + m, 8); }
+    else if (p.kind === 'pied' && p.n && !p.pose && near(p, 6) && voit(r, p.cle, 'evenement')) disque(p.s, p.x, 5.4 + m, 7);
+    else if ((p.kind === 'char' || p.kind === 'train') && near(p, 5) && voit(r, p, 'evenement')) bloc(p.s, p.x + p.v * arrive(p.s), 5, 6, 5);
   }
   for (const q of race.meteors) if (near(q) && q.t > 0 && abs(arrive(q.s) - q.t) < .45 && voit(r, q, 'evenement')) disque(q.s, q.x, q.r + 1.3 + m, 6);
   for (const o of race.proches(r)) { const d = o.s - r.s; if (o !== r && d > 1 && d < 10 && o.vs < r.vs + 1 && o.way === r.way) bloc(o.s + 2, o.x, 2, 2, th.foule); } // on dépasse par l'extérieur

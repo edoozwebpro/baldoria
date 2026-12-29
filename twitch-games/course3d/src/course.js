@@ -37,7 +37,7 @@ let world, track, decor; // le circuit affiché
 function loadCourse(id, graine) {
   if (world) { scene.remove(world); world.traverse(o => { if (!o.geometry?.userData.garder) o.geometry?.dispose(); for (const m of [o.material].flat()) if (!m?.map?.userData.garder) m?.map?.dispose(); // les matières restent : leurs calculs graphiques resservent au monde suivant
     if (o.isInstancedMesh) o.dispose(); }); }
-  choisir(id, graine); profil = null; world = new THREE.Group(); scene.add(world); decor = buildWorld(world, id); const t = decor.theme; track = buildTrack(world, t); surprises.monde(world); surprises.prepare('banane'); surprises.prepare(id === 'volcan' ? 'flaque' : { defile: 'char', avalanche: 'neige', requin: 'requin', fantome: 'fantome', trounoir: 'trou' }[SPECIAL[id]]); surprises.prepare('patte'); decor.setLight(light); decor.setChannel(store.get('channel', ''));
+  choisir(id, graine); profil = null; world = new THREE.Group(); scene.add(world); decor = buildWorld(world, id); const t = decor.theme; track = buildTrack(world, t); surprises.monde(world); surprises.prepare('banane'); surprises.prepare(id === 'volcan' ? 'flaque' : { defile: 'char', avalanche: 'neige', requin: 'requin', fantome: 'fantome', trounoir: 'trou', rocher: 'rocher', gommes: 'gomme', train: 'train', lait: 'lait', kaiju: 'pied' }[SPECIAL[id]]); surprises.prepare('patte'); decor.setLight(light); decor.setChannel(store.get('channel', ''));
   hemi.color.set(t.ambiance[0]); hemi.groundColor.set(t.ambiance[1]); hemi.intensity = t.ambiance[2]; sun.color.set(t.lumiere[0]); sun.intensity = t.lumiere[1]; scene.fog.color.set(t.brume[0]); scene.fog.near = t.brume[1]; scene.fog.far = t.brume[2]; ink.color.set(t.encre);
   document.documentElement.style.setProperty('--accent', C.def.couleur);
 }
@@ -78,10 +78,10 @@ const race = new Race({
   hit(r) { if (r.mode === 'down') regie.choc(r, race.cause); bruit('choc', r); place(v, r.s, r.x, r.y + 2.5); for (let i = 0; i < 7; i++) puff(v, i % 2 ? '#fff' : GOLD, 9, .55, .5, 8); },
   dust(r) { place(v, r.s, r.x, .3); for (let i = 0; i < 4; i++) puff(v, '#ffffff', 4, .55, .45); },
   fall(r, genre) { regie.chute(r, genre); bruit('tombe', r); },
-  son: (name, r) => { bruit(name, r); if (name === 'boum' && r.skin) exploser(r); },
+  son: (name, r) => { bruit(name, r); if (name === 'boum' && r.skin) exploser(r); if (name === 'pas') pas(r); },
   warn(key, text) { son('annonce'); banner(text, 'Un événement arrive', 2.3); },
   arrive(r) { son(r.place === 1 ? 'gagne' : 'arrive'); if (r.place <= 3) { for (const x of [-15, 15]) confetti(C.LENGTH, x, 6, r.place === 1 ? 90 : 35); } if (r.place === 1) { slow = Math.max(slow, 1.1); banner(r.name + ' gagne !', 'Qui complète le podium ?', 4); } },
-  event(key, title, text) { son(key); if (key === 'eruption' || key === 'avalanche') shake = 1; if (key === 'eruption') lueur = 1; banner(title, text, 4.5); },
+  event(key, title, text) { son(key); if (['eruption', 'avalanche', 'kaiju', 'rocher', 'train'].includes(key)) shake = 1; if (key === 'eruption') lueur = 1; banner(title, text, 4.5); },
   vote: (etape, v) => afficherVote(etape, v),
   end(order) { finish(order); },
 });
@@ -92,6 +92,8 @@ function exploser(m) {
   place(v, m.s, m.x, .6); for (let i = 0; i < 16; i++) puff(v, i % 3 ? '#ff8a1f' : '#ffe08a', 15, rnd(.3, .7), rnd(.6, 1.1), 26, false, i % 3 ? 2.4 : 3); for (let i = 0; i < 10; i++) puff(v, i % 2 ? '#6a5654' : '#4a3a38', 6, rnd(.4, .85), rnd(.7, 1.2), -4); for (let i = 0; i < 6; i++) puff(v, '#3a2c2a', 13, rnd(.35, .6), 1.1, 30);
   shake = Math.max(shake, .75 * Math.max(0, 1 - Math.abs(m.s - focus) / 40)); explosions.push({ s: m.s, x: m.x, t: 0 });
 }
+// La patte de Chat-Zilla ou la boule du temple qui retombe : le sol tremble et la poussière vole.
+function pas(p) { shake = Math.max(shake, .9 * Math.max(0, 1 - Math.abs(p.s - focus) / 60)); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; place(v, p.s + Math.cos(a) * 5, p.x + Math.sin(a) * 5, .5); puff(v, i % 2 ? '#e8dfcf' : '#b9ad98', 9, rnd(.5, .95), rnd(.5, .8), -3); } }
 function bruit(name, r) { son(name, Math.max(0, 1 - Math.abs(r.s - focus) / 70) * (manual ? .6 : 1)); }
 function spawn(e) {
   const c = createCharacter(e.color), r = race.add({ login: e.login, name: e.name, color: e.color, bot: e.bot, char: c });
@@ -360,6 +362,10 @@ function draw(dt) {
   if (track.feu) { let i = 0; const flamme = (s, x, y, t) => { const f = track.feu[i++]; if (f) { place(v, s, x, y); f.x = v.x; f.y = v.y; f.z = v.z; f.taille = t; } }; for (const m of race.meteors) if (m.skin && m.t > 0 && m.t < 1.4) flamme(m.s, m.x, m.r + m.t * 42 + 1, 6.5); for (const e of explosions) { e.t += dt; const k = Math.max(0, 1 - e.t / .9); flamme(e.s, e.x, 0, 9 * k * Math.min(1, e.t * 12)); flamme(e.s + 1.5, e.x - 1.8, 0, 5 * k); } while (explosions[0]?.t > 1) explosions.shift(); for (; i < track.feu.length; i++) track.feu[i].taille = 0; }
   // Ballons : ceux de la montée et ceux qui tombent du ciel
   const list = [...C.hills.flatMap(h => h.balls).map(b => ({ s: b.s, x: b.x, y: b.y + b.r, r: b.r, roll: -b.s / b.r, skin: decor.theme.boules })), ...race.meteors.map(m => ({ s: m.s, x: m.x, y: m.t > 0 ? m.r + m.t * 42 : m.r + Math.sin(Math.min(1, -m.t / .7) * Math.PI) * 3, r: m.r * Math.min(1, (1.2 + m.t) * 3), roll: m.t * 4, mark: m.t > 0 && m.t < 1.6 ? m.r + 1 : 0, skin: m.skin }))];
+  for (const p of race.props) { const pres = Math.max(0, 1 - Math.abs(p.s - focus) / 60); if (!pres) continue; // ce qui roule, fume ou éclabousse
+    if (p.kind === 'rocher' && !p.y) { shake = Math.max(shake, .3 * pres); place(v, p.s - 3, p.x + rnd(-3.5, 3.5), .4); puff(v, '#cdbf9c', 4, rnd(.5, 1), .7, -4); }
+    else if (p.kind === 'train') { if (Math.abs(p.x) < 60) shake = Math.max(shake, .16 * pres); if (!p.n) for (let i = 0; i < 2; i++) { place(v, p.s + rnd(-.3, .3), p.x + Math.sign(p.v) * 3.1, 9); puff(v, i ? '#ffffff' : '#d9d4d2', 3, rnd(.7, 1.3), rnd(1, 1.6), -7); } }
+    else if (p.kind === 'lait') { place(v, p.s - 2.4, rnd(-16, 16), 2.8); puff(v, '#fffaf0', 6, rnd(.2, .5), .6, 16); } }
   surprises.dessine(race.props, camera); for (const m of race.meteors) if (m.skin && m.t > 0 && m.t < 1.4) { place(v, m.s + rnd(-1, 1), m.x + rnd(-1, 1), m.r + m.t * 42 + 3); puff(v, '#ffb03a', 2, rnd(.12, .3), .7, 0, false, 2.6); }
   while (ballMeshes.length < list.length) { const b = new THREE.Mesh(ballGeo, ballMat), ring = new THREE.Mesh(ringGeo, ringMat); b.castShadow = true; scene.add(b, ring); ballMeshes.push([b, ring]); }
   ballMeshes.forEach(([b, ring], i) => { const o = list[i]; b.visible = !!o; ring.visible = !!o?.mark; if (!o) return; put(b, o.s, o.x, o.y); b.geometry = o.skin && track.boule ? track.boule.geo : ballGeo; b.material = o.skin ? track.boule?.mat || lavaMat : ballMat; b.rotateX(o.roll); b.scale.setScalar(Math.max(.01, o.r)); if (o.mark) { put(ring, o.s, o.x, .15); ring.scale.setScalar(o.mark); } });

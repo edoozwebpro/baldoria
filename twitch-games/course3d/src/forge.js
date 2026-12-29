@@ -104,6 +104,7 @@ export function torsade(L, r, tours, bandes, n = 24) { // un bâton le long de z
 function lisser(g, r) { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) if (abs(n.getZ(i)) < .5) { const x = p.getX(i), y = p.getY(i), d = Math.hypot(x, y) || 1; n.setXYZ(i, x / d, y / d, 0); } }
 export const rayures = (g, ...couleurs) => (x, y, z, i) => couleurs[g.userData.rang[floor(i / 3)] % couleurs.length];
 export const chaine = (k, x, haut, bas, couleur, genre = 1.25, r = .5) => { const n = max(1, Math.round((haut - bas) / (r * 2.3))); for (let i = 0; i < n; i++) k.add(new THREE.TorusGeometry(r, r * .3, 4, 8), couleur, [x, haut - (i + .5) * (haut - bas) / n, 0], [0, i % 2 * PI / 2, 0], [1, 1.6, 1], genre); return k; };
+export const tuyau = (points, r, n = 7, pas = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), pas, r, n, false); // un tube qui passe par ces points
 export const une = f => { let v; return (...a) => v ||= f(...a); }; // fabriqué une seule fois, puis réutilisé
 // Une enseigne : le texte seul, sur fond transparent, visible des deux côtés.
 export function enseigne(texte, { couleurs, contour, police = 'italic 800', taille = 158, w = 31, h = 5.45, y, z, eclat = 1.1 }) {

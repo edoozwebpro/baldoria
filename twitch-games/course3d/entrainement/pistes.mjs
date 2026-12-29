@@ -1,10 +1,11 @@
 // Essaie des pistes nouvelles en simulation et garde les bonnes : aucune ne bloque, la durée est correcte, et les deux chemins de la fourche se valent.
-// node entrainement/pistes.mjs [nombre par circuit] : réécrit src/pistes.js, une liste [numéro, vitesse du chemin du bas en %, …] par circuit.
+// node entrainement/pistes.mjs [nombre par circuit] [circuits, séparés par des virgules] : réécrit src/pistes.js (seulement ces circuits), une liste [numéro, vitesse du chemin du bas en %, …] par circuit.
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { writeFile } from 'node:fs/promises';
 import { courir, CIRCUITS } from './banc.mjs';
 import { C, choisir, hasard } from '../src/circuits.js';
 import { Race } from '../src/simulation.js';
+import PISTES from '../src/pistes.js';
 
 function fourche(id, graine, vite) { // 40 coureurs, seulement de l'entrée à la sortie de la fourche ; renvoie temps du bas / temps du haut
   const vrai = Math.random, rien = () => {}; Math.random = hasard(graine * 31 + 7); try {
@@ -22,8 +23,8 @@ function essayer(id, graine) {
 }
 if (!isMainThread) parentPort.on('message', ({ id, graine }) => parentPort.postMessage({ id, graine, ok: essayer(id, graine) }));
 else {
-  const BUT = +process.argv[2] || 150, listes = Object.fromEntries(CIRCUITS.map(c => [c.id, []])), next = Object.fromEntries(CIRCUITS.map(c => [c.id, 1])); let essais = 0;
+  const BUT = +process.argv[2] || 150, ids = process.argv[3]?.split(',') || CIRCUITS.map(c => c.id), listes = Object.fromEntries(ids.map(id => [id, []])), next = Object.fromEntries(ids.map(id => [id, 1])); let essais = 0;
   await Promise.all(Array.from({ length: 4 }, () => new Promise(fin => { const w = new Worker(new URL(import.meta.url)), donne = () => { const id = Object.keys(listes).filter(k => listes[k].length < BUT).sort((a, b) => listes[a].length - listes[b].length)[0]; if (!id) { w.terminate(); return fin(); } essais++; w.postMessage({ id, graine: next[id]++ }); }; w.on('message', m => { if (m.ok && listes[m.id].length < BUT) listes[m.id].push(m.ok); donne(); }); donne(); })));
-  await writeFile(new URL('../src/pistes.js', import.meta.url), `// Pistes nouvelles déjà essayées en simulation (écrit par entrainement/pistes.mjs) : [numéro, vitesse du chemin du bas en %, …].\nexport default {\n${Object.entries(listes).map(([k, l]) => `  ${k}: [${l.sort((a, b) => a[0] - b[0]).flat()}],`).join('\n')}\n};\n`);
+  await writeFile(new URL('../src/pistes.js', import.meta.url), `// Pistes nouvelles déjà essayées en simulation (écrit par entrainement/pistes.mjs) : [numéro, vitesse du chemin du bas en %, …].\nexport default {\n${CIRCUITS.map(({ id }) => `  ${id}: [${(listes[id]?.sort((a, b) => a[0] - b[0]) || PISTES[id] || []).flat()}],`).join('\n')}\n};\n`);
   console.log(Object.entries(listes).map(([k, l]) => k + ' ' + l.length).join(', '), '| essayées', essais);
 }

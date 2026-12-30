@@ -102,6 +102,17 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 
 Dans `course3d/entrainement` (avec Node, facultatif) : `apprendre.mjs` entraîne les chats, `equilibrer.mjs` mesure les chutes, `enseignes.mjs` dessine les enseignes, `pistes.mjs` trie de nouvelles pistes. Après un changement de règles dans `simulation.js`, relancer `pistes.mjs`.
 
+### Application Windows
+Le même jeu, dans sa propre fenêtre, sans navigateur. Dézipper le dossier, puis double-cliquer sur « La Kermesse du chat.exe ».
+
+- Windows peut afficher « Windows a protégé votre ordinateur », parce que l'application n'est pas signée : « Informations complémentaires », puis « Exécuter quand même ».
+- Records, scores, cosmétiques et réglages s'enregistrent tout seuls dans `Documents/La Kermesse du chat/sauvegarde.json`, quelques secondes après chaque changement et à la fermeture. À côté : la sauvegarde précédente, et une copie par jour pendant vingt jours. Un fichier abîmé est remplacé par la copie la plus récente qui se lit.
+- Pour changer d'ordinateur, copier ce dossier au même endroit. Pour une nouvelle version, remplacer le dossier de l'application : la sauvegarde n'y est pas.
+- Ce que le navigateur avait retenu n'est pas repris tout seul. Les records passent avec « Records », « Sauvegarder dans un fichier », puis « Reprendre une sauvegarde ».
+- F11 met en plein écran. L'écran ne se met pas en veille, et la course continue derrière une autre fenêtre.
+- Dans OBS : « Capture de fenêtre », méthode « Windows 10 ».
+- Pour la fabriquer : `npm run build` dans `course3d`, puis `npm install` et `npm run fabriquer` dans `appli`. Le résultat arrive dans `appli/sortie`.
+
 ### Fichiers
 Les sources sont dans `course3d/src` : `circuits.js` (tracés, obstacles et invention des pistes), `pistes.js` (pistes gardées), `cerveau.js` (décisions des chats), `realisateur.js` (caméra automatique et commentaires), `bilan.js` (statistiques), `simulation.js` (règles et événements), `soutien.js` (bits, subs et jauge), `parures.js` (capes et paillettes), `vestiaire.js` (chapeaux et pelages), `records.js` (records de tous les temps), `agrandir.js` (agrandissement de l'image), `forge.js` (matières et outils pour fabriquer les obstacles), `habit_ville.js`, `habit_volcan.js`, `habit_banquise.js`, `habit_ocean.js`, `habit_manoir.js`, `habit_espace.js`, `habit_jungle.js`, `habit_bonbons.js`, `habit_farwest.js`, `habit_cuisine.js` et `habit_tokyo.js` (piste et obstacles de chaque circuit), `surprises.js` et `evenements.js` (événements en 3D), `sons.js` (bruitages), `parcours.js` (piste en 3D), `mondes.js` et `ville.js` (décors), `style.js` (rendu bande dessinée). Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT. Agrandissement d'après FSR 1.0 d'AMD, licence MIT. Police [Grandstander](https://fonts.google.com/specimen/Grandstander), licence OFL (dans `course3d/police`), incluse dans la page.
 

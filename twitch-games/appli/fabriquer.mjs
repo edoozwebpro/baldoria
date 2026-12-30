@@ -1,0 +1,8 @@
+// Fabrique l'application Windows : npm install, puis npm run fabriquer. Le résultat arrive dans « sortie ».
+import { packager } from '@electron/packager'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const ici = path.dirname(fileURLToPath(import.meta.url)), site = path.dirname(ici), plateforme = process.argv[2] || 'win32', temp = path.join(ici, 'sortie', 'source'); fs.rmSync(temp, { recursive: true, force: true }); fs.mkdirSync(path.join(temp, 'jeu'), { recursive: true });
+for (const f of ['app.js', 'bank.js', 'content.js', 'course.html', 'index.html', 'online.js', 'openquizzdb.js', 'style.css', 'twitch.js']) fs.copyFileSync(path.join(site, f), path.join(temp, 'jeu', f)); for (const f of ['principal.cjs', 'pont.cjs', 'icone.png']) fs.copyFileSync(path.join(ici, f), path.join(temp, f));
+const p = JSON.parse(fs.readFileSync(path.join(ici, 'package.json'))); fs.writeFileSync(path.join(temp, 'package.json'), JSON.stringify({ name: p.name, productName: p.productName, version: p.version, description: p.description, main: p.main }));
+const [out] = await packager({ dir: temp, out: path.join(ici, 'sortie'), overwrite: true, platform: plateforme, arch: 'x64', electronVersion: p.devDependencies.electron, name: p.productName, asar: true, prune: false, icon: path.join(ici, 'icone.ico'), appCopyright: 'La Kermesse du chat', win32metadata: { FileDescription: p.productName, ProductName: p.productName, CompanyName: 'La Kermesse du chat' } });
+for (const f of fs.readdirSync(path.join(out, 'locales'))) if (!/^(fr|en-US)\.pak$/.test(f)) fs.rmSync(path.join(out, 'locales', f)); // les autres langues ne servent pas
+fs.copyFileSync(path.join(ici, 'LISEZ-MOI.txt'), path.join(out, 'LISEZ-MOI.txt')); console.log(out);

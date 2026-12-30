@@ -540,6 +540,7 @@ function showBilan() {
 }
 $('recordsMontrer').onclick = () => { if ($('mur').hidden) montrerRecords(1e9); else $('mur').hidden = true; $('recordsMontrer').blur(); };
 $('recordsGarder').onclick = () => { const a = creer('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ kermesse: 'records', records: records.exporter() }, null, 1)], { type: 'application/json' })); a.download = 'records-course-du-chat.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+if (window.appli) { $('recordsDossier').hidden = false; $('recordsDossier').onclick = () => { window.appli.sauver(); window.appli.dossier(); }; } // dans l'application Windows seulement
 $('recordsReprendre').onclick = () => $('recordsFichier').click(); $('recordsFichier').onchange = async () => { const f = $('recordsFichier').files[0]; $('recordsFichier').value = ''; if (!f) return; let n = 0; try { n = records.reprendre(JSON.parse(await f.text()).records); } catch { /* ce n'est pas une sauvegarde */ } $('recordsEtat').textContent = n ? 'Sauvegarde reprise : le meilleur temps est gardé sur chaque piste.' : 'Ce fichier ne contient pas de records.'; showTableau(); showProgram(); };
 $('records').ontoggle = showTableau; $('equilibrage').checked = bilan.auto; $('equilibrage').onchange = () => bilan.setAuto($('equilibrage').checked); $('bilanVider').onclick = () => { bilan.vider(); showBilan(); }; showBilan();
 

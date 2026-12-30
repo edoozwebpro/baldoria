@@ -45,24 +45,25 @@ class TwitchChat {
     if (!m) return;
     const [, tagText = '', prefix = '', command, rest = ''] = m;
     const tags = Object.fromEntries(tagText.split(';').map(t => { const i = t.indexOf('='); return [t.slice(0, i), t.slice(i + 1)]; }));
+    const ailleurs = tags['source-room-id'] && tags['source-room-id'] !== tags['room-id'];
     if (command === '366') {
       clearTimeout(this.joinTimer); this.tries = 0;
       this.onStatus('ok', 'Connecté à ' + this.channel);
     } else if (command === 'RECONNECT') {
       ws.close();
-    } else if (command === 'PRIVMSG') {
+    } else if (command === 'PRIVMSG') { // chat partagé entre deux chaînes : les bits envoyés à l'autre chaîne ne comptent pas ici
       const login = prefix.split('!')[0];
       this.onMessage({
         login,
         name: (tags['display-name'] || login).replace(/\\s/g, ' ').trim(),
         color: tags.color,
-        bits: +tags.bits || 0,
+        bits: ailleurs ? 0 : +tags.bits || 0,
         text: rest.slice(rest.indexOf(' :') + 2),
       });
-    } else if (command === 'USERNOTICE' && this.onSub) {
+    } else if (command === 'USERNOTICE' && this.onSub && !ailleurs) {
       const kind = tags['msg-id'], login = tags.login;
       const base = { login, name: (tags['display-name'] || login || '').replace(/\\s/g, ' ').trim() };
-      if (kind === 'sub' || kind === 'resub') this.onSub({ ...base, gifts: 0 });
+      if (['sub', 'resub', 'giftpaidupgrade', 'anongiftpaidupgrade', 'primepaidupgrade'].includes(kind)) this.onSub({ ...base, gifts: 0 });
       else if (kind === 'submysterygift') { this.massGift = { login, until: Date.now() + 60000 }; this.onSub({ ...base, gifts: +tags['msg-param-mass-gift-count'] || 1 }); }
       // Un don groupé est suivi d'un message par bénéficiaire : on ne le compte qu'une fois.
       else if (kind === 'subgift' && !tags['msg-param-community-gift-id'] && !(this.massGift?.login === login && Date.now() < this.massGift.until)) this.onSub({ ...base, gifts: 1 });

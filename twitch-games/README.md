@@ -55,7 +55,7 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 - Chaque circuit se sépare une fois en deux chemins qui se rejoignent : celui du haut est plus sûr, celui du bas plus court mais plein de pièges. Chaque coureur en prend un au hasard.
 - Événements surprises, annoncés deux secondes avant, ou avec le bouton. Un sur deux est voté par le chat, l'autre est tiré au hasard. Huit sont communs ; chaque circuit a aussi le sien : défilé, éruption, avalanche, requins, fantôme, trou noir, boule du temple, bulles de gomme, train, vague de lait, Chat-Zilla. L'échange de places n'arrive jamais dans le dernier tiers.
 - Bruitages fabriqués par le navigateur (aucun fichier, aucun droit d'auteur), avec un réglage « Son ». Ils démarrent après le premier clic sur la page.
-- Subs, subs offerts et bits donnent un boost, limité à 10 secondes par joueur et par course. À décocher si la course fait gagner un vrai lot.
+- Les bits et les subs donnent des avantages, surtout visuels (voir plus bas). Une jauge commune déclenche une course en or, où les points sont doublés pour tout le monde.
 - Touche H pour cacher les boutons.
 - « Qualité automatique » : si le jeu descend sous 53 images par seconde, l'image est calculée en plus petit puis agrandie avec un filtre qui garde les bords nets (méthode FSR 1.0). Les pseudos restent toujours nets. Le jeu remonte seul dès que la machine respire. Le « mode léger » (sans ombres, contours ni une partie du décor) ne s'active qu'en dernier recours, sous 36 images par seconde.
 - Garder la fenêtre visible à l'écran : le navigateur met en pause une page cachée.
@@ -69,6 +69,23 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 | `1`, `2` ou `3` | Vote pour le prochain événement. Tout le monde peut voter. Le jeu attend quelques secondes après la fin, à cause du retard du stream. |
 
 « Commandes du chat pendant la course » coupe tout d'un coup, par exemple si la course fait gagner un vrai lot.
+
+### Bits et subs
+
+| Palier | Avantage |
+| --- | --- |
+| 100 bits | 3 s de boost et des paillettes pendant la course |
+| 300 bits | La personne choisit seule le prochain événement, entre trois. Une fois par minute au maximum, pour tout le chat |
+| 500 bits | 4 s de boost, des paillettes, et un pseudo en or pour tout le live |
+| 1 000 bits | Son chat devient géant pendant 7 s, en plus des paillettes et du pseudo en or |
+| Sub ou réabonnement | 4 s de boost et une cape pour tout le live |
+| Subs offerts | « Course offerte par… » en grand au départ, et un boost pour tout le monde (1,5 s pour 1 sub, 2,5 s pour 5, 3,5 s pour 10, 5 s pour 20, 6 s pour 50) |
+| Jauge commune | Chaque bit la remplit, un sub compte pour 250. Pleine, la course suivante du Grand Prix est en or : points doublés. Sa taille se règle dans « Jauge » (2 000 au départ) |
+
+- **Rien n'est perdu.** Un boost se met en pause pendant une chute. Ce qui n'a pas servi attend la prochaine course de la personne, même après un rechargement de la page.
+- **Garde-fous.** 10 s de boost payé et un seul chat géant par personne et par course, rien de payé dans la dernière ligne droite, et pas de `!grab` à vendre. En simulation, à 20 coureurs, les chances de gagner passent de 5 % à 14 % quand quelqu'un prend le maximum.
+- **Course avec un lot à gagner.** Choisis « visuel seulement » : il ne reste que les paillettes, le pseudo en or, la cape et le nom de celui qui offre la course. Payer ne doit jamais augmenter les chances de gagner un lot.
+- Les boutons de « Essayer sans chat » simulent chaque palier. Ces essais ne sont pas enregistrés.
 
 ### Pistes nouvelles, statistiques et entraînement
 - « Piste nouvelle à chaque course » : 150 à 200 pistes par circuit, inventées par le programme puis essayées en simulation, deux courses chacune. Une piste n'est gardée que si personne ne reste bloqué, si la durée est bonne et si les deux chemins se valent. Décocher pour retrouver les onze tracés d'origine.

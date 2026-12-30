@@ -45,6 +45,9 @@ const SONS = {
   patte: [.12, () => { air(700, 2600, .16, { v: .2, q: 2 }); note(260, 820, .2, { type: 'triangle', v: .22, wobble: 40, rate: 24 }); note(700, 420, .1, { type: 'square', v: .1, at: .26, low: 1500 }); }],
   bulle: [.12, () => { note(520, 1500, .16, { v: .2 }); note(1500, 900, .2, { v: .1, at: .1, wobble: 60, rate: 18 }); }],
   vote: [0, () => tune([76, 0, 76, 81], .09, { v: .2 })],
+  // Ceux qui soutiennent la chaîne
+  merci: [.3, () => { for (const [i, n] of [88, 93].entries()) { const f = 440 * 2 ** ((n - 69) / 12); note(f, f, i ? .5 : .09, { type: 'square', v: .1, at: i * .085, low: 5200 }); note(f, f, i ? .6 : .1, { v: .2, at: i * .085 }); } }],
+  or: [0, () => { tune([72, 76, 79, 84, 0, 79, 84, 88], .11, { v: .24 }); for (let i = 0; i < 9; i++) note(2100 + (i * 377) % 1300, 2100 + (i * 377) % 1300, .22, { v: .07, at: .5 + i * .07 }); cheer(2, .2); }],
   // Un son par événement
   turbo: [0, () => { for (let i = 0; i < 3; i++) note(110 + i * 40, 520 + i * 90, .4, { type: 'sawtooth', v: .13, at: i * .22, low: 1600 }); air(400, 4000, 1.1, { v: .24 }); }],
   ballons: [0, () => { for (let i = 0; i < 5; i++) note(1700 - i * 90, 420, .5, { v: .1, at: i * .22 }); }],

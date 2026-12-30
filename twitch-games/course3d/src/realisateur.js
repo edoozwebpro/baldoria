@@ -248,7 +248,8 @@ export function creerRealisateur({ camera, commente = () => {}, ralenti = () => 
         }
       }
       if (!coupe) { choisirVoie(); sujet(dt); passerAuDessus(dt); const a = cadrer(); angle += (a - angle) * (1 - exp(-dt * 5)); }
-      if (dit && temps - debut > .35) { dire(...dit); dit = null; }
+      if (dit && temps - debut > .35 && (action?.type !== 'vedette' || temps - dernierMot >= 2.2)) { // merci à quelqu'un : la phrase attend son tour au lieu de sauter
+        dire(...dit); dit = null; }
     },
   };
   function vueOk() { if (action?.o && !sujets.length) return true; const l = tete || !sujets.length ? race.rangs.slice(0, 1) : sujets.filter(vivant).slice(0, 2); return !l.length || l.some(r => r.mode === 'void' || r.mode === 'held' || vue(oeil, poserSujet(Q, r, 0))); }

@@ -13,15 +13,15 @@ export const SPECIAL = { ville: 'defile', volcan: 'eruption', banquise: 'avalanc
 const ANNONCES = { turbo: 'Les derniers s’énervent…', ballons: 'Levez la tête…', geant: 'Quelqu’un grandit…', lune: 'Vous vous sentez légers ?', vent: 'Le vent se lève…', cadeaux: 'Un colis arrive…', echange: 'Ça va changer de place…', bananes: 'Quelqu’un a mangé des bananes…', defile: 'Une fanfare approche…', eruption: 'Le volcan gronde…', avalanche: 'La montagne craque…', requin: 'Un aileron au loin…', fantome: 'Quelqu’un vous regarde…', trounoir: 'L’espace se déforme…', rocher: 'Le temple se réveille…', gommes: 'La machine à bulles chauffe…', train: 'Tchou tchou…', lait: 'Quelqu’un a renversé la bouteille…', kaiju: 'Le sol tremble…' };
 export const TITRES = { turbo: 'Turbo des derniers', ballons: 'Pluie de ballons', geant: 'Un chat géant', lune: 'Gravité lunaire', vent: 'Bourrasque', cadeaux: 'Boosts gratuits', echange: 'Échange de places', bananes: 'Peaux de banane', defile: 'Défilé de chars', eruption: 'Éruption', avalanche: 'Avalanche', requin: 'Requins', fantome: 'Fantôme', trounoir: 'Trou noir', rocher: 'La boule du temple', gommes: 'Bulles de chewing-gum', train: 'Le train', lait: 'Raz de marée de lait', kaiju: 'Chat-Zilla' };
 // Le chat : chacun a une action toutes les 30 secondes. Un vote dure 18 secondes à l'écran, plus 5 pour ceux qui voient le live en retard.
-export const RECHARGE = 30, VOTE = 18, RETARD = 5, PORTEE = 24, SOUTIEN = .5, MAX_SOUTIEN = 4;
-export const MAX_BOOST = 10; // secondes de boost offertes par joueur et par course
+export const RECHARGE = 30, VOTE = 18, CHOIX = 12, RETARD = 5, PORTEE = 24, SOUTIEN = .5, MAX_SOUTIEN = 4;
+export const MAX_BOOST = 10, LIGNE_DROITE = 130, ENTRE_CHOIX = 60; // secondes de boost payées par joueur et par course ; aucun avantage payé dans la dernière ligne droite ; un événement choisi par minute
 
 export class Race {
   constructor(hooks) { this.hooks = hooks; this.runners = []; this.running = false; }
 
   reset() {
     this.time = 0; this.running = false; this.finished = 0; this.closing = null; this.nextEvent = rnd(9, 13); this.lastEvent = '';
-    this.fx = { wind: 0, dir: 1, moon: 0 }; this.meteors = []; this.props = []; this.coming = null; this.vote = null; this.auTour = 'vote'; this.mesures = {}; this.cause = ''; this.actions = { grab: 0, attrapes: 0, bouclier: 0, soutiens: 0, votes: 0 }; if (this.interactif) this.nextEvent = 5; for (const r of this.runners) this.neuf(r); melanger();
+    this.fx = { wind: 0, dir: 1, moon: 0 }; this.meteors = []; this.props = []; this.coming = null; this.vote = null; this.dernierChoix = -99; this.auTour = 'vote'; this.mesures = {}; this.cause = ''; this.actions = { grab: 0, attrapes: 0, bouclier: 0, soutiens: 0, votes: 0 }; if (this.interactif) this.nextEvent = 5; for (const r of this.runners) this.neuf(r); melanger();
     this.features = [
       ...C.forks.map(g => this.fork(g)),
       
@@ -34,26 +34,23 @@ export class Race {
   }
 
   add(info) {
-    const i = this.runners.length, r = { ...info, s: -5 - Math.floor(i / 10) * 4, x: ((i % 10) - 4.5) * 3 + rnd(-.4, .4), y: rnd(14, 20), vs: 0, vx: 0, vy: 0, mode: 'air', scale: 1, giant: 0, boost: 0, used: 0, pending: 0, help: 0, falls: 0, plans: new Map(), wobble: rnd(0, 99), immune: 0, place: 0, lastHit: 0 }; this.neuf(r);
+    const i = this.runners.length, r = { ...info, s: -5 - Math.floor(i / 10) * 4, x: ((i % 10) - 4.5) * 3 + rnd(-.4, .4), y: rnd(14, 20), vs: 0, vx: 0, vy: 0, mode: 'air', scale: 1, giant: 0, boost: 0, help: 0, falls: 0, plans: new Map(), wobble: rnd(0, 99), immune: 0, place: 0, lastHit: 0 }; this.neuf(r);
     r.tx = r.x; r.base = rnd(12.2, 12.8); this.runners.push(r); this.hooks.anim(r, 'tombe'); return r;
   }
   neuf(r) { // chacun a son caractère : les mêmes réglages appris, un peu plus prudent ou un peu plus fonceur
-    Object.assign(r, { vu: new Map(), envie: new Map(), savoir: Object.fromEntries(Object.entries(savoir).map(([k, v]) => [k, v * rnd(.94, 1.06)])), ligne: r.x, changer: rnd(3, 8), nav: rnd(0, .2), jalon: null, recharge: rnd(8, 10), prise: 0, tire: 0, bouclier: 0, soutien: 0 });
+    Object.assign(r, { vu: new Map(), envie: new Map(), savoir: Object.fromEntries(Object.entries(savoir).map(([k, v]) => [k, v * rnd(.94, 1.06)])), ligne: r.x, changer: rnd(3, 8), nav: rnd(0, .2), jalon: null, recharge: rnd(8, 10), prise: 0, tire: 0, bouclier: 0, soutien: 0, offert: 0, consomme: 0, geantDu: 0, geantPris: 0, turbo: false });
   }
   remove(r) { this.runners.splice(this.runners.indexOf(r), 1); }
 
   start() {
     this.running = true;
-    for (const r of this.runners) { r.mode = 'run'; r.y = 0; r.delay = rnd(0, .45); this.hooks.anim(r, 'course'); if (r.pending) { this.boost(r, r.pending); r.pending = 0; } }
+    for (const r of this.runners) { r.mode = 'run'; r.y = 0; r.delay = rnd(0, .45); this.hooks.anim(r, 'course'); }
   }
   get order() { return [...this.runners].sort((a, b) => (a.place || 1e9) - (b.place || 1e9) || b.s - a.s); }
 
-  // Boost offert (sub, bits), limité pour que tout le monde garde ses chances. Renvoie les secondes accordées.
-  gift(r, seconds) {
-    const given = clamp(seconds, 0, MAX_BOOST - r.used); r.used += given;
-    if (given > 0) this.running && !r.place ? this.boost(r, given) : r.pending += given;
-    return given;
-  }
+  // Boost payé (sub, bits), limité pour que tout le monde garde ses chances. Il se met en pause pendant une chute et s'arrête avant la dernière ligne droite :
+  // ce qui n'a pas servi reste à la personne pour la course suivante (soutien.js). Renvoie les secondes acceptées.
+  gift(r, seconds) { const given = clamp(seconds, 0, MAX_BOOST - r.consomme - r.offert); r.offert += given; return given; }
   boost(r, seconds) { r.boost = max(0, r.boost) + seconds; }
 
   jump(r) { if (r.mode !== 'run') return; r.mode = 'air'; r.vy = JUMP * (this.fx.moon > 0 ? .85 : C.gravite < 1 ? .8 : 1); r.y = .01; this.hooks.anim(r, 'vol'); }
@@ -211,12 +208,12 @@ export class Race {
   annonce(key) { this.lastEvent = key; this.coming = { key, t: 2 }; this.hooks.warn(key, ANNONCES[key]); }
 
   /* ---------- Le chat vote pour le prochain événement ---------- */
-  ouvrirVote(alive) {
+  ouvrirVote(alive, pour) { // « pour » : une seule personne choisit
     const special = SPECIAL[C.def.id], autres = COMMON.filter(k => k !== this.lastEvent && k !== 'echange' && this.possible(k, alive)).sort(() => Math.random() - .5), choix = [special, ...autres.slice(0, 2)].sort(() => Math.random() - .5);
-    this.vote = { choix, t: VOTE, voix: new Map(), total: [0, 0, 0] }; this.hooks.vote('ouvert', this.vote);
+    this.vote = { choix, t: pour ? CHOIX : VOTE, voix: new Map(), total: [0, 0, 0], pour }; if (pour) this.dernierChoix = this.time; this.hooks.vote('ouvert', this.vote);
   }
   voter(login, i) { // on peut changer d'avis
-    const v = this.vote; if (!v || v.fini || !v.choix[i]) return false; const avant = v.voix.get(login); if (avant === i) return false;
+    const v = this.vote; if (!v || v.fini || !v.choix[i] || v.pour && v.pour.login !== login) return false; if (v.pour) v.t = min(v.t, 2 - RETARD); const avant = v.voix.get(login); if (avant === i) return false;
     if (avant !== undefined) v.total[avant]--; else this.actions.votes++; v.voix.set(login, i); v.total[i]++; return true;
   }
   suivreVote(dt, lead) {
@@ -335,7 +332,8 @@ export class Race {
       this.fx.wind = max(0, this.fx.wind - dt); this.fx.moon = max(0, this.fx.moon - dt);
       if (this.vote && lead) { if (lead.s > C.LENGTH - 45 || this.finished) { this.vote = null; this.hooks.vote('annule'); } else this.suivreVote(dt, lead); }
       if (lead && !this.finished && lead.s < C.LENGTH - 45 && this.time > this.nextEvent && this.alive().length) { // (tous en l'air ou dans le vide : on attend)
-        if (this.interactif && !this.vote && this.auTour === 'vote' && lead.s < C.LENGTH - 45 - 14 * (VOTE + RETARD + 3)) { this.ouvrirVote(this.alive()); this.auTour = 'hasard'; this.nextEvent = this.time + rnd(9, 11); }
+        const reste = (C.LENGTH - 45 - lead.s) / 14 - RETARD - 3, attend = !this.vote && this.hooks.choix?.(), depuis = this.time - this.dernierChoix, pour = attend && reste > CHOIX && depuis > ENTRE_CHOIX ? attend : null, place = !this.vote && reste > VOTE && !(attend && depuis > ENTRE_CHOIX - VOTE - RETARD); // pas de vote général juste avant le tour de quelqu'un qui attend
+        if (pour || place && this.interactif && this.auTour === 'vote') { this.ouvrirVote(this.alive(), pour); this.auTour = 'hasard'; this.nextEvent = this.time + rnd(9, 11); }
         else if (this.vote) { if (this.auTour === 'hasard') { this.event(); this.auTour = 'vote'; } this.nextEvent = this.time + 2; } // une surprise pendant le vote, puis on attend le résultat
         else { this.nextEvent = this.time + rnd(10, 13); this.event(); this.auTour = 'vote'; }
       }
@@ -350,7 +348,8 @@ export class Race {
   }
 
   move(r, dt, lead) {
-    r.immune -= dt; r.giant = max(0, r.giant - dt); r.scale += ((r.giant ? 1.9 : 1) - r.scale) * min(1, dt * 5); r.limit = 99;
+    if (r.geantDu && this.running && r.mode === 'run' && r.giant <= 0 && !r.place && r.s > r.geantDu && r.s < C.LENGTH - LIGNE_DROITE) { r.geantDu = 0; r.geantPris = 1; r.giant = 7; this.hooks.geant?.(r); }
+    r.turbo = false; r.immune -= dt; r.giant = max(0, r.giant - dt); r.scale += ((r.giant ? 1.9 : 1) - r.scale) * min(1, dt * 5); r.limit = 99;
     r.flat = max(0, (r.flat || 0) - dt); if (this.running) { r.recharge -= dt; r.prise -= dt; r.bouclier -= dt; r.tire -= dt; } const g = G * (this.fx.moon > 0 ? .4 : C.gravite);
     if (!this.running && !r.place) { // salle d'attente : le personnage tombe du ciel et patiente
       if (r.mode === 'air') { r.vy -= G * .6 * dt; r.y += r.vy * dt; if (r.y <= 0) { r.y = 0; r.mode = 'wait'; this.hooks.anim(r, 'attente'); this.hooks.dust(r); } }
@@ -389,7 +388,7 @@ export class Race {
       if (!r.guide && r.mode === 'run' && (r.nav -= dt) <= 0) { r.nav = rnd(.14, .22); r.tx = chemin(this, r); }
       if (this.props.length) this.dodge(r);
       if (r.way && r.tx * r.way < 4) r.tx = r.way * clamp(abs(r.tx), 4, EDGE); // on reste sur son chemin
-      const boosting = r.boost > 0; if (boosting) r.boost -= dt;
+      const paye = r.boost <= 0 && r.offert > 0 && r.s < C.LENGTH - LIGNE_DROITE, boosting = r.turbo = r.boost > 0 || paye; if (paye) { const k = min(dt, r.offert); r.offert -= k; r.consomme += k; } else if (boosting) r.boost -= dt;
       r.wobble += dt;
       let v = (r.base + sin(r.wobble * .7) * .8 + sin(r.wobble * .23) * .8) * (boosting ? 1.55 : 1);
       if (lead && lead !== r) v *= 1 + clamp((lead.s - r.s) / 130, 0, 1) * .13; // les derniers restent dans la course

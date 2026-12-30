@@ -6,55 +6,57 @@ const rand = n => Math.floor(Math.random() * n);
 const shuffle = list => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
-const COLORS = ['#e4572e', '#17777a', '#ffc53d', '#7a4fb5', '#3c91e6', '#5aa845', '#e56b9f', '#8d5b36'];
+const COLORS = ['#8d3dff', '#ff4fa8', '#f5222d', '#ff7a00', '#ffd000', '#12b550', '#00c2c7', '#1f6bff', '#9a5426', '#8a94ad', '#dfe7ff', '#35304d']; // les couleurs des chats de la course
 
 /* ---------- Sauvegarde ---------- */
 const store = {
   get(key, fallback) { try { return JSON.parse(localStorage.getItem('kermesse.' + key)) ?? fallback; } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem('kermesse.' + key, JSON.stringify(value)); } catch { /* stockage indisponible */ } },
 };
-const players = new Map(store.get('players', []).map(p => [p.login, p]));
+const joueurs = creerJoueurs(store); // le registre commun à la course et au quiz : c'est lui qui retient les points, par mois et par saison
+// La salle se souvient de ses joueurs si la page se ferme pendant le live ; au live suivant, elle repart vide.
+const LIVE = 8 * 36e5, players = new Map(Date.now() - store.get('playersDate', 0) < LIVE ? store.get('players', []).map(p => [p.login, p]) : []);
 const banned = new Set();
-let isOpen = false; // ouvert par « Lancer ma salle d'attente », fermé au lancement d'un jeu
+let isOpen = false; // ouvert dans la salle d'attente, fermé pendant une partie
 let questionText = store.get('questions', DEFAULT_QUESTIONS);
 let useBank = store.get('useBank', true);
 let useOnline = store.get('useOnline', true);
+let decor = null; try { decor = creerDecor($('decor'), $('noms')); } catch { /* sans carte graphique : le fond peint suffit */ }
+const sons = window.sons || { son() {}, allumer() {} };
 
 /* ---------- Joueurs ---------- */
-const dot = p => `<i class="dot" style="background:${p.color}"></i>`;
-const chip = (p, before = '') => `<span class="chip">${dot(p)}<span>${before}${esc(p.name)}</span></span>`;
-
-function chips(list, max, label = () => '') {
-  return `<div class="chips">${list.slice(0, max).map((p, k) => chip(p, label(p, k))).join('')}${list.length > max ? `<span class="chip">+${list.length - max}</span>` : ''}</div>`;
-}
+// Chacun a sa bande, de sa couleur ; le texte est noir ou blanc, selon ce qui se lit le mieux.
+const teinte = hex => { const [r, g, b] = [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2); return `--c:${hex};--t:${.2126 * r + .7152 * g + .0722 * b > .2 ? '#17131a' : '#fff'}`; };
+const nom = (p, avant = '', apres = '') => `<span class="bande nom" style="${teinte(p.color)}">${avant && `<em>${avant}</em>`}${esc(p.name)}${apres && `<strong>${apres}</strong>`}</span>`;
+const liste = (l, max, f = p => nom(p)) => l.slice(0, max).map(f).join('') + (l.length > max ? `<span class="bande nom noire">et ${l.length - max} autres</span>` : '');
+const etiquette = (p, detail) => { const e = document.createElement('p'); e.className = 'surnom'; e.innerHTML = nom(p) + (detail ? `<small class="bande noire">${detail}</small>` : ''); return e; };
 
 function addPlayer(msg, bot = false) {
   if (!isOpen || banned.has(msg.login) || players.has(msg.login)) return;
-  const color = /^#[0-9a-f]{6}$/i.test(msg.color || '') ? msg.color : COLORS[rand(COLORS.length)];
-  players.set(msg.login, { login: msg.login, name: msg.name, color, score: 0, bot });
-  $('feed').textContent = `${msg.name} entre dans la partie`;
-  refreshPlayers();
+  const color = joueurs.qui(msg.login)?.color || (/^#[0-9a-f]{6}$/i.test(msg.color || '') ? msg.color : COLORS[rand(COLORS.length)]);
+  players.set(msg.login, { login: msg.login, name: msg.name, color, id: msg.id, score: 0, bot });
+  sons.son('tic'); refreshPlayers();
 }
 
 let sideTimer;
 function refreshPlayers() {
   clearTimeout(sideTimer);
   sideTimer = setTimeout(() => {
-    store.set('players', [...players.values()].filter(p => !p.bot));
-    $('count').textContent = plural(players.size, 'joueur');
-    if (players.size) $('notice').textContent = '';
-    $('lobby').innerHTML = players.size ? chips([...players.values()].reverse(), 120) : '<p class="lead">Personne pour le moment. Les pseudos apparaîtront ici.</p>';
-    const ranked = [...players.values()].sort((a, b) => b.score - a.score);
-    $('board').innerHTML = ranked.length
-      ? ranked.slice(0, 100).map(p => `<li><button data-login="${esc(p.login)}" title="Retirer ce joueur">${dot(p)}<span class="n">${esc(p.name)}</span><b>${p.score}</b></button></li>`).join('')
-      : '<li class="empty">Personne pour le moment.</li>';
+    const tous = [...players.values()], derniers = [...tous].reverse(); store.set('players', tous.filter(p => !p.bot)); store.set('playersDate', Date.now());
+    $('count').textContent = tous.length ? plural(tous.length, 'joueur') : 'Personne pour le moment';
+    if (tous.length) $('notice').textContent = '';
+    $('lobby').innerHTML = derniers.slice(0, 60).map(p => `<button class="bande nom" style="${teinte(p.color)}" data-login="${esc(p.login)}" title="Retirer ce joueur">${esc(p.name)}</button>`).join('') + (tous.length > 60 ? `<span class="bande nom noire">et ${tous.length - 60} autres</span>` : '');
+    if (!$('room').hidden) { const assis = derniers.slice(0, 4); decor?.salle(assis, assis.map(p => etiquette(p))); } // les derniers arrivés s'assoient aux pupitres
+    const ranked = tous.sort((a, b) => b.score - a.score);
+    $('board').innerHTML = ranked.slice(0, 12).map((p, i) => `<li style="${teinte(p.color)}"><b>${i + 1}</b><span>${esc(p.name)}</span>${gagnes.has(p) ? `<em>+${gagnes.get(p)}</em>` : ''}<strong>${p.score}</strong></li>`).join('');
   }, 60);
 }
 
-function award(p, points) { p.score += points; refreshPlayers(); }
+let gagnes = new Map(); // les points de la dernière question, montrés à côté du total
+function award(p, points) { p.score += points; }
 
 /* ---------- Messages du chat ---------- */
-let onAnswer = null; // défini par le jeu en cours : (joueur, texte) => void
+let onAnswer = null; // défini par la partie en cours : (joueur, texte) => void
 
 function handleMessage(msg) {
   const text = msg.text.trim();
@@ -68,76 +70,41 @@ const pick = (text, allowed) => { const m = text.match(/^!?\s*(\w)\s*[!.?]*$/); 
 
 /* ---------- Déroulement ---------- */
 class Stopped extends Error {}
-let current = null;
+let current = null, suspendu = false;
+// Le gros bouton jaune : il fait toujours avancer. Entrée ou Espace suffisent.
+function avancer(text, action) { $('go').textContent = text; $('go').onclick = () => { sons.son('valide'); action(); }; if (document.activeElement?.tagName !== 'INPUT') $('go').focus({ preventScroll: true }); }
 
-function wait(seconds, label, { until, tick, button = "Passer l'attente" } = {}) {
-  const game = current;
-  $('timer').classList.remove('manual');
-  $('skip').textContent = button;
+function wait(seconds, { until, button }) {
   return new Promise((resolve, reject) => {
-    const start = performance.now();
-    let skipped = false;
-    $('timer').hidden = false;
-    $('timerLabel').textContent = label;
-    game.skip = () => { skipped = true; step(); };
-    game.abort = () => { clearInterval(id); reject(new Stopped()); };
+    let left = seconds, avant = performance.now(), skipped = false, dit = 99; $('timer').hidden = false;
+    current.abort = () => { clearInterval(id); reject(new Stopped()); };
     const step = () => {
-      const left = Math.max(0, seconds - (performance.now() - start) / 1000);
-      $('timerFill').style.transform = `scaleX(${left / seconds})`;
-      $('timerNum').textContent = Math.ceil(left);
-      if (tick) tick(left);
-      if (left <= 0 || skipped || (until && until())) { clearInterval(id); resolve(); }
+      const t = performance.now(); if (!suspendu) left = Math.max(0, left - (t - avant) / 1000); avant = t; const n = Math.ceil(left);
+      $('timerFill').style.transform = `scaleX(${left / seconds})`; $('timerNum').textContent = n; $('timer').toggleAttribute('data-fin', n <= 5); if (n <= 5 && n && n < dit) { dit = n; sons.son('bip'); }
+      if (left <= 0 || skipped || (until && until())) { clearInterval(id); $('timer').hidden = true; resolve(); }
     };
-    const id = setInterval(step, 100);
-    step();
+    const id = setInterval(step, 100); avancer(button, () => { skipped = true; step(); }); step();
   });
 }
 
 // Attend que le streamer clique : rien n'avance tout seul.
-function waitForClick(label, button) {
-  return new Promise((resolve, reject) => {
-    $('timer').hidden = false;
-    $('timer').classList.add('manual');
-    $('timerLabel').textContent = label;
-    $('skip').textContent = button;
-    current.skip = resolve;
-    current.abort = () => reject(new Stopped());
-  });
-}
+const waitForClick = button => new Promise((resolve, reject) => { current.abort = () => reject(new Stopped()); avancer(button, resolve); });
 
-async function collect(seconds, label, handler, opts) {
-  onAnswer = handler;
-  const bots = [...players.values()].filter(p => p.bot).map(p =>
-    setTimeout(() => onAnswer === handler && players.has(p.login) && handler(p, current.botMove()), 500 + Math.random() * seconds * 700));
-  try { await wait(seconds, label, opts); }
+async function collect(seconds, handler, opts) {
+  onAnswer = (p, text) => { if (!suspendu) handler(p, text); }; const moi = onAnswer;
+  const bots = [...players.values()].filter(p => p.bot).map(p => setTimeout(() => onAnswer === moi && players.has(p.login) && moi(p, 'ABCD'[rand(4)]), 500 + Math.random() * seconds * 700));
+  try { await wait(seconds, opts); }
   finally { onAnswer = null; bots.forEach(clearTimeout); }
 }
 
-async function play(key) {
-  if (current) return;
-  const def = GAMES[key];
-  if (players.size < def.min) {
-    $('notice').textContent = `Il faut au moins ${plural(def.min, 'joueur')} pour lancer ce jeu.`;
-    return;
-  }
-  if (key === 'quiz' && !questionPool($('theme').value).some(x =>
-    ['MIX', x.level].includes($('level').value))) {
-    $('notice').textContent = 'Aucune question pour ce thème et ce niveau. Ajoutes-en avec « Mes questions ».';
-    return;
-  }
-  current = { botMove: def.botMove };
-  $('notice').textContent = '';
-  $('stop').disabled = false;
-  $('room').hidden = true;
-  stage.hidden = false;
-  setOpen(false);
-  try { showResult(def.title, await def.run()); }
+async function play() {
+  if (current || !$('setup').reportValidity()) return;
+  if (!players.size) { $('notice').textContent = 'Il faut au moins 1 joueur.'; return; }
+  if (!questionPool($('theme').value).some(x => ['MIX', x.level].includes($('level').value))) { $('notice').textContent = 'Aucune question pour ce thème et ce niveau. Ajoutes-en avec « Mes questions ».'; return; }
+  current = {}; $('notice').textContent = ''; ecran('partie'); setOpen(false);
+  try { showResult(await runQuiz()); }
   catch (e) { showRoom(); if (!(e instanceof Stopped)) throw e; }
-  finally {
-    current = null; onAnswer = null;
-    $('timer').hidden = true;
-    $('stop').disabled = true;
-  }
+  finally { current = null; onAnswer = null; $('timer').hidden = true; }
 }
 
 const delay = () => Number($('delay').value);
@@ -214,25 +181,25 @@ function draftQuestions() {
   return list;
 }
 
+const REPONSES = ['#ff3d2e', '#ffc400', '#12b550', '#ff4fa8'], NIVEAUX = { FACILE: '#12b550', MOYEN: '#ffd21f', DIFFICILE: '#f5222d' }; // A, B, C, D ont la couleur de leur pupitre
 async function runQuiz() {
-  const list = draftQuestions();
-  const totals = new Map();
+  const list = draftQuestions(), totals = new Map(), venus = new Set(); // « venus » : ceux qui ont répondu au moins une fois
   for (const [i, item] of list.entries()) {
     const { name: levelName, points } = LEVELS[item.level];
     const options = shuffle(item.all.map((text, k) => ({ text, good: k === 0 })));
     const answers = new Map(); // dans l'ordre d'arrivée
     const seconds = Math.max(item.theme === 'LOGIQUE' ? 35 : 25, delay());
-    const head = `<p class="tags"><span class="tag ${item.level.toLowerCase()}">${levelName}, jusqu'à ${points} points</span><span class="tag">${THEMES[item.theme]}</span><span>Question ${i + 1} sur ${list.length}</span></p>`;
-    stage.innerHTML = `${head}<p class="lead">Écris A, B, C ou D : seule ta première réponse compte. <b id="answered"></b></p>
-      <p class="worth">${[1, 2, 3].map(n => `${ordinal(n)} à trouver : <b>${placePoints(points, n)}</b>`).join(' ')} <span>puis de moins en moins, minimum ${placePoints(points, 99)}</span></p>
-      <h2>${esc(item.q)}</h2><div class="answers">${options.map((o, k) =>
-        `<div class="answer"><b>${'ABCD'[k]}</b><span>${esc(o.text)}</span></div>`).join('')}</div>`;
-    const showCount = () => { $('answered').textContent = `${answers.size} sur ${players.size} ont répondu (${percent(answers.size, players.size)} %).`; };
+    const head = `<div class="tags"><p class="bande" style="${teinte(NIVEAUX[item.level])}">${levelName}</p><p class="bande">${THEMES[item.theme]}</p><p class="bande noire">Question ${i + 1} sur ${list.length}</p></div>`;
+    const reponse = (o, k, cls = '', plus = '') => `<div class="answer ${cls} ${o.text.length > 42 ? 'longue' : ''}" style="${teinte(cls === 'good' ? '#12b550' : REPONSES[k])}${plus === '' ? '' : `;--p:${plus}%`}"><b>${'ABCD'[k]}</b><span>${esc(o.text)}</span>${plus === '' ? '' : `<em>${plus} %</em>`}</div>`;
+    gagnes = new Map(); refreshPlayers(); sons.son('vote');
+    stage.innerHTML = `${head}<h2 class="bande question ${item.q.length > 95 ? 'longue' : ''}">${esc(item.q)}</h2><div class="answers">${options.map((o, k) => reponse(o, k)).join('')}</div>
+      <div class="pied"><p class="bande noire" id="answered"></p><p class="bande worth">${ordinal(1)} : <b>${placePoints(points, 1)} points</b>, ${ordinal(2)} : ${placePoints(points, 2)}, ${ordinal(3)} : ${placePoints(points, 3)}, puis de moins en moins</p></div>`;
+    const showCount = () => { $('answered').textContent = `${answers.size} sur ${players.size} ${answers.size > 1 ? 'ont' : 'a'} répondu (${percent(answers.size, players.size)} %)`; };
     showCount();
     // 25 s minimum : Twitch bloque un message identique renvoyé en moins de 30 s.
-    await collect(seconds, 'Réponses', (p, text) => {
+    await collect(seconds, (p, text) => {
       const v = pick(text, 'ABCD');
-      if (v && !answers.has(p)) { answers.set(p, v); showCount(); }
+      if (v && !answers.has(p)) { answers.set(p, v); venus.add(p); sons.son('tic'); showCount(); }
     }, { until: () => players.size > 0 && answers.size >= players.size, button: 'Voir la réponse' });
 
     const right = 'ABCD'[options.findIndex(o => o.good)];
@@ -240,69 +207,37 @@ async function runQuiz() {
     const winners = voters.filter(p => answers.get(p) === right);
     const losers = voters.filter(p => answers.get(p) !== right);
     const silent = [...players.values()].filter(p => !answers.has(p));
-    const gains = new Map(winners.map((p, k) => [p, placePoints(points, k + 1)]));
-    gains.forEach((n, p) => { award(p, n); totals.set(p, (totals.get(p) || 0) + n); });
+    gagnes = new Map(winners.map((p, k) => [p, placePoints(points, k + 1)]));
+    gagnes.forEach((n, p) => { award(p, n); totals.set(p, (totals.get(p) || 0) + n); }); refreshPlayers(); sons.son(winners.length ? 'gagne' : 'refus');
 
-    const group = (cls, title, people, label) => `<section class="group ${cls}"><h3>${title} : ${people.length}</h3>${chips(people, 18, label)}</section>`;
-    const ranked = [...players.values()].sort((x, y) => y.score - x.score).slice(0, 6);
-    stage.innerHTML = `${head}<h2 class="small">${esc(item.q)}</h2>
-      <div class="answers reveal">${options.map((o, k) => {
-        const n = voters.filter(p => answers.get(p) === 'ABCD'[k]).length, pc = percent(n, voters.length);
-        return `<div class="answer ${o.good ? 'good' : 'bad'}"><i class="fill" style="width:${pc}%"></i><b>${'ABCD'[k]}</b><span>${esc(o.text)}</span><em>${pc} %</em></div>`;
-      }).join('')}</div>
-      ${item.why ? `<p class="lead">${esc(item.why)}</p>` : ''}
-      <div class="review">
-        <div>${group('right', 'Ont juste', winners, (p, k) => `${ordinal(k + 1)} `)}${group('wrong', 'Ont faux', losers)}${silent.length ? group('silent', 'Sans réponse', silent) : ''}</div>
-        <section class="group"><h3>Classement</h3><ol class="live">${ranked.map((p, k) =>
-          `<li><b>${k + 1}</b>${dot(p)}<span>${esc(p.name)}</span>${gains.has(p) ? `<em>+${gains.get(p)}</em>` : ''}<strong>${p.score}</strong></li>`).join('')}</ol></section>
-      </div>`;
-    const last = i + 1 === list.length;
-    await waitForClick(winners.length ? `Premier à trouver : ${winners[0].name}` : "Personne n'a trouvé", last ? 'Voir le podium' : 'Question suivante');
+    const group = (cls, title, people, f) => `<section class="group ${cls}"><h3 class="bande">${title} : ${people.length}</h3><div>${liste(people, 14, f)}</div></section>`;
+    stage.innerHTML = `${head}<h2 class="bande question petite">${esc(item.q)}</h2>
+      <div class="answers reveal">${options.map((o, k) => reponse(o, k, o.good ? 'good' : 'bad', percent(voters.filter(p => answers.get(p) === 'ABCD'[k]).length, voters.length))).join('')}</div>
+      ${item.why ? `<p class="bande why">${esc(item.why)}</p>` : ''}
+      <div class="review">${group('right', winners.length ? 'Ont trouvé' : 'Personne n’a trouvé', winners, (p, k) => nom(p, ordinal(k + 1), '+' + gagnes.get(p))).replace('trouvé : 0', 'trouvé')}<div>${group('wrong', 'Se sont trompés', losers)}${silent.length ? group('silent', 'Sans réponse', silent) : ''}</div></div>`;
+    await waitForClick(i + 1 === list.length ? 'Voir le podium' : 'Question suivante');
   }
-  const results = [...totals].map(([p, points]) => ({ p, points })).sort((a, b) => b.points - a.points);
-  results.paid = true; // les points ont déjà été donnés après chaque question
+  const results = [...totals].map(([p, points]) => ({ p, points })).sort((a, b) => b.points - a.points), place = n => 1 + results.filter(r => r.points > n).length;
+  joueurs.partie('quiz', [...venus].map(p => ({ login: p.login, name: p.name, color: p.color, id: p.id, points: totals.get(p) || 0, place: totals.has(p) ? place(totals.get(p)) : 99 }))); // seules les parties finies comptent
   return results;
 }
 
 /* ---------- Écrans ---------- */
-const GAMES = {
-  quiz: { title: 'Le quiz', min: 1, run: runQuiz, botMove: () => 'ABCD'[rand(4)], text: 'Culture générale et logique, en facile, moyen ou difficile.', cmd: 'A, B, C ou D' },
-};
-
+function ecran(nom) { document.body.dataset.ecran = nom; $('room').hidden = nom !== 'salle'; stage.hidden = nom === 'salle'; $('cote').hidden = nom !== 'partie'; if (nom === 'partie') decor?.montrer(''); }
 function setOpen(open) {
   isOpen = open;
   $('toggle').textContent = open ? 'Fermer les inscriptions' : 'Ouvrir les inscriptions';
   $('ticketTop').textContent = open ? 'Pour jouer, écris dans le chat' : 'Inscriptions fermées';
   $('ticket').classList.toggle('closed', !open);
-  $('roomText').textContent = open ? 'Écris !entrer dans le chat pour participer.' : 'Les inscriptions sont fermées.';
 }
+function showRoom() { gagnes = new Map(); ecran('salle'); decor?.montrer('quiz'); setOpen(true); refreshPlayers(); avancer('Lancer la partie', play); if (useOnline) loadOnline(); }
 
-function showHome() {
-  $('room').hidden = true;
-  stage.hidden = false;
-  stage.innerHTML = `<div class="home"><h2>Prêts à jouer ?</h2>
-    <p class="lead">Ouvre la salle d'attente : le chat pourra alors écrire !entrer pour participer.</p>
-    <button id="openRoom" class="primary big">Lancer ma salle d'attente</button></div>`;
-  $('openRoom').onclick = showRoom;
-}
-
-function showRoom() {
-  stage.hidden = true;
-  $('room').hidden = false;
-  setOpen(true);
-  if (useOnline) loadOnline();
-}
-
-function showResult(title, results) {
-  const { paid } = results;
-  results = results.filter(r => players.has(r.p.login));
-  if (!paid) results.forEach(r => award(r.p, r.points));
-  const n = results.filter(r => r.points === results[0].points).length;
-  stage.innerHTML = `<h2>${title} : ${!results.length ? 'personne ne marque' : n > 1 ? `${n} gagnants à égalité` : `victoire de ${esc(results[0].p.name)}`}</h2>
-    <ol class="podium">${results.slice(0, 5).map(r => `<li>${dot(r.p)}<span>${esc(r.p.name)}</span><b>+${r.points}</b></li>`).join('')}</ol>
-    ${results.length > 5 ? `<p class="lead">Et ${plural(results.length - 5, 'autre')} dans les points.</p>` : ''}
-    <div class="row"><button id="back" class="primary">Retour à la salle d'attente</button></div>`;
-  $('back').onclick = showRoom;
+function showResult(results) {
+  results = results.filter(r => players.has(r.p.login)); const premiers = results.filter(r => r.points === results[0].points), trio = results.slice(0, 3); ecran('podium');
+  stage.innerHTML = `<div class="final"><h2 class="bande">${!results.length ? 'Personne ne marque' : premiers.length > 1 ? `${premiers.length} gagnants à égalité` : `${esc(results[0].p.name)} gagne !`}</h2>
+    <ol class="rows">${results.slice(0, 8).map(r => `<li style="${teinte(r.p.color)}"><b>${1 + results.filter(q => q.points > r.points).length}</b><span>${esc(r.p.name)}</span><strong>+${r.points}</strong></li>`).join('')}</ol>
+    ${results.length > 8 ? `<p class="bande noire">et ${plural(results.length - 8, 'autre')} dans les points</p>` : ''}</div>`;
+  decor?.podium(trio.map(r => ({ color: r.p.color })), trio.map(r => etiquette(r.p, `${r.points} points`))); sons.son('podium'); avancer('Retour à la salle d’attente', showRoom);
 }
 
 /* ---------- Commandes du streamer ---------- */
@@ -320,13 +255,7 @@ $('connect').onsubmit = e => {
   store.set('channel', name);
   chat.connect(name);
 };
-$('gameChoice').insertAdjacentHTML('beforeend', Object.keys(GAMES).map((key, i) =>
-  `<label class="pickGame"><input type="radio" name="game" value="${key}" ${i ? '' : 'checked'}><span><b>${GAMES[key].title}</b><span class="about">${GAMES[key].text}</span></span></label>`).join(''));
-$('gameChoice').hidden = Object.keys(GAMES).length < 2; // réapparaît dès qu'un deuxième jeu existe
-$('gameChoice').onchange = () => { $('quizSetup').hidden = $('setup').elements.game.value !== 'quiz'; $('notice').textContent = ''; };
-$('setup').onsubmit = e => { e.preventDefault(); play($('setup').elements.game.value); };
-$('skip').onclick = () => current?.skip?.();
-$('stop').onclick = () => current?.abort?.();
+$('setup').onsubmit = e => { e.preventDefault(); play(); };
 $('toggle').onclick = () => setOpen(!isOpen);
 let botCount = 0;
 $('bots').onclick = () => {
@@ -337,15 +266,29 @@ $('bots').onclick = () => {
   }
   refreshPlayers();
 };
-$('board').onclick = e => {
-  const login = e.target.closest('[data-login]')?.dataset.login;
-  const p = players.get(login);
-  if (p && confirm(`Retirer ${p.name} ? Ce joueur ne pourra plus entrer tant que la liste n'est pas vidée.`)) {
-    players.delete(login); banned.add(login); refreshPlayers();
-  }
+// Une question au milieu de l'écran. Échap prend le premier choix, qui ne casse jamais rien. Le chrono attend.
+function demander(titre, texte, ...choix) {
+  return new Promise(ok => {
+    const boite = $('question'), avant = document.activeElement, finir = i => { suspendu = false; boite.hidden = true; avant?.focus?.(); ok(i); }; suspendu = true; boite.innerHTML = `<div role="alertdialog"><h2 class="bande">${esc(titre)}</h2>${texte ? `<p class="bande">${esc(texte)}</p>` : ''}<div class="choix">${choix.map(c => `<button>${esc(c)}</button>`).join('')}</div></div>`; boite.hidden = false;
+    const l = [...boite.querySelectorAll('button')]; l.forEach((b, i) => { b.onclick = () => { sons.son(i ? 'valide' : 'retour'); finir(i); }; b.onpointermove = () => b.focus(); }); l[0].focus();
+    boite.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { sons.son('retour'); finir(0); } else if (/^Arrow(Left|Right|Up|Down)$/.test(e.key)) { sons.son('tic'); l[(l.indexOf(document.activeElement) + (/Left|Up/.test(e.key) ? l.length - 1 : 1)) % l.length].focus(); } };
+  });
+}
+async function versLeMenu() { suspendu = true; await rideau.fermer(); location.href = 'course.html#quiz'; }
+async function pause() {
+  if (!$('question').hidden || $('editor').open) return; sons.son('retour'); const n = await demander('Pause', current ? 'Le chrono attend. Une partie arrêtée ne compte pas dans les participants.' : 'Les joueurs déjà inscrits gardent leur place.', 'Reprendre', ...current ? ['Arrêter la partie'] : [], 'Retour au menu');
+  if (current && n === 1) current.abort?.(); else if (n) versLeMenu();
+}
+$('menu').onclick = pause; const cacher = () => { const f = document.querySelector('footer'); f.hidden = !f.hidden; }; $('hide').onclick = cacher;
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || $('editor').open || !$('question').hidden) return; const saisie = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+  if (e.key === 'Escape') { e.preventDefault(); pause(); } else if (e.key.toLowerCase() === 'h' && !saisie) cacher(); else if ((e.key === 'Enter' || e.key === ' ') && e.target === document.body && !e.repeat) { e.preventDefault(); $('go').click(); }
+});
+$('lobby').onclick = async e => {
+  const login = e.target.closest('[data-login]')?.dataset.login, p = players.get(login);
+  if (p && await demander(`Retirer ${p.name} ?`, 'Ce joueur ne pourra plus entrer tant que la salle n’est pas vidée.', 'Annuler', 'Retirer') === 1) { players.delete(login); banned.add(login); refreshPlayers(); }
 };
-$('zero').onclick = () => { if (confirm('Remettre tous les scores à zéro ?')) { players.forEach(p => { p.score = 0; }); refreshPlayers(); } };
-$('clear').onclick = () => { if (confirm('Vider la salle d\'attente ? Tous les joueurs et leurs scores seront retirés.')) { players.clear(); banned.clear(); refreshPlayers(); } };
+$('clear').onclick = async () => { if (!players.size || await demander('Vider la salle ?', 'Tout le monde devra écrire !entrer de nouveau. Les points de la saison sont gardés.', 'Annuler', 'Vider') === 1) { players.clear(); banned.clear(); refreshPlayers(); } };
 
 $('edit').onclick = () => { $('qText').value = questionText; $('useBank').checked = useBank; $('useOnline').checked = useOnline; $('editError').textContent = ''; $('editor').showModal(); };
 $('defaults').onclick = () => { $('qText').value = DEFAULT_QUESTIONS; };
@@ -361,12 +304,14 @@ $('save').onclick = () => {
   $('editor').close();
 };
 
-for (const [id, fallback] of [['theme', 'MIX'], ['level', 'MIX'], ['length', '8']]) {
+for (const [id, fallback] of [['theme', 'MIX'], ['level', 'MIX'], ['length', 8], ['delay', 20]]) {
   $(id).value = store.get(id, fallback);
   $(id).onchange = () => store.set(id, $(id).value);
 }
-setOpen(false);
-showHome();
-refreshPlayers();
+for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => sons.allumer()); if (window.appli) sons.allumer();
+addEventListener('pageshow', e => { if (e.persisted) { suspendu = false; rideau.ouvrir(); } });
+showRoom();
+if (location.hash === '#questions') { $('edit').click(); $('editor').addEventListener('close', versLeMenu, { once: true }); } // ouvert depuis le menu : on y retourne
 $('channel').value = store.get('channel', '');
 if ($('channel').value) $('connect').requestSubmit();
+if (!window.frozen) document.fonts.load('800 20px Grandstander').finally(() => setTimeout(() => rideau.ouvrir(), 350));

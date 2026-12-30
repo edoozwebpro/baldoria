@@ -1,15 +1,20 @@
-LA KERMESSE DU CHAT
+CHAT PERCHÉ
 
-1. Double-clique sur « La Kermesse du chat.exe ».
+1. Double-clique sur « Chat Perché.exe ».
    Si Windows affiche « Windows a protégé votre ordinateur » :
    « Informations complémentaires », puis « Exécuter quand même ».
 
-2. Écris le nom de ta chaîne en bas, puis « Connecter ».
+2. Dans le menu : Options > Twitch, écris le nom de ta chaîne,
+   puis « Connecter ». C'est retenu pour les prochaines fois.
 
-3. Dans OBS : « Capture de fenêtre », choisis « La Kermesse du chat »,
+3. Dans OBS : « Capture de fenêtre », choisis « Chat Perché »,
    méthode de capture « Windows 10 ».
 
-F11 : plein écran.   H : cacher les boutons.
+Flèches ou souris : se déplacer.   Entrée : choisir.
+Échap : pause, ou retour.   F11 : plein écran.
+H : cacher les boutons du bas.
 
-Tout s'enregistre tout seul dans Documents > La Kermesse du chat.
+Tout s'enregistre tout seul dans Documents > Chat Perché.
+Si tu avais « La Kermesse du chat », tes sauvegardes sont reprises
+toutes seules, et l'ancien dossier n'est pas touché.
 Garde tous les fichiers de ce dossier ensemble : l'application en a besoin.

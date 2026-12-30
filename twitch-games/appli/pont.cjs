@@ -11,4 +11,4 @@ let garde = '{}';
 }
 function sauver() { const t = tout(); if (t === garde || t === '{}') return; const date = ipcRenderer.sendSync('garder', JSON.parse(t)); if (date) { garde = t; localStorage.setItem(DATE, date); } }
 setInterval(sauver, 4000); addEventListener('pagehide', sauver);
-contextBridge.exposeInMainWorld('appli', { dossier: () => ipcRenderer.send('dossier'), sauver });
+contextBridge.exposeInMainWorld('appli', { dossier: () => ipcRenderer.send('dossier'), ecran: basculer => ipcRenderer.sendSync('ecran', !!basculer), sauver });

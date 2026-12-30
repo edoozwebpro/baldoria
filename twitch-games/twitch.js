@@ -56,6 +56,7 @@ class TwitchChat {
       this.onMessage({
         login,
         name: (tags['display-name'] || login).replace(/\\s/g, ' ').trim(),
+        id: tags['user-id'], // ce numéro ne change jamais, même si la personne change de pseudo
         color: tags.color,
         bits: ailleurs ? 0 : +tags.bits || 0,
         text: rest.slice(rest.indexOf(' :') + 2),

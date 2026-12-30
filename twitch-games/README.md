@@ -1,13 +1,21 @@
-# La Kermesse du chat
+# Chat Perché
 
-Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, pas de serveur.
+Des jeux pour le chat Twitch : un quiz et une course de chats en 3D. Indépendant du site Baldoria : rien à installer, pas de serveur.
 
-1. Ouvrir `index.html` dans Chrome, Edge ou Firefox (garder tous les fichiers dans le même dossier).
-2. Écrire le nom de la chaîne, puis « Connecter ». Aucun mot de passe : le chat est seulement lu.
-3. Dans OBS, ajouter une « Capture de fenêtre » du navigateur.
-4. « Lancer ma salle d'attente » : les viewers écrivent `!entrer` (ou `!enter`), `!quitter` pour sortir.
-5. Choisir le nombre de questions, puis « Lancer la partie ». Les inscriptions se ferment.
-6. Quiz : « Voir la réponse » affiche les %, qui a juste ou faux et le classement ; « Question suivante » continue.
+1. Ouvrir `index.html` dans Chrome, Edge ou Firefox (garder tous les fichiers dans le même dossier), ou lancer l'application Windows (voir plus bas).
+2. Écran titre, puis menu : la course, le quiz, les options. Souris, flèches et Entrée, ou manette. `A` et `E` changent d'onglet, Échap revient en arrière et met en pause pendant une partie.
+3. Options, « Twitch » : écrire le nom de la chaîne, puis « Connecter ». C'est retenu. Aucun mot de passe : le chat est seulement lu.
+4. Dans OBS, ajouter une « Capture de fenêtre ».
+
+### Les menus
+- **La course** : « Grand Prix » (trois coupes : 3, 6 ou 11 circuits, et « Reprendre » s'il y en a un en cours), « Course libre » (choisir son circuit), « Participants », « Records » et « Vestiaire » (essayer les chapeaux, pelages, paillettes, cape et couleurs).
+- **Le quiz** : « Nouvelle partie » (nombre de questions, thème, niveau, temps) et « Participants ».
+- **Participants** : tous ceux qui ont déjà joué, par mois, par saison ou depuis toujours. Un clic sur une colonne trie ; un clic sur un pseudo ouvre sa fiche. « Nouvelle saison » remet les points à zéro pour la course et le quiz, sans rien effacer : les saisons passées restent consultables. Seules les parties finies comptent.
+- **Options** : Twitch, course, image, son, statistiques et sauvegarde.
+- **Moi contre le chat** est annoncé dans le menu (« Bientôt »), mais n'existe pas encore.
+
+## Le quiz
+« Ouvrir la salle d'attente » : les viewers écrivent `!entrer` (ou `!enter`), `!quitter` pour sortir. « Lancer la partie » ferme les inscriptions. « Voir la réponse » affiche les %, qui a juste ou faux et le classement ; « Question suivante » continue.
 
 | Jeu | Le chat écrit | Gain |
 | --- | --- | --- |
@@ -18,8 +26,8 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 À savoir :
 - Avec beaucoup de retard sur le stream, choisir 30 s.
 - Twitch bloque un message identique renvoyé en moins de 30 s : `A!` ou `!a` marchent aussi.
-- Joueurs, scores et questions sont gardés dans le navigateur.
-- Le thème (culture, logique) et le niveau du quiz se règlent dans la salle d'attente.
+- Questions et participants sont gardés dans le navigateur. La salle se souvient de ses joueurs pendant huit heures.
+- Le thème (culture, logique) et le niveau se règlent dans le menu ou dans la salle d'attente.
 - `bank.js` contient la grande réserve de questions ; elle se désactive dans « Mes questions ».
 - Les questions déjà posées sont retenues d'un live à l'autre et ne reviennent qu'une fois la réserve épuisée.
 - `openquizzdb.js` : questions d'[OpenQuizzDB.org](https://www.openquizzdb.org), sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr) (sélection, niveaux ajoutés). Ce fichier garde cette licence.
@@ -93,7 +101,8 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 ### Records de tous les temps
 - Le meilleur temps de chaque piste est gardé d'un live à l'autre. Il s'affiche dans la salle d'attente, à la présentation et à l'arrivée. Pendant la course, un chrono montre l'avance ou le retard du premier, et un drapeau « Record » avance sur le profil de l'étape.
 - Seuls les vrais joueurs comptent, et il faut être au moins deux. Les pistes d'un même circuit ont presque la même longueur (6 % d'écart au plus). Un boost payé fait gagner environ une seconde sur deux minutes.
-- `!records` dans le chat affiche le tableau pendant 12 s, entre deux courses. Dans « Records », le streamer peut le montrer, effacer les records d'une piste, **les sauvegarder dans un fichier** et les reprendre sur un autre ordinateur. Ils vivent dans le navigateur : vider ses données les efface.
+- `!records` dans le chat affiche le tableau pendant 12 s, entre deux courses. Dans la salle, « Montrer les records » l'affiche ; dans le menu « Records », on peut effacer ceux d'une piste.
+- Options, « Sauvegarde » : **faire une copie dans un fichier** (participants, saisons et records) et la reprendre sur un autre ordinateur. Dans un navigateur, vider ses données efface tout.
 
 ### Pistes nouvelles, statistiques et entraînement
 - « Piste nouvelle à chaque course » : 150 à 200 pistes par circuit, inventées par le programme puis essayées en simulation, deux courses chacune. Une piste n'est gardée que si personne ne reste bloqué, si la durée est bonne et si les deux chemins se valent. Décocher pour retrouver les onze tracés d'origine.
@@ -103,17 +112,20 @@ Un quiz pour le chat Twitch. Indépendant du site Baldoria : rien à installer, 
 Dans `course3d/entrainement` (avec Node, facultatif) : `apprendre.mjs` entraîne les chats, `equilibrer.mjs` mesure les chutes, `enseignes.mjs` dessine les enseignes, `pistes.mjs` trie de nouvelles pistes. Après un changement de règles dans `simulation.js`, relancer `pistes.mjs`.
 
 ### Application Windows
-Le même jeu, dans sa propre fenêtre, sans navigateur. Dézipper le dossier, puis double-cliquer sur « La Kermesse du chat.exe ».
+Le même jeu, dans sa propre fenêtre, sans navigateur. Dézipper le dossier, puis double-cliquer sur « Chat Perché.exe ».
 
 - Windows peut afficher « Windows a protégé votre ordinateur », parce que l'application n'est pas signée : « Informations complémentaires », puis « Exécuter quand même ».
-- Records, scores, cosmétiques et réglages s'enregistrent tout seuls dans `Documents/La Kermesse du chat/sauvegarde.json`, quelques secondes après chaque changement et à la fermeture. À côté : la sauvegarde précédente, et une copie par jour pendant vingt jours. Un fichier abîmé est remplacé par la copie la plus récente qui se lit.
+- Participants, records, cosmétiques et réglages s'enregistrent tout seuls dans `Documents/Chat Perché/sauvegarde.json`, quelques secondes après chaque changement et à la fermeture. À côté : la sauvegarde précédente, et une copie par jour pendant vingt jours. Un fichier abîmé est remplacé par la copie la plus récente qui se lit.
+- Le jeu s'appelait « La Kermesse du chat » : au premier lancement, les sauvegardes de l'ancien dossier sont recopiées. L'ancien dossier n'est pas modifié.
 - Pour changer d'ordinateur, copier ce dossier au même endroit. Pour une nouvelle version, remplacer le dossier de l'application : la sauvegarde n'y est pas.
-- Ce que le navigateur avait retenu n'est pas repris tout seul. Les records passent avec « Records », « Sauvegarder dans un fichier », puis « Reprendre une sauvegarde ».
-- F11 met en plein écran. L'écran ne se met pas en veille, et la course continue derrière une autre fenêtre.
+- Ce que le navigateur avait retenu n'est pas repris tout seul. Participants et records passent avec Options, « Sauvegarde », « Faire une copie dans un fichier », puis « Reprendre une copie ».
+- F11 met en plein écran, et l'en sort. L'écran ne se met pas en veille, et la course continue derrière une autre fenêtre.
 - Dans OBS : « Capture de fenêtre », méthode « Windows 10 ».
 - Pour la fabriquer : `npm run build` dans `course3d`, puis `npm install` et `npm run fabriquer` dans `appli`. Le résultat arrive dans `appli/sortie`.
 
 ### Fichiers
-Les sources sont dans `course3d/src` : `circuits.js` (tracés, obstacles et invention des pistes), `pistes.js` (pistes gardées), `cerveau.js` (décisions des chats), `realisateur.js` (caméra automatique et commentaires), `bilan.js` (statistiques), `simulation.js` (règles et événements), `soutien.js` (bits, subs et jauge), `parures.js` (capes et paillettes), `vestiaire.js` (chapeaux et pelages), `records.js` (records de tous les temps), `agrandir.js` (agrandissement de l'image), `forge.js` (matières et outils pour fabriquer les obstacles), `habit_ville.js`, `habit_volcan.js`, `habit_banquise.js`, `habit_ocean.js`, `habit_manoir.js`, `habit_espace.js`, `habit_jungle.js`, `habit_bonbons.js`, `habit_farwest.js`, `habit_cuisine.js` et `habit_tokyo.js` (piste et obstacles de chaque circuit), `surprises.js` et `evenements.js` (événements en 3D), `sons.js` (bruitages), `parcours.js` (piste en 3D), `mondes.js` et `ville.js` (décors), `style.js` (rendu bande dessinée). Après une modification (y compris de `twitch.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT. Agrandissement d'après FSR 1.0 d'AMD, licence MIT. Police [Grandstander](https://fonts.google.com/specimen/Grandstander), licence OFL (dans `course3d/police`), incluse dans la page.
+Communs aux deux jeux : `twitch.js` (lecture du chat), `joueurs.js` (participants, mois et saisons), `rideau.js` (passage d'un écran à l'autre), `police/`. Le nom du jeu en 3D est dans `course3d/src/logo.js`. Le décor 3D du quiz est `quiz3d.js`, fabriqué avec la course.
+
+Les sources de la course sont dans `course3d/src` : `circuits.js` (tracés, obstacles et invention des pistes), `pistes.js` (pistes gardées), `cerveau.js` (décisions des chats), `realisateur.js` (caméra automatique et commentaires), `bilan.js` (statistiques), `simulation.js` (règles et événements), `soutien.js` (bits, subs et jauge), `parures.js` (capes et paillettes), `vestiaire.js` (chapeaux et pelages), `records.js` (records de tous les temps), `menu.js` et `menu.css` (menus), `theatre.js` (décors 3D des menus), `logo.js` et `lettres.js` (titre en 3D), `musique.js` (musique du menu), `affiches.js` (photos des circuits), `quiz3d.js` (décor du quiz), `agrandir.js` (agrandissement de l'image), `forge.js` (matières et outils pour fabriquer les obstacles), `habit_ville.js`, `habit_volcan.js`, `habit_banquise.js`, `habit_ocean.js`, `habit_manoir.js`, `habit_espace.js`, `habit_jungle.js`, `habit_bonbons.js`, `habit_farwest.js`, `habit_cuisine.js` et `habit_tokyo.js` (piste et obstacles de chaque circuit), `surprises.js` et `evenements.js` (événements en 3D), `sons.js` (bruitages), `parcours.js` (piste en 3D), `mondes.js` et `ville.js` (décors), `style.js` (rendu bande dessinée). Après une modification (y compris de `twitch.js`, `joueurs.js` ou `rideau.js`) : `npm install` puis `npm run build` dans `course3d`, qui recrée `course.html`, `quiz3d.js` et `course3d/personnage.html` (page d'essai du personnage). Moteur 3D : [three.js](https://threejs.org), licence MIT. Agrandissement d'après FSR 1.0 d'AMD, licence MIT. Police [Grandstander](https://fonts.google.com/specimen/Grandstander), licence OFL (dans `police`).
 
 Images des circuits réalistes (`course3d/images`) : sable et rochers de [Poly Haven](https://polyhaven.com) (domaine public, CC0), lave de [ambientCG](https://ambientcg.com) (CC0). Plantes de la Jungle Perdue et du Far West, et fonds au loin de la Jungle, du Far West, des Bonbons et de la Cuisine : faits à partir d'images de Poly Haven (CC0). Fond de Tokyo Néon : dessiné par programme. Le reste (coraux, plantes, animaux et fonds des premiers circuits) : créé avec ChatGPT. Le code est dans `images.js`, `nature.js` (outils communs), `recif.js`, `volcan.js`, `banquise.js`, `manoir.js`, `espace.js`, `jungle.js`, `bonbons.js`, `farwest.js`, `cuisine.js` et `tokyo.js`. Les enseignes et les écrans de Tokyo Néon sont dessinés par `entrainement/enseignes.mjs`.

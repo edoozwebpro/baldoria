@@ -1,12 +1,21 @@
 // Tous les bruitages, fabriqués par le navigateur : aucun fichier, aucun droit d'auteur.
+import { fabriquer } from './musique.js';
 let ctx, out, noise, volume = .6; const last = {}, now = () => ctx.currentTime;
 export function allumer() { // un navigateur n'autorise le son qu'après un clic
   if (!ctx) {
     ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = volume ** 2; const soft = ctx.createDynamicsCompressor(); soft.threshold.value = -14; soft.ratio.value = 8; out.connect(soft).connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state === 'suspended') ctx.resume(); if (voulue) musique(true);
 }
+// La musique du menu : elle a son propre réglage, et s'efface doucement quand une partie commence.
+let voulue = false, disque, platine, piste, forte = .5; const niveau = () => forte ** 2 * .8;
+export async function musique(on) {
+  voulue = on; if (!ctx) return; if (!on) { if (platine) { piste.gain.setTargetAtTime(0, now(), .22); platine.stop(now() + 1.4); platine = null; } return; }
+  const b = await (disque ||= fabriquer()); if (!voulue || platine) return; piste = ctx.createGain(); piste.gain.setValueAtTime(0, now()); piste.gain.setTargetAtTime(niveau(), now(), .3); piste.connect(ctx.destination); platine = ctx.createBufferSource(); platine.buffer = b; platine.loop = true; platine.connect(piste); platine.start();
+}
+export function reglerMusique(v) { forte = v; if (platine) piste.gain.setTargetAtTime(niveau(), now(), .05); }
+export const joueMusique = () => !!platine;
 export function regler(v) { volume = v; if (ctx) out.gain.setTargetAtTime(v ** 2, now(), .02); }
 
 /* ---------- Briques : une note, un souffle ---------- */
@@ -26,6 +35,13 @@ const cheer = (dur, v = .3) => { for (const [f, k] of [[700, 1], [1300, .8], [23
 
 /* ---------- Les sons du jeu : [écart minimal en secondes, fabrication] ---------- */
 const SONS = {
+  // Les menus
+  tic: [.03, () => { note(980, 1240, .045, { type: 'triangle', v: .13 }); }],
+  valide: [0, () => { note(523, 523, .07, { type: 'triangle', v: .26 }); note(784, 1046, .16, { type: 'triangle', v: .26, at: .06 }); air(2400, 5200, .1, { v: .06, at: .05 }); }],
+  retour: [0, () => { note(660, 440, .09, { type: 'triangle', v: .22 }); note(392, 330, .12, { type: 'triangle', v: .18, at: .06 }); }],
+  refus: [.2, () => { note(196, 185, .1, { type: 'square', v: .11, low: 900 }); note(165, 155, .16, { type: 'square', v: .11, at: .11, low: 900 }); }],
+  entre: [0, () => { tune([60, 67, 72, 76, 79, 84], .06, { v: .22 }); drum(.36, .6); air(400, 3800, .5, { v: .14, at: .1 }); }],
+  iris: [0, () => { air(3200, 260, .34, { v: .2, q: 1.4 }); note(620, 150, .3, { type: 'triangle', v: .14 }); }],
   // Départ, arrivée
   bip: [0, () => { note(523, 523, .2, { type: 'triangle', v: .45 }); note(1046, 1046, .12, { v: .12 }); }],
   go: [0, () => { note(1046, 1046, .6, { type: 'triangle', v: .45 }); note(1568, 1568, .5, { v: .2 }); cheer(1.4, .22); }],

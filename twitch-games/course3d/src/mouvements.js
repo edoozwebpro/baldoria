@@ -44,6 +44,13 @@ const LOOPS = {
     const p = zero(); p.ground = 0; p.hips = [.5, 0, sin(t * 7) * .3];
     both(p, 'arm', [-t * 16, 0, .4], [-t * 16 + PI]); both(p, 'leg', [sin(t * 15) * .8], [-sin(t * 15) * .8]); return p;
   },
+  assis(t) { // assis au bord de quelque chose, les pattes dans le vide
+    const p = zero(), b = sin(t * 2), w = t * 2.6; p.ground = 0; p.hips = [-.1, 0, sin(t * .9) * .05]; p.chest = [.1 + b * .02, 0, 0]; p.head = [.02 + b * .02, sin(t * .7) * .4, sin(t * 1.3) * .08];
+    p.legL = [-1.42 + sin(w) * .2, 0, .1]; p.legR = [-1.42 - sin(w) * .2, 0, -.1]; both(p, 'arm', [.3, 0, -.22]); p.tail1 = [.5, sin(t * 2.2) * .5, 0]; p.tail2 = [0, sin(t * 2.2 - .8) * .6, 0]; return p;
+  },
+  salue(t) { // un grand bonjour de la patte
+    const p = LOOPS.attente(t); p.armR = [0, 0, -2.35 + sin(t * 11) * .32]; p.handR = [0, 0, -.2 + sin(t * 11 - .7) * .25]; p.head = [-.06, 0, .12 + sin(t * 5.5) * .05]; p.hips = [0, 0, .06]; return p;
+  },
   danse(t) {
     const w = t * 8.2, s = sin(w), b = abs(sin(w)), half = sin(w / 2), p = zero();
     p.y = b * .45; p.sq = .93 + b * .12;

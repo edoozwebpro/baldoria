@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>La course du chat</title>
+<title>Chat Perché</title>
 <style>
 /*POLICE*/
 /* Tout est écrit au marqueur sur des bandes de gaffer collées sur l'image, comme en régie. */
@@ -68,12 +68,10 @@ button.stage{cursor:pointer}button.stage:hover,.stage[data-now],button.stage:foc
 #mur{right:-8px;width:590px;z-index:2}#mur h2{--c:var(--jaune);font-size:46px;padding:12px 34px 2px 26px;transform:rotate(-1.2deg);justify-self:end;margin-bottom:6px}#murListe{display:grid;gap:4px}#murListe li{display:grid;grid-template-columns:222px 1fr 108px;font-size:20px;font-weight:700}#murListe li:nth-child(even){transform:translateX(-7px)}
 #murListe li>*{padding:7px 12px 2px;background:var(--trame),var(--c,#fff);color:var(--t,var(--noir));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#murListe b{font-weight:900;padding-left:16px;clip-path:polygon(4px 0,0 17%,5px 33%,1px 51%,6px 69%,1px 85%,4px 100%,100% 100%,100% 0)}#murListe .libre{color:#6b6470}#murListe small{--c:var(--noir);--t:#fff;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
 #game:has(#mur:not([hidden])) :is(#program,#jauge){visibility:hidden}
-#records>div{width:560px;left:auto;right:0}#records p button{white-space:nowrap}#records table{width:100%;border-collapse:collapse;font-size:15px;margin-bottom:8px}#records :is(td,th){padding:3px 8px 1px 0;text-align:left;font-variant-numeric:tabular-nums}#records th{color:#c9c0d2}#records td button{padding:3px 8px 1px;font-size:14px}#records p{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
 #ordres{position:absolute;left:-8px;bottom:12px;display:grid;gap:3px;font-size:17px;pointer-events:none}#ordres p{padding-left:20px}#ordres b{font-weight:900}#ordres p:nth-child(1){--c:var(--jaune)}#ordres p:nth-child(2){margin-left:5px}
 #gifts{position:absolute;left:-8px;bottom:166px;display:grid;gap:3px;max-width:620px}#gifts p{padding-left:20px;font-size:18px;font-weight:700;white-space:nowrap}#gifts:is([data-place=salle],[data-place=fin],[data-place=sacre]){bottom:12px}#gifts[data-place=survol]{bottom:auto;top:20px}#regie{position:absolute;left:50%;bottom:112px;transform:translateX(-50%) rotate(-.8deg);width:max-content;max-width:64%}#regie p{--c:var(--noir);--t:#fff;padding:8px 26px 3px;font-size:26px;font-weight:800;text-align:center;animation:coller .2s ease-out}
 #gifts i,#regie i{font-style:normal;margin:0 -3px;padding:4px 7px 1px;background:var(--c);color:var(--t)}
 #results{left:-8px;width:360px;max-height:calc(100% - 40px);overflow:hidden}#resultTitle{font-size:46px;--c:var(--accent);--t:#fff;padding:12px 30px 2px 26px;transform:rotate(-1.5deg);margin-bottom:6px}#results .rows li{padding-left:22px}
-#loading{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:var(--accent);color:#fff;font-size:60px;font-weight:900}
 #help{position:absolute;left:50%;bottom:102px;transform:translateX(-50%);width:max-content;max-width:96%;padding:7px 22px 4px;font-size:17px}#help b{font-weight:900}#help span{margin:0 14px 0 6px}
 /* les boutons du streamer (H pour les cacher) */
 footer{display:flex;flex-wrap:wrap;gap:7px 12px;align-items:center;padding:9px 16px;font-size:16px;color:#fff;background:var(--noir)}
@@ -85,13 +83,13 @@ footer button[aria-pressed=true]{background:var(--jaune)}:focus-visible{outline:
 #go{background:var(--jaune);font-size:21px;font-weight:900;padding:8px 22px 4px}#go:hover:not(:disabled){background:#ffe573}
 #status[data-kind=ok]{color:#7dffb0}#status[data-kind=bad]{color:#ff9d9d}
 label{display:flex;gap:7px;align-items:center}label input{width:17px;height:17px;accent-color:var(--jaune)}a{color:inherit}
-#fps{margin-left:auto;font-variant-numeric:tabular-nums}
+#statutPied[data-kind=ok]{color:#7dffb0}#statutPied[data-kind=bad]{color:#ff9d9d}#fps{margin-left:auto;font-variant-numeric:tabular-nums}
 details{position:relative}summary{cursor:pointer;padding:7px 2px}
 details>div{position:absolute;bottom:44px;left:0;width:330px;padding:14px;background:var(--noir);z-index:3}
-#bilan>div{width:470px;display:block;left:auto;right:0}#bilan table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}#bilan td,#bilan th{padding:3px 6px 1px 0;text-align:right;font-variant-numeric:tabular-nums}#bilan th{font-weight:700;color:#c9c0d2}#bilan :is(td,th):first-child{text-align:left}#bilan p{margin-bottom:6px}
 @media(max-width:1000px){#jauge,#chrono{display:none}#rank,#vote{width:190px}#room{width:290px}#program{width:280px}.stage,.stage[data-now]{width:250px}#banner h2{font-size:28px}#title h1{font-size:64px}#ordres{display:none}}
 @media(max-height:680px){.stage small{display:none}#general,.aide{display:none!important}#room h1{font-size:76px}}
 @media(prefers-reduced-motion:reduce){#banner>*,#regie p{animation:none}#rankList button{transition:none}}
+/*MENU*/
 </style>
 <body>
 <div id="game">
@@ -114,29 +112,30 @@ details>div{position:absolute;bottom:44px;left:0;width:330px;padding:14px;backgr
   <div id="regie" hidden></div>
   <div id="banner" role="status" hidden><h2></h2><p></p></div>
   <div id="big" hidden></div>
-  <div id="loading" role="status"><p>On installe la piste</p></div>
+  <div id="menu" hidden></div>
+  <div id="loading">On installe la piste</div>
 </div>
 <footer>
   <button id="go">Lancer la course</button>
-  <select id="format" aria-label="Format"><option value="moyen">Grand Prix, 6 courses au hasard</option><option value="court">Grand Prix, 3 courses au hasard</option><option value="complet">Grand Prix, les 11 circuits</option><option value="libre">Une seule course, au choix</option></select>
   <button id="camera" aria-pressed="false">Caméra auto (C)</button>
   <button id="surprise" disabled>Événement surprise</button>
   <button id="clear">Vider la salle</button>
-  <form id="connect"><input id="channel" aria-label="Chaîne Twitch" placeholder="ta_chaine" autocomplete="off" spellcheck="false"><button>Connecter</button><span id="status" role="status">Non connecté</span></form>
-  <select id="avantages" aria-label="Avantages des bits et des subs"><option value="complet">Bits et subs : tous les avantages</option><option value="visuel">Bits et subs : visuel seulement (lot à gagner)</option><option value="rien">Bits et subs : aucun avantage</option></select>
-  <label><input type="checkbox" id="interactif" checked>Commandes du chat pendant la course</label>
-  <label><input type="checkbox" id="nouvelles" checked>Piste nouvelle à chaque course</label>
-  <details><summary>Essayer sans chat</summary><div><button id="bots">Ajouter 10 faux joueurs</button><button data-bits="100">100 bits</button><button data-bits="200">200 bits</button><button data-bits="300">300 bits</button><button data-bits="500">500 bits</button><button data-bits="750">750 bits</button><button data-bits="1000">1000 bits</button><button id="fakeSub">Un sub</button><button id="fakeGift">5 subs offerts</button><p>Ces essais s’effacent quand tu recharges la page.</p></div></details>
-  <details><summary>Jauge</summary><div><select id="butJauge" aria-label="Taille de la jauge"></select><p>Un sub compte pour 250 bits.</p><button id="jaugeZero">Remettre la jauge à zéro</button></div></details>
-  <details id="records"><summary>Records</summary><div><table id="recordsTable"></table><p><button id="recordsMontrer">Montrer ou cacher au chat</button><button id="recordsGarder">Sauvegarder dans un fichier</button><button id="recordsReprendre">Reprendre une sauvegarde</button><button id="recordsDossier" hidden>Ouvrir le dossier des sauvegardes</button><input type="file" id="recordsFichier" accept=".json,application/json" hidden></p><p id="recordsEtat" role="status">Le chat peut aussi écrire !records entre deux courses.</p></div></details>
-  <details id="bilan"><summary>Statistiques</summary><div><p id="bilanTexte"></p><table id="bilanTable"></table><label><input type="checkbox" id="equilibrage" checked>Régler la difficulté toute seule après chaque course</label><p><button id="bilanVider">Remettre à zéro</button></p></div></details>
-  <label><input type="checkbox" id="commentaires" checked>Commentaires de la caméra</label>
-  <label><input type="checkbox" id="auto" checked>Qualité automatique</label>
-  <label><input type="checkbox" id="light">Mode léger</label>
-  <label>Son<input type="range" id="volume" min="0" max="100" value="60"></label>
+  <button id="recordsMontrer">Montrer les records</button>
+  <details><summary>Essayer sans chat</summary><div><button id="bots">Ajouter 10 faux joueurs</button><button data-bits="100">100 bits</button><button data-bits="200">200 bits</button><button data-bits="300">300 bits</button><button data-bits="500">500 bits</button><button data-bits="750">750 bits</button><button data-bits="1000">1000 bits</button><button id="fakeSub">Un sub</button><button id="fakeGift">5 subs offerts</button><p>Ces essais ne sont jamais enregistrés.</p></div></details>
+  <button id="ouvrirMenu">Menu (Échap)</button>
   <button id="hide">Cacher les boutons (H)</button>
-  <a href="index.html">Aller au quiz</a>
+  <span id="statutPied" role="status"></span>
   <span id="fps"></span>
 </footer>
-<script>/*TWITCH*/</script>
+<div id="reglages">
+  <form id="connect"><input id="channel" aria-label="Chaîne Twitch" placeholder="ta_chaine" autocomplete="off" spellcheck="false"><button>Connecter</button><span id="status" role="status">Pas encore de chaîne Twitch</span></form>
+  <select id="avantages"><option value="complet">Tous</option><option value="visuel">Visuel seulement</option><option value="rien">Aucun</option></select>
+  <select id="butJauge"></select><button id="jaugeZero">Vider</button>
+  <input type="checkbox" id="interactif" checked><input type="checkbox" id="nouvelles" checked><input type="checkbox" id="commentaires" checked><input type="checkbox" id="equilibrage" checked><input type="checkbox" id="auto" checked><input type="checkbox" id="light">
+  <input type="range" id="volume" min="0" max="100" value="60"><input type="range" id="musique" min="0" max="100" value="50">
+  <div id="bilan"><p id="bilanTexte"></p><table id="bilanTable"></table><button id="bilanVider">Remettre ces statistiques à zéro</button></div>
+  <div id="sauvegarde"><p id="sauvegardeTexte">Les participants, les saisons et les records sont gardés par ce navigateur. Fais une copie de temps en temps, ou avant de changer d’ordinateur.</p><button id="recordsGarder">Faire une copie dans un fichier</button><button id="recordsReprendre">Reprendre une copie</button><button id="recordsDossier" hidden>Ouvrir le dossier des sauvegardes</button><input type="file" id="recordsFichier" accept=".json,application/json" hidden><p id="recordsEtat" role="status"></p></div>
+</div>
+<script>/*COMMUN*/
+if (!window.frozen) rideau.d_emblee();</script>
 <script>/*JEU*/</script>

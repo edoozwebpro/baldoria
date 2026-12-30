@@ -3,89 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>La Kermesse du chat</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<title>Chat Perché</title>
 <link rel="stylesheet" href="style.css">
+<script>if (!location.hash) location.replace('course.html'); /* le jeu commence par son écran titre */</script>
 </head>
 <body>
-<header>
-  <div class="bar">
-    <h1>La Kermesse du chat</h1>
-    <a href="course.html">Aller à la course</a>
-    <form id="connect">
-      <label for="channel">Chaîne Twitch</label>
-      <input id="channel" autocomplete="off" spellcheck="false" placeholder="ta_chaine">
-      <button id="connectBtn">Connecter</button>
-    </form>
-    <p id="status" role="status" data-kind="off">Non connecté</p>
-  </div>
-  <div class="awning" aria-hidden="true"></div>
-</header>
-
-<div class="layout">
-  <main>
-    <div id="timer" hidden>
-      <span id="timerLabel"></span>
-      <div class="track"><i id="timerFill"></i></div>
-      <b id="timerNum"></b>
-      <button id="skip" class="primary">Passer l'attente</button>
-    </div>
-    <section id="room" hidden>
-      <h2>Salle d'attente</h2>
-      <p class="lead" id="roomText"></p>
-      <div class="roomGrid">
-        <div class="lobby" id="lobby"></div>
-        <form id="setup">
-          <fieldset id="gameChoice"><legend>Jeu</legend></fieldset>
-          <fieldset id="quizSetup"><legend>Réglages du quiz</legend>
-            <label>Nombre de questions <input id="length" type="number" min="1" max="100" value="8" required></label>
-            <label>Thème <select id="theme"><option value="MIX">Culture et logique</option><option value="CULTURE">Culture générale</option><option value="LOGIQUE">Logique</option></select></label>
-            <label>Niveau <select id="level"><option value="MIX">De facile à difficile</option><option value="FACILE">Facile</option><option value="MOYEN">Moyen</option><option value="DIFFICILE">Difficile</option></select></label>
-            <p id="onlineStatus" role="status"></p>
-          </fieldset>
-          <p id="notice" role="alert"></p>
-          <button class="primary big">Lancer la partie</button>
-          <button type="button" id="clear">Reset la salle d'attente</button>
-        </form>
-      </div>
-    </section>
-    <section id="stage"></section>
-  </main>
-
-  <aside>
-    <div class="ticket" id="ticket">
-      <span id="ticketTop">Pour jouer, écris dans le chat</span>
-      <strong>!entrer</strong>
-      <span id="count">0 joueur</span>
-    </div>
-    <h2>Classement</h2>
-    <ol id="board"></ol>
-    <p id="feed" aria-live="polite"></p>
-  </aside>
+<script src="rideau.js"></script>
+<script>if (!window.frozen) rideau.d_emblee();</script>
+<div id="game">
+  <div id="decor"></div><div id="noms"></div>
+  <section id="room" hidden>
+    <p class="bande" id="ticketTop">Pour jouer, écris dans le chat</p>
+    <h1 class="bande" id="ticket">!entrer</h1>
+    <p class="bande">Ensuite, réponds juste avec <b>A</b>, <b>B</b>, <b>C</b> ou <b>D</b></p>
+    <p class="bande noire" id="count">Personne pour le moment</p>
+    <div id="lobby"></div>
+  </section>
+  <section id="stage" hidden></section>
+  <aside id="cote" hidden><h2 class="bande">Classement</h2><ol id="board" class="rows"></ol></aside>
+  <div id="timer" hidden><i id="timerFill"></i><b id="timerNum" class="bande"></b></div>
 </div>
-
 <footer>
-  <button id="stop" disabled>Arrêter le jeu</button>
-  <button id="toggle">Fermer les inscriptions</button>
-  <label>Temps pour répondre
-    <select id="delay"><option value="15">15 s</option><option value="20" selected>20 s</option><option value="30">30 s</option></select>
-  </label>
-  <button id="edit">Mes questions</button>
-  <button id="bots">Ajouter 10 faux joueurs</button>
-  <button id="zero">Scores à zéro</button>
+  <button id="go">Lancer la partie</button>
+  <form id="setup">
+    <label>Questions <input id="length" type="number" min="1" max="100" required></label>
+    <select id="theme" aria-label="Thème"><option value="MIX">Tous les thèmes</option><option value="CULTURE">Culture générale</option><option value="LOGIQUE">Logique</option></select>
+    <select id="level" aria-label="Niveau"><option value="MIX">De plus en plus dur</option><option value="FACILE">Facile</option><option value="MOYEN">Moyen</option><option value="DIFFICILE">Difficile</option></select>
+    <select id="delay" aria-label="Temps pour répondre"><option value="15">15 secondes</option><option value="20">20 secondes</option><option value="30">30 secondes</option></select>
+    <button type="button" id="toggle">Fermer les inscriptions</button>
+    <button type="button" id="clear">Vider la salle</button>
+    <button type="button" id="edit">Mes questions</button>
+    <button type="button" id="bots">Ajouter 10 faux joueurs</button>
+  </form>
+  <p id="notice" role="alert"></p>
+  <button id="menu">Menu (Échap)</button>
+  <button id="hide">Cacher les boutons (H)</button>
+  <form id="connect"><input id="channel" aria-label="Chaîne Twitch" placeholder="ta_chaine" autocomplete="off" spellcheck="false"><button>Connecter</button></form>
+  <span id="status" role="status">Pas encore de chaîne Twitch</span>
 </footer>
+<div id="question" hidden></div>
 
 <dialog id="editor">
   <form method="dialog">
     <h2>Mes questions</h2>
-    <label for="qText">Quiz : une question par ligne, la bonne réponse en premier<br>
+    <label for="qText">Une question par ligne, la bonne réponse en premier :<br>
       <code>Question | bonne | fausse | fausse | fausse | explication (facultative)</code><br>
       Un titre comme <code># Logique / Moyen</code> range les questions qui suivent. Thèmes : Culture, Logique. Niveaux : Facile, Moyen, Difficile.</label>
     <textarea id="qText" rows="11" spellcheck="false"></textarea>
     <label><input type="checkbox" id="useBank"> Ajouter la grande réserve (capitales, films, jeux vidéo, logique calculée, OpenQuizzDB…)</label>
     <label><input type="checkbox" id="useOnline"> Ajouter des questions en ligne (QuizzAPI)</label>
+    <p id="onlineStatus" role="status"></p>
     <p id="editError" role="alert"></p>
     <p class="credits">Certaines questions viennent d'<a href="https://www.openquizzdb.org" target="_blank" rel="noopener">OpenQuizzDB.org</a>, sous licence <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a> (sélection, niveaux ajoutés), et de <a href="https://quizzapi.fr" target="_blank" rel="noopener">QuizzAPI</a>.</p>
     <div class="row">
@@ -100,6 +67,8 @@
 <script src="openquizzdb.js"></script>
 <script src="online.js"></script>
 <script src="twitch.js"></script>
+<script src="joueurs.js"></script>
+<script src="quiz3d.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

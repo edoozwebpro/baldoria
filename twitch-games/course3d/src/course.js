@@ -13,7 +13,10 @@ import { creerRecords, chrono, PASSAGES } from './records.js';
 import { creerBilan, NOMS_PIEGES, CIBLES } from './bilan.js';
 import { createSurprises, bombe } from './surprises.js';
 import { creerRealisateur } from './realisateur.js';
-import { son, allumer, regler, mesurer, NOMS } from './sons.js';
+import { son, allumer, regler, mesurer, NOMS, musique, reglerMusique } from './sons.js';
+import { creerTheatre } from './theatre.js';
+import { creerLogo } from './logo.js';
+import { creerMenu } from './menu.js';
 
 const $ = id => document.getElementById(id), MAX = 100;
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -28,7 +31,7 @@ const colorOf = word => { const n = +word; if (n >= 1 && n <= COLORS.length) ret
 const teinter = (el, hex) => { const [r, g, b] = [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2); el.style.setProperty('--c', hex); el.style.setProperty('--t', .2126 * r + .7152 * g + .0722 * b > .2 ? '#17131a' : '#fff'); return el; };
 const creer = (tag, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
 COLORS.forEach(([name, hex], i) => { const li = teinter(document.createElement('li'), hex); li.append(creer('b', i + 1), ' ' + name); $('palette').append(li); });
-const bilan = creerBilan(store), soutien = creerSoutien(store);
+const bilan = creerBilan(store), soutien = creerSoutien(store), joueurs = creerJoueurs(store);
 
 /* ---------- Scène ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -78,8 +81,8 @@ const crown = new THREE.Group(); { const gold = mat({ color: GOLD }), ring = new
 
 /* ---------- Course ---------- */
 let light = store.get('leger', false);
-const entrants = new Map(), waiting = new Map(), shades = new Map(); let state = 'salle', countdown = 0, slow = 0, follow = null, wins = store.get('victoires', {});
-const race = new Race({
+const entrants = new Map(), waiting = new Map(), shades = new Map(); let state = 'salle', countdown = 0, slow = 0, follow = null;
+const reactions = {
   anim(r, move) { r.anim?.play(move, 'course'); },
   hit(r) { if (r.mode === 'down') regie.choc(r, race.cause); bruit('choc', r); place(v, r.s, r.x, r.y + 2.5); for (let i = 0; i < 7; i++) puff(v, i % 2 ? '#fff' : GOLD, 9, .55, .5, 8); },
   dust(r) { place(v, r.s, r.x, .3); for (let i = 0; i < 4; i++) puff(v, '#ffffff', 4, .55, .45); },
@@ -91,7 +94,9 @@ const race = new Race({
   vote: (etape, v) => afficherVote(etape, v), choix: () => avantages() === 'complet' ? soutien.choix : null,
   geant(r) { son('geant'); banner(r.name + ' devient géant !', 'Merci pour les 1000 bits', 4); regie.vedette(r, [{ name: r.name, color: r.color }, ' prend toute la place !']); },
   end(order) { finish(order); },
-});
+};
+// Derrière le menu, des chats courent pour le décor : on ne garde que ce qui se voit, ni son, ni annonce, ni record.
+const DECOR = ['anim', 'hit', 'dust', 'fall', 'son'], race = new Race(Object.fromEntries(Object.entries(reactions).map(([k, f]) => [k, (...a) => state === 'menu' && !DECOR.includes(k) ? null : f(...a)])));
 // Plus c'est loin de l'action filmée, moins on l'entend.
 // Une bombe de lave qui s'écrase : éclats, fumée, flammes, et l'écran tremble si c'est tout près.
 const explosions = []; let lueur = 0;
@@ -101,7 +106,7 @@ function exploser(m) {
 }
 // La patte de Chat-Zilla ou la boule du temple qui retombe : le sol tremble et la poussière vole.
 function pas(p) { shake = Math.max(shake, .9 * Math.max(0, 1 - Math.abs(p.s - focus) / 60)); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283; place(v, p.s + Math.cos(a) * 5, p.x + Math.sin(a) * 5, .5); puff(v, i % 2 ? '#e8dfcf' : '#b9ad98', 9, rnd(.5, .95), rnd(.5, .8), -3); } }
-function bruit(name, r) { son(name, Math.max(0, 1 - Math.abs(r.s - focus) / 70) * (manual ? .6 : 1)); }
+function bruit(name, r) { if (state !== 'menu') son(name, Math.max(0, 1 - Math.abs(r.s - focus) / 70) * (manual ? .6 : 1)); }
 function spawn(e) {
   const c = createCharacter(e.color), r = race.add({ login: e.login, name: e.name, color: e.color, bot: e.bot, char: c });
   r.anim = createAnimator(c); r.anim.play('tombe', 'attente'); c.setLight(light); r.pret = new THREE.Sprite(pretMat); r.pret.visible = false; labels.add(r.pret); c.group.scale.setScalar(.8); scene.add(c.group); e.runner = r; habiller(r); return r;
@@ -122,24 +127,23 @@ function habiller(r) {
 function rarest() { const n = COLORS.map(([, c]) => [[...entrants.values()].filter(e => e.color === c).length + Math.random() * .9, c]); return n.sort((x, y) => x[0] - y[0])[0][1]; }
 // Un « !play » vaut pour une seule course : dans la salle d'attente, celle qui va partir ; après le départ, la suivante.
 function join(p, word = '') {
-  const list = state === 'salle' ? entrants : waiting, color = colorOf(plain(word)); let e = list.get(p.login); if (color) shades.set(p.login, color);
+  const list = state === 'salle' && !enPause ? entrants : waiting, color = colorOf(plain(word)); let e = list.get(p.login); if (color) shades.set(p.login, color);
   if (e) { if (color) { e.color = color; if (e.runner) { e.runner.color = color; e.runner.char.setColor(color); if (e.runner.cape) { e.runner.cape.ranger(); e.runner.cape = null; habiller(e.runner); } } } return; }
   if (list.size >= MAX) return;
-  e = { login: p.login, name: p.name.slice(0, 25), bot: p.bot, color: shades.get(p.login) || gp.players[p.login]?.color || rarest() }; shades.set(p.login, e.color); list.set(p.login, e);
+  e = { login: p.login, name: p.name.slice(0, 25), bot: p.bot, id: p.id, color: shades.get(p.login) || gp.players[p.login]?.color || rarest() }; shades.set(p.login, e.color); list.set(p.login, e);
   if (list === entrants) spawn(e); showCount();
 }
 function leave(login) { if (waiting.delete(login)) showCount(); if (state !== 'salle') return; const e = entrants.get(login); if (!e) return; if (e.runner) unspawn(e.runner); entrants.delete(login); showCount(); }
 function showCount() {
-  $('gifts').dataset.place = state;   const n = entrants.size; $('count').textContent = n ? `${n} coureur${n > 1 ? 's' : ''} prêt${n > 1 ? 's' : ''}` + (n >= MAX ? ' (complet)' : '') : 'Personne pour le moment';
+  $('gifts').dataset.place = state; if (state === 'menu') return; const n = entrants.size; $('count').textContent = n ? `${n} coureur${n > 1 ? 's' : ''} prêt${n > 1 ? 's' : ''}` + (n >= MAX ? ' (complet)' : '') : 'Personne pour le moment';
   $('go').disabled = !n && state === 'salle'; $('go').textContent = { salle: 'Lancer la course', survol: 'Passer la présentation', compte: 'Départ…', course: 'Arrêter la course', fin: !points ? 'Course suivante' : last() ? 'Podium du Grand Prix' : 'Course suivante', sacre: 'Nouveau Grand Prix' }[state];
   const over = state === 'fin' || state === 'sacre', m = waiting.size; $('again').hidden = !over; $('againFor').textContent = !points || (state === 'fin' && !last()) ? 'pour la prochaine course' : 'pour le prochain Grand Prix'; $('againCount').textContent = m ? `${m} inscrit${m > 1 ? 's' : ''}` : 'Personne pour le moment';
-  $('format').disabled = !['salle', 'fin', 'sacre'].includes(state);
   $('clear').disabled = state !== 'salle'; $('surprise').disabled = state !== 'course';
 }
 /* ---------- Grand Prix : plusieurs circuits, des points à chaque arrivée ---------- */
 const FORMATS = { complet: CIRCUITS.length, moyen: 6, court: 3, libre: 0 }, ids = CIRCUITS.map(c => c.id), info = id => CIRCUITS.find(c => c.id === id), records = creerRecords(store, ids);
 const pointsFor = place => [25, 22, 20, 18][place - 1] || Math.max(1, 21 - place); // 25, 22, 20, 18, 16, 15… puis 1 pour tous les autres
-let gp = store.get('grandprix', null); if (!gp || !(gp.format in FORMATS) || !gp.list?.length || gp.list.some(id => !ids.includes(id)) || !gp.list[gp.index]) gp = null;
+const valide = g => g && g.format in FORMATS && g.list?.length && g.players && !g.list.some(id => !ids.includes(id)) && g.list[g.index] ? g : null; let gp = valide(store.get('grandprix', null));
 let points = false; const last = () => gp.index >= gp.list.length - 1, standing = () => Object.entries(gp.players).map(([login, p]) => ({ login, ...p })).sort((x, y) => y.pts - x.pts || y.best - x.best);
 // Un tirage qui fait tourner les circuits : d'abord ceux qu'on n'a pas vus depuis longtemps, puis on mélange l'ordre.
 const melange = l => l.map(id => [Math.random(), id]).sort((a, b) => a[0] - b[0]).map(q => q[1]), tirage = n => { const joues = store.get('joues', []); return melange(melange(ids).sort((a, b) => joues.indexOf(a) - joues.indexOf(b)).slice(0, n)); };
@@ -147,7 +151,7 @@ function newGrandPrix(format, first) {
   const list = format === 'complet' ? ids : FORMATS[format] ? tirage(FORMATS[format]) : [first || (gp && gp.list[gp.index]) || ids[0]];
   gp = { format, list, index: 0, players: {}, winners: [], graines: [] }; saveGrandPrix();
 }
-function saveGrandPrix() { points = gp.format !== 'libre'; $('format').value = gp.format; store.set('grandprix', gp); }
+function saveGrandPrix() { points = gp.format !== 'libre'; store.set('grandprix', gp); }
 function showProgram() {
   const free = !points, list = free ? ids : gp.list; $('programTitle').textContent = free ? 'Choisis le circuit' : `Grand Prix, ${gp.index + 1} sur ${gp.list.length}`; const debut = free || list.length < 8 ? 0 : Math.max(0, Math.min(gp.index - 1, list.length - 6)); // un long Grand Prix : on montre six circuits autour de la course du moment
   $('programList').replaceChildren(...list.map((id, i) => i).slice(debut, free || list.length < 8 ? undefined : debut + 6).map(i => {
@@ -178,19 +182,16 @@ function montrerRecords(duree, duChat) {
   const t = performance.now() / 1000; if (!['salle', 'fin', 'sacre'].includes(state) || duChat && (t - dernierMur < 45 || !$('mur').hidden)) return; dernierMur = t; murTime = duree;
   $('murListe').replaceChildren(...CIRCUITS.map(c => { const rec = records.meilleur(c.id), li = creer('li'), n = teinter(creer('b', c.nom), c.couleur), q = creer('span', rec ? rec.name : 'à prendre'); if (rec) teinter(q, rec.color); else q.className = 'libre'; li.append(n, q, creer('small', rec ? chrono(rec.t) : '')); return li; })); $('mur').hidden = false;
 }
-function showTableau() { // côté streamer : tous les records, avec la date, et de quoi en effacer un
-  const cases = (tag, l) => { const tr = creer('tr'); tr.append(...l.map(x => { const td = creer(tag); td.append(x); return td; })); return tr; };
-  $('recordsTable').replaceChildren(cases('th', ['Piste', 'Record', 'Par', 'Le', '']), ...CIRCUITS.map(c => { const rec = records.meilleur(c.id); if (!rec) return cases('td', [c.nom, '', '', '', '']); const b = creer('button', 'Effacer'); b.onclick = () => { if (confirm(`Effacer les records de ${c.nom} ?`)) { records.effacer(c.id); showTableau(); showProgram(); } }; return cases('td', [c.nom, chrono(rec.t), rec.name, new Date(rec.date).toLocaleDateString('fr-FR'), b]); }));
-}
 
-let loaded = '', busy = false, forcee = 0;
+let loaded = '', busy = false, forcee = 0, theatrePret = false, enPause = false;
 // Changer de monde prend un instant : on affiche l'écran de chargement, on prépare tout, puis on montre.
 async function change(action) {
   if (busy) return; if (window.frozen) { action(); $('loading').hidden = true; return; }
-  busy = true; $('loading').hidden = false; await new Promise(r => setTimeout(r, 60));
-  try { action(); preparerVestiaire(); render(0); await Promise.race([ink.compile(scene, camera), new Promise(r => setTimeout(r, 8000))]); render(0); } finally { busy = false; $('loading').hidden = true; }
+  const limite = p => Promise.race([p, new Promise(r => setTimeout(r, 8000))]); busy = true; $('loading').hidden = false; await rideau.fermer(); await new Promise(r => setTimeout(r, 60));
+  try { action(); preparerVestiaire(); render(0); await limite(ink.compile(scene, camera)); if (state === 'menu' && !theatrePret) { theatrePret = true; theatre.preparer(); await limite(ink.compile(theatre.scene, theatre.camera)); } render(0); } finally { busy = false; $('loading').hidden = true; rideau.ouvrir(); }
 }
 function room() {
+  enPause = false;
   if (state === 'fin' || state === 'sacre') { const bots = [...entrants.values()].filter(e => e.bot); entrants.clear(); for (const e of bots) entrants.set(e.login, e); } // course terminée : il faut se réinscrire (sauf les faux joueurs)
   for (const [login, e] of waiting) if (entrants.size < MAX || entrants.has(login)) entrants.set(login, e); waiting.clear();
   while (race.runners.length) unspawn(race.runners[0]);
@@ -199,6 +200,22 @@ function room() {
   for (const e of entrants.values()) { e.runner = null; spawn(e); }
   $('room').hidden = $('program').hidden = false; for (const k of ['rank', 'progress', 'results', 'banner', 'big', 'title', 'vote', 'ordres', 'chrono', 'mur']) $(k).hidden = true; soutiens.clear(); enOr = false; offertes = []; showJauge(); showProgram(); showCount(); cut = snap = true;
 }
+/* ---------- Le menu : une course de démonstration tourne derrière, avec des chats qui ne comptent pas ---------- */
+let demoTemps = 0, demoPiste = ''; const TENUES = ['', 'pirate', '', 'viking', 'helice', '', 'chef', 'cowboy', '', 'fleurs', '', 'sorcier', 'casquette', ''];
+function demo() {
+  while (race.runners.length) unspawn(race.runners[0]); race.interactif = false; race.reset(); track.refresh(); follow = null; slow = demoTemps = 0; crown.visible = false;
+  TENUES.forEach((chapeau, i) => { const r = spawn({ login: '~demo' + i, name: '', bot: true, color: COLORS[(i * 5) % 12][1] }); r.chapeau = chapeau ? mettreChapeau(r.char, chapeau) : null; if (i % 5 === 1) r.cape = mettreCape(r.char, r.color); r.y = 0; });
+  race.start(); for (let i = 0; i < 480; i++) race.update(1 / 60); regie.demarrer(race, !!decor.theme.piste.habit); cut = true;
+}
+function entrerMenu(page) {
+  if (!['menu', 'fin', 'sacre'].includes(state)) for (const [login, e] of entrants) if (!e.bot && !waiting.has(login)) { e.runner = null; waiting.set(login, e); } // ceux qui attendaient gardent leur place
+  if (state === 'fin' && points) { if (last()) joueurs.grandPrix(standing()[0]); else gp.index++; saveGrandPrix(); }
+  enPause = false; if (manual) setManual(false); entrants.clear(); soutiens.clear(); enOr = false; offertes = []; for (const b of bandes.values()) b.remove(); bandes.clear(); state = 'menu';
+  const id = demoPiste = auHasard(Object.fromEntries(ids.map(id => [id, 1])), demoPiste); loadCourse(id, 0); loaded = ''; demo(); musique(true); menu.ouvrir(page);
+}
+const jouer = action => change(() => { menu.fermer(); musique(false); action(); room(); }), finie = g => g.winners.filter(Boolean).length >= g.list.length;
+const enCours = () => { const g = points ? gp : valide(store.get('grandprixGarde', null)); return g && Object.keys(g.players).length && !finie(g) ? g : null; }; // le Grand Prix que l'on peut reprendre
+
 let flight = 0; const FLIGHT = 7.5;
 function launch() {
   state = 'survol'; flight = 0; const rec = records.meilleur(C.def.id); $('titleRecord').textContent = rec ? `Record à battre : ${chrono(rec.t)} par ${rec.name}` : 'Aucun record ici, la place est libre'; $('mur').hidden = true; $('room').hidden = $('program').hidden = $('jauge').hidden = true; enOr = prochaineEnOr(); offertes = avantages() === 'rien' ? [] : [...soutien.offres]; $('titleOr').hidden = !enOr; $('titleOffert').hidden = !offertes.length; $('titleOffert').textContent = 'Course offerte par ' + noms(offertes); if (enOr) son('or');
@@ -213,18 +230,18 @@ function podium(order) { race.runners.forEach(r => { if (r.podium) { r.podium = 
 function finish(order) {
   for (const r of race.runners) solder(r); soutien.courue(offertes.length, enOr); offertes = [];
   state = 'fin'; follow = null; $('gifts').textContent = ''; const first = order[0]; bilan.ajouter(race, C.def.nom); showBilan();
-  if (first && !first.bot && order.length > 1) { wins[first.login] = { name: first.name, n: (wins[first.login]?.n || 0) + 1 }; store.set('victoires', wins); }
+  if (order.length > 1) joueurs.partie('course', order.map(r => ({ login: r.login, name: r.name, color: r.color, id: entrants.get(r.login)?.id, place: r.place, points: pointsDe(r.place) })));
   if (points && first) { for (const r of order) { const p = gp.players[r.login] ||= { pts: 0, best: 0 }; r.won = pointsDe(r.place); p.name = r.name; p.color = r.color; p.pts += r.won; p.best = Math.max(p.best, r.won); } gp.winners[gp.index] = first.name; saveGrandPrix(); }
   son('podium'); podium(order); const time = r => r.finish ? chrono(r.finish) : 'en route';
   $('resultTitle').textContent = enOr ? 'Arrivée en or' : 'Arrivée'; $('resultTitle').toggleAttribute('data-or', enOr); $('resultList').replaceChildren(...order.slice(0, points ? 8 : 12).map(r => row(r.place, r.name, points ? '+' + r.won : time(r), r.color)));
   const top = points ? standing() : []; $('resultGeneral').hidden = !top.length; $('resultGeneralList').replaceChildren(...top.slice(0, 5).map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color)));
-  $('resultRecord').hidden = !first?.finish; if (first?.finish) { const rec = records.meilleur(C.def.id); $('resultRecord').toggleAttribute('data-or', !!nouveau); $('resultRecord').textContent = nouveau ? `Nouveau record : ${chrono(nouveau.t)}` : rec ? `${chrono(first.finish)} (record : ${chrono(rec.t)})` : `En ${chrono(first.finish)}`; } showTableau();
+  $('resultRecord').hidden = !first?.finish; if (first?.finish) { const rec = records.meilleur(C.def.id); $('resultRecord').toggleAttribute('data-or', !!nouveau); $('resultRecord').textContent = nouveau ? `Nouveau record : ${chrono(nouveau.t)}` : rec ? `${chrono(first.finish)} (record : ${chrono(rec.t)})` : `En ${chrono(first.finish)}`; }
   $('results').hidden = false; $('chrono').hidden = $('rank').hidden = $('progress').hidden = $('banner').hidden = $('vote').hidden = $('ordres').hidden = $('regie').hidden = true; showJauge(); showCount(); cut = true;
 }
 // Sur le podium sans avoir couru la dernière course : on fait venir son personnage.
 function guest(p) { const r = spawn({ login: p.login, name: p.name, color: p.color }); Object.assign(r, { place: MAX + 1, mode: 'done', spot: { s: C.PODIUM, x: 0 } }); return r; }
 function crownChampion() { // dernier podium, avec le total des points
-  const top = standing(); state = 'sacre'; son('podium'); podium(top.slice(0, 3).map(p => race.runners.find(r => r.login === p.login) || guest(p)));
+  const top = standing(); joueurs.grandPrix(top[0]); state = 'sacre'; son('podium'); podium(top.slice(0, 3).map(p => race.runners.find(r => r.login === p.login) || guest(p)));
   $('resultTitle').textContent = 'Classement final'; $('resultTitle').removeAttribute('data-or'); $('resultList').replaceChildren(...top.slice(0, 12).map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color))); $('resultGeneral').hidden = $('resultRecord').hidden = $('mur').hidden = true; banner(top[0].name + ' remporte le Grand Prix !', top[0].pts + ' points', 60); showCount(); cut = true;
 }
 
@@ -323,7 +340,7 @@ const ORDRES = {
 };
 Object.assign(ORDRES, { attrape: ORDRES.grab, shield: ORDRES.bouclier, go: ORDRES.allez });
 function onMessage(m) {
-  const text = m.text.trim(), [cmd, word] = text.split(/\s+/), ordre = /^[!.]/.test(cmd) ? plain(cmd.slice(1)) : ''; // « !play », « .play », « !play 5 », « !play rouge »
+  if (enPause && state === 'course' && !m.bits && !/^[!.]play/i.test(m.text.trim())) return; const text = m.text.trim(), [cmd, word] = text.split(/\s+/), ordre = /^[!.]/.test(cmd) ? plain(cmd.slice(1)) : ''; // « !play », « .play », « !play 5 », « !play rouge »
   if (ordre === 'play') join(m, word); else if (ordre === 'quitter') leave(m.login); else if (Object.hasOwn(RAYONS, ordre)) changerHabit(m, ordre, text.slice(cmd.length)); else if (/^records?$/.test(ordre)) montrerRecords(12, true);
   else if (state === 'course') { const n = text.match(/^[!.]?([123])[!.]*$/); if (n) race.voter(m.login, n[1] - 1); else if (race.interactif && Object.hasOwn(ORDRES, ordre)) ORDRES[ordre](m, word); }
   if (m.bits) onBits(m);
@@ -349,7 +366,7 @@ function fauxChat(dt) {
   const pour = race.vote?.pour; if (pour && !race.vote.fini && pour.login.startsWith('~') && Math.random() < dt * .4) race.voter(pour.login, Math.floor(Math.random() * 3));
   if (race.interactif && race.vote && !race.vote.fini && !pour) for (const e of entrants.values()) if (e.bot && Math.random() < dt * .09) race.voter(e.login, Math.random() < .5 ? 0 : Math.random() < .5 ? 1 : 2);
 }
-const chat = new TwitchChat({ onMessage, onSub, onStatus(kind, text) { $('status').dataset.kind = kind; $('status').textContent = text; } });
+const chat = new TwitchChat({ onMessage, onSub, onStatus(kind, text) { for (const k of ['status', 'statutPied']) { $(k).dataset.kind = kind; $(k).textContent = text; } } });
 
 /* ---------- Affichage ---------- */
 let bannerTime = 0; function banner(title, text, time) { const b = $('banner'); b.hidden = true; void b.offsetWidth; b.children[1].hidden = !text; b.children[0].textContent = title.replace(/ ([!?])/g, '\u00a0$1'); b.children[1].textContent = text; b.hidden = false; bannerTime = time; }
@@ -383,7 +400,7 @@ function dessinerProfil(order) {
 
 /* ---------- Caméra : pendant la course, le réalisateur choisit les plans (realisateur.js) ---------- */
 let focus = 0, cut = true, visee = 49; const eye = new THREE.Vector3(), look = new THREE.Vector3(), eyeTo = new THREE.Vector3(), lookTo = new THREE.Vector3();
-const regie = creerRealisateur({ camera, commente: mots => { if (!mots) $('regie').hidden = true; else if (!manual && $('commentaires').checked) commenter(mots); }, ralenti: t => { if (!manual) slow = Math.max(slow, t); } });
+const regie = creerRealisateur({ camera, commente: mots => { if (state === 'menu') return; if (!mots) $('regie').hidden = true; else if (!manual && $('commentaires').checked) commenter(mots); }, ralenti: t => { if (!manual) slow = Math.max(slow, t); } });
 const shot = (name, time) => regie.forcer(name, time); // pour les essais : un plan imposé
 let motTime = 0; function commenter(mots) { const p = creer('p', '', 'bande'); p.append(...mots.map(m => m.name ? teinter(creer('i', m.name), m.color) : m)); $('regie').replaceChildren(p); $('regie').hidden = false; motTime = 3.2; }
 function moveCamera(dt) {
@@ -397,12 +414,12 @@ function moveCamera(dt) {
   }
   aimCamera(dt);
 }
-let shake = 0, coupee = true;
+let shake = 0, coupee = true; const filmee = () => state === 'course' || state === 'menu';
 function zoomer(a) { if (Math.abs(camera.fov - a) > .01) { camera.fov = a; camera.updateProjectionMatrix(); } }
 function aimCamera(dt) {
   if (manual && !snap) { zoomer(49); return freeCamera(dt); }
-  const k = cut ? 1 : 1 - Math.exp(-dt * (state === 'course' ? 7 : 2.5)); eye.lerp(eyeTo, k); look.lerp(lookTo, k); coupee ||= cut; cut = false;
-  zoomer(state === 'course' && !manual ? regie.angle : 49);
+  const k = cut ? 1 : 1 - Math.exp(-dt * (filmee() ? 7 : 2.5)); eye.lerp(eyeTo, k); look.lerp(lookTo, k); coupee ||= cut; cut = false;
+  zoomer(filmee() && !manual ? regie.angle : 49);
   if (manual) return freeCamera(dt);
   camera.position.copy(eye); if (shake > 0) { shake = Math.max(0, shake - dt * .6); const t = performance.now() / 1000; camera.position.x += Math.sin(t * 47) * shake * .45; camera.position.y += Math.sin(t * 61) * shake * .35; } camera.lookAt(look); camera.updateMatrixWorld();
 }
@@ -493,6 +510,8 @@ function draw(dt) {
 /* ---------- Boucle ---------- */
 let rankTime = 0, party = 0;
 function tick(dt) { // une avancée du jeu, sans dessin
+  if (enPause) return 0;
+  if (state === 'menu') { if (menu.fond !== 'course') return dt; if (slow > 0) { slow -= dt; dt *= .3; } for (let left = Math.min(dt, .1); left > 0; left -= 1 / 60) race.update(Math.min(left, 1 / 60)); if (race.order[0]?.place && (demoTemps += dt) > 5) demo(); return dt; }
   if (slow > 0) { slow -= dt; dt *= .3; }
   if (state === 'survol' && (flight += dt) > FLIGHT) countIn();
   if (state === 'compte') {
@@ -510,12 +529,16 @@ function setLight(on, save = true) { light = on; $('light').checked = on; if (sa
 let lit = -1;
 function render(dt) {
   const box = $('game'), W = box.clientWidth, H = box.clientHeight, size = renderer.getSize(new THREE.Vector2()); if (size.x !== W || size.y !== H) { renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); }
-  const now = performance.now() / 1000; renderer.info.reset(); moveCamera(dt); track.update(state === 'course' ? race.time : now, dt, camera.position, Math.min(decor.theme.brume[2], 900) * (light ? .5 : .8)); draw(dt); updateParts(dt); decor.update(now, dt, camera.position);
-  if (!manual && (coupee || state !== 'course')) lit = camera.position.z > look.z ? 1 : -1; coupee = false; // (elle ne change de côté qu'au changement de plan)
+  if (state === 'menu') { if (menu.fond && !['course', 'aplat'].includes(menu.fond)) { renderer.info.reset(); theatre.avancer(dt, W, H, menu.souris); ink.render(theatre.scene, theatre.camera, false, 0, echelle); } if (menu.fond === 'course') camera.setViewOffset(W, H, -W * menu.decalage, 0, W, H); } else if (camera.view?.enabled) camera.clearViewOffset();
+  if (state !== 'menu' || menu.fond === 'course') filmer(dt); if (menu.logo) logo.dessiner(dt, W, H, menu.souris); if (menu.ouvert) menu.avancer(dt, W, H);
+}
+function filmer(dt) {
+  const now = performance.now() / 1000; renderer.info.reset(); moveCamera(dt); track.update(filmee() ? race.time : now, dt, camera.position, Math.min(decor.theme.brume[2], 900) * (light ? .5 : .8)); draw(dt); updateParts(dt); decor.update(now, dt, camera.position);
+  if (!manual && (coupee || !filmee())) lit = camera.position.z > look.z ? 1 : -1; coupee = false; // (elle ne change de côté qu'au changement de plan)
   sun.target.position.copy(look); sun.position.copy(look).add(v.set(-48, 62, 26 * lit)); // la lumière vient du côté de la caméra : ce qu'on regarde n'est jamais dans l'ombre
   if (lueur > 0) lueur = Math.max(0, lueur - dt * .35); hemi.intensity = decor.theme.ambiance[2] * (1 + lueur * (.35 + .25 * Math.sin(now * 17)));
   ink.render(scene, camera, !light && !decor.theme.reel, light ? 0 : decor.theme.halo || 0, echelle);
-  renderer.autoClear = false; renderer.render(labels, camera); renderer.autoClear = true;
+  if (state === 'menu') return; renderer.autoClear = false; renderer.render(labels, camera); renderer.autoClear = true;
 }
 // Qualité automatique : si l'ordinateur peine, le jeu calcule une image plus petite puis l'agrandit (agrandir.js) ; il remonte dès que ça va mieux.
 const CRANS = [1, .87, .77, .67, .59]; let cran = 0, echelle = 1, plafond = 0, calme = 0, essai = 0, peine = 0;
@@ -527,7 +550,7 @@ function piloter(fps) { // appelé chaque seconde
 }
 let plafondTemps = 0; const timer = new THREE.Timer(); let frames = 0, since = 0;
 renderer.setAnimationLoop(() => {
-  timer.update(); const real = timer.getDelta(); if (window.frozen || busy) return; const dt = tick(Math.min(real, .1)); render(dt);
+  timer.update(); const real = timer.getDelta(); if (window.frozen) return; menu.manette(performance.now() / 1000); if (busy) return; const dt = tick(Math.min(real, .1)); render(dt);
   frames++; since += real; if (since > 1) { if (real > .9) { frames = since = 0; return; } const fps = Math.round(frames / since); $('fps').textContent = fps + ' images/s' + (cran ? `, image à ${Math.round(echelle * 100)} %` : ''); frames = since = 0; piloter(fps); }
 });
 
@@ -539,14 +562,13 @@ function showBilan() {
   $('bilanTable').replaceChildren(...(l.length ? [ligne('th', ['Piège', 'Passages', 'Chutes', 'Visé', 'Réglage']), ...l.map(([k, p]) => { const q = b.reglage[k] || 0; return ligne('td', [NOMS_PIEGES[k] || k, p.n, Math.round((p.taux ?? p.f / p.n) * 100) + ' %', Math.round(CIBLES[k] * 100) + ' %', Math.abs(q) < .01 ? 'normal' : q > 0 ? 'plus facile' : 'plus dur']); })] : []));
 }
 $('recordsMontrer').onclick = () => { if ($('mur').hidden) montrerRecords(1e9); else $('mur').hidden = true; $('recordsMontrer').blur(); };
-$('recordsGarder').onclick = () => { const a = creer('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ kermesse: 'records', records: records.exporter() }, null, 1)], { type: 'application/json' })); a.download = 'records-course-du-chat.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
-if (window.appli) { $('recordsDossier').hidden = false; $('recordsDossier').onclick = () => { window.appli.sauver(); window.appli.dossier(); }; } // dans l'application Windows seulement
-$('recordsReprendre').onclick = () => $('recordsFichier').click(); $('recordsFichier').onchange = async () => { const f = $('recordsFichier').files[0]; $('recordsFichier').value = ''; if (!f) return; let n = 0; try { n = records.reprendre(JSON.parse(await f.text()).records); } catch { /* ce n'est pas une sauvegarde */ } $('recordsEtat').textContent = n ? 'Sauvegarde reprise : le meilleur temps est gardé sur chaque piste.' : 'Ce fichier ne contient pas de records.'; showTableau(); showProgram(); };
-$('records').ontoggle = showTableau; $('equilibrage').checked = bilan.auto; $('equilibrage').onchange = () => bilan.setAuto($('equilibrage').checked); $('bilanVider').onclick = () => { bilan.vider(); showBilan(); }; showBilan();
+$('recordsGarder').onclick = () => { const a = creer('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ kermesse: 'copie', records: records.exporter(), registre: joueurs.exporter() }, null, 1)], { type: 'application/json' })); a.download = `chat-perche-${new Date().toLocaleDateString('sv')}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); $('recordsEtat').textContent = 'Copie faite. Range ce fichier dans un endroit sûr.'; };
+if (window.appli) { $('recordsDossier').hidden = false; $('recordsDossier').onclick = () => { window.appli.sauver(); window.appli.dossier(); }; $('sauvegardeTexte').textContent = 'Tout est enregistré tout seul dans ton dossier Documents : participants, saisons, records et réglages. Il y a aussi une copie par jour.'; } // dans l'application Windows seulement
+$('recordsReprendre').onclick = () => $('recordsFichier').click(); $('recordsFichier').onchange = async () => { const f = $('recordsFichier').files[0]; $('recordsFichier').value = ''; if (!f) return; let n = 0, p = 0; try { const o = JSON.parse(await f.text()); n = records.reprendre(o.records); p = joueurs.reprendre(o.registre); } catch { /* ce n'est pas une sauvegarde */ } $('recordsEtat').textContent = n || p ? `Copie reprise : ${p ? `${p} participant${p > 1 ? 's' : ''}, et ` : ''}le meilleur temps est gardé sur chaque piste.` : 'Ce fichier ne contient ni participants ni records.'; showProgram(); };
+$('equilibrage').checked = bilan.auto; $('equilibrage').onchange = () => bilan.setAuto($('equilibrage').checked); $('bilanVider').onclick = () => { bilan.vider(); showBilan(); }; showBilan();
 
 /* ---------- Boutons ---------- */
 $('go').onclick = () => ({ salle: launch, survol: countIn, course: () => race.closing === null && !race.finished ? room() : race.close(), fin: () => change(next), sacre: () => change(next) })[state]?.();
-$('format').onchange = () => { $('format').blur(); change(() => { newGrandPrix($('format').value); room(); }); };
 $('clear').onclick = () => { entrants.clear(); waiting.clear(); room(); };
 $('surprise').onclick = () => race.event();
 let bot = 0; const NAMES = ['Biscotte', 'Zorblax', 'MamieGamer', 'PixelPanda', 'Croustibat', 'NoobMaster', 'LaPatate', 'Tartiflette', 'KevinDu38', 'Moustache', 'Ficelle', 'Raclette', 'TurboLoutre', 'Pépito', 'ChaussetteSale', 'DragonMou', 'Gribouille', 'Chips', 'SirPouet', 'Nougatine'];
@@ -556,13 +578,24 @@ $('fakeSub').onclick = () => onSub({ ...someone(), gifts: 0, essai: true }); $('
 $('butJauge').replaceChildren(...BUTS.map(n => new Option(`Jauge : course en or à ${n} bits`, n))); $('butJauge').value = soutien.but; $('butJauge').onchange = () => { soutien.viser(+$('butJauge').value); $('butJauge').blur(); showJauge(); }; $('jaugeZero').onclick = () => { soutien.vider(); showJauge(); };
 for (const [k, d] of [['interactif', true], ['nouvelles', true], ['commentaires', true], ['auto', true]]) { $(k).checked = store.get(k, d); $(k).addEventListener('change', () => { store.set(k, $(k).checked); $(k).blur(); if (k === 'auto') regle(0); else if (k === 'commentaires') $('regie').hidden = true; else if (state === 'salle') change(room); }); }
 $('avantages').value = store.get('avantages', store.get('boostsPayants', true) ? 'complet' : 'rien'); $('avantages').onchange = () => { store.set('avantages', $('avantages').value); $('avantages').blur(); for (const r of race.runners) { if (avantages() !== 'complet') r.offert = r.geantDu = 0; habiller(r); } showJauge(); };
-$('volume').value = store.get('volume', 60); regler($('volume').value / 100); $('volume').oninput = () => { allumer(); regler($('volume').value / 100); store.set('volume', +$('volume').value); }; $('volume').onchange = () => { son('boost'); $('volume').blur(); };
+$('volume').value = store.get('volume', 60); regler($('volume').value / 100); $('volume').oninput = () => { allumer(); regler($('volume').value / 100); store.set('volume', +$('volume').value); }; $('volume').onchange = () => son('boost'); $('musique').value = store.get('musique', 50); reglerMusique($('musique').value / 100); $('musique').oninput = () => { allumer(); reglerMusique($('musique').value / 100); store.set('musique', +$('musique').value); };
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, allumer);
 $('light').onchange = () => setLight($('light').checked);
 const toggle = () => { const f = document.querySelector('footer'); f.hidden = !f.hidden; $('help').hidden = f.hidden || !manual; }; $('hide').onclick = toggle;
+
+const theatre = creerTheatre(), logo = creerLogo(renderer), menu = creerMenu({ $, teinter, store, joueurs, records, soutien, circuits: CIRCUITS, palette: COLORS, theatre, logo, son, version: 'Version ' + VERSION, etat: () => state, faire: {
+  enCours, twitch: () => ({ kind: $('status').dataset.kind, text: $('status').textContent }), attendent: () => waiting.size, occupe: () => busy,
+  grandPrix: format => jouer(() => { newGrandPrix(format); store.set('grandprixGarde', null); }),
+  libre: id => jouer(() => { if (points && enCours()) store.set('grandprixGarde', gp); newGrandPrix('libre', id || tirage(1)[0]); }), // le Grand Prix en cours attend qu'on le reprenne
+  reprendre: () => jouer(() => { if (!points) { gp = enCours(); store.set('grandprixGarde', null); } while (gp.winners[gp.index] && !last()) gp.index++; saveGrandPrix(); }),
+  menu: () => change(() => entrerMenu('accueil')), salle: () => change(room), pauser: () => state !== 'menu' && !busy && (enPause = true), repartir: () => { enPause = false; },
+  async quiz(ou) { if (busy) return; busy = true; musique(false); await rideau.fermer(); location.href = 'index.html#' + ou; }, quitter: () => window.close(),
+  pleinEcran: () => window.appli ? window.appli.ecran(false) : !!document.fullscreenElement, basculerEcran() { if (window.appli) window.appli.ecran(true); else if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); },
+} }); $('ouvrirMenu').onclick = () => menu.pause(); addEventListener('pageshow', e => { if (e.persisted) { busy = false; musique(menu.ouvert); rideau.ouvrir(); } });
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !/^(INPUT|SELECT)$/.test(e.target.tagName)) toggle(); });
 $('connect').onsubmit = e => { e.preventDefault(); const name = $('channel').value.trim().toLowerCase().replace(/^.*twitch\.tv\//, '').replace(/^[@#]/, '').replace(/[/?].*$/, ''); if (!/^\w{2,25}$/.test(name)) { $('status').dataset.kind = 'bad'; $('status').textContent = 'Nom de chaîne invalide'; return; } $('channel').value = name; store.set('channel', name); decor?.setChannel(name); chat.connect(name); };
 $('channel').value = store.get('channel', ''); if ($('channel').value) $('connect').requestSubmit();
-setLight(light, false); if (gp) saveGrandPrix(); else newGrandPrix('moyen'); document.fonts.load(`800 20px ${FONT}`).finally(() => change(room));
+setLight(light, false); if (gp) saveGrandPrix(); else newGrandPrix('moyen'); if (window.appli) allumer(); // dans l'application, le son n'a pas besoin d'un premier clic
+document.fonts.load(`800 20px ${FONT}`).finally(() => change(window.frozen ? room : () => entrerMenu({ '#menu': 'accueil', '#quiz': 'quiz.jouer' }[location.hash] || 'titre')));
 renderer.domElement.addEventListener('webglcontextrestored', () => note('La carte graphique a eu un raté, le jeu a repris'));
-window.course = { scene, place, sons: { NOMS, mesurer }, info: () => ({ ...renderer.info.render, ...renderer.info.memory, programmes: renderer.info.programs?.length }), race, soutien, records, paillettes, traces, entrants, waiting, onMessage, onSub, chat, tick, render, viser: moveCamera, regie, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id, graine = 0) { newGrandPrix('libre', id); forcee = graine; room(); }, regle, bilan, COLORS };
+window.course = { menu, joueurs, theatre, logo, nouveau: (format, id) => change(() => { newGrandPrix(format, id); room(); }), entrerMenu, get pause() { return enPause; }, scene, place, sons: { NOMS, mesurer }, info: () => ({ ...renderer.info.render, ...renderer.info.memory, programmes: renderer.info.programs?.length }), race, soutien, records, paillettes, traces, entrants, waiting, onMessage, onSub, chat, tick, render, viser: moveCamera, regie, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id, graine = 0) { newGrandPrix('libre', id); forcee = graine; room(); }, regle, bilan, COLORS };

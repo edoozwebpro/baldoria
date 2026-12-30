@@ -6,8 +6,10 @@ import { buildTrack, put, INK, GOLD } from './parcours.js';
 import { buildWorld } from './mondes.js';
 import { mat, canvas, createInk, FONT } from './style.js';
 import { Race, SPECIAL, TITRES, RECHARGE, RETARD, LIGNE_DROITE, rnd } from './simulation.js';
-import { creerSoutien, boostBits, boostOffert, BOOST_SUB, JAUGE_SUB, BUTS } from './soutien.js';
-import { mettreCape, creerPaillettes, PAILLETTES, ORS } from './parures.js';
+import { creerSoutien, boostBits, boostOffert, BOOST_SUB, JAUGE_SUB, BUTS, PRIX_CHAPEAU, PRIX_PELAGE } from './soutien.js';
+import { mettreCape, creerPaillettes, FORMES, TEINTES, ORS } from './parures.js';
+import { CHAPEAUX, PELAGES, TRACES, NOMS_VESTIAIRE, trouver, auHasard, mettreChapeau } from './vestiaire.js';
+import { creerRecords, chrono, PASSAGES } from './records.js';
 import { creerBilan, NOMS_PIEGES, CIBLES } from './bilan.js';
 import { createSurprises, bombe } from './surprises.js';
 import { creerRealisateur } from './realisateur.js';
@@ -34,7 +36,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), labels = new THREE.Scene(), camera = new THREE.PerspectiveCamera(49, 1, 1, 3400), ink = createInk(renderer);
 const hemi = new THREE.HemisphereLight('#fff', '#fff', 1), sun = new THREE.DirectionalLight('#fff', 2.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .08;
 Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 170 }); scene.add(hemi, sun, sun.target); scene.fog = new THREE.Fog('#fff', 100, 600);
-const surprises = createSurprises(scene), paillettes = creerPaillettes(scene), v = new THREE.Vector3(), w = new THREE.Vector3();
+const surprises = createSurprises(scene), traces = Object.fromEntries(Object.keys(FORMES).map(k => [k, creerPaillettes(scene, k)])), paillettes = traces.etoiles, v = new THREE.Vector3(), w = new THREE.Vector3();
 let world, track, decor; // le circuit affiché
 function loadCourse(id, graine) {
   if (world) { scene.remove(world); world.traverse(o => { if (!o.geometry?.userData.garder) o.geometry?.dispose(); for (const m of [o.material].flat()) if (!m?.map?.userData.garder) m?.map?.dispose(); // les matières restent : leurs calculs graphiques resservent au monde suivant
@@ -84,7 +86,7 @@ const race = new Race({
   fall(r, genre) { regie.chute(r, genre); bruit('tombe', r); },
   son: (name, r) => { bruit(name, r); if (name === 'boum' && r.skin) exploser(r); if (name === 'pas') pas(r); },
   warn(key, text) { son('annonce'); banner(text, 'Un événement arrive', 2.3); },
-  arrive(r) { solder(r); son(r.place === 1 ? 'gagne' : 'arrive'); if (r.place <= 3) { for (const x of [-15, 15]) confetti(C.LENGTH, x, 6, r.place === 1 ? 90 : 35); } if (r.place === 1) { slow = Math.max(slow, 1.1); banner(r.name + ' gagne !', 'Qui complète le podium ?', 4); } },
+  arrive(r) { solder(r); son(r.place === 1 ? 'gagne' : 'arrive'); if (r.place <= 3) { for (const x of [-15, 15]) confetti(C.LENGTH, x, 6, r.place === 1 ? 90 : 35); } if (r.place === 1) { slow = Math.max(slow, 1.1); const rec = battre(r); if (!rec) banner(r.name + ' gagne !', 'Qui complète le podium ?', 4); else if (rec.avant) { son('or'); banner(r.name + ' gagne et bat le record !', `${chrono(r.finish)}, contre ${chrono(rec.avant.t)} pour ${rec.avant.name}`, 6); } else banner(r.name + ' gagne !', `Premier record de la piste : ${chrono(r.finish)}`, 5); } else battre(r); },
   event(key, title, text) { son(key); if (['eruption', 'avalanche', 'kaiju', 'rocher', 'train'].includes(key)) shake = 1; if (key === 'eruption') lueur = 1; banner(title, text, 4.5); },
   vote: (etape, v) => afficherVote(etape, v), choix: () => avantages() === 'complet' ? soutien.choix : null,
   geant(r) { son('geant'); banner(r.name + ' devient géant !', 'Merci pour les 1000 bits', 4); regie.vedette(r, [{ name: r.name, color: r.color }, ' prend toute la place !']); },
@@ -104,13 +106,17 @@ function spawn(e) {
   const c = createCharacter(e.color), r = race.add({ login: e.login, name: e.name, color: e.color, bot: e.bot, char: c });
   r.anim = createAnimator(c); r.anim.play('tombe', 'attente'); c.setLight(light); r.pret = new THREE.Sprite(pretMat); r.pret.visible = false; labels.add(r.pret); c.group.scale.setScalar(.8); scene.add(c.group); e.runner = r; habiller(r); return r;
 }
-function unspawn(r) { scene.remove(r.char.group); labels.remove(r.pret); decrocher(r); r.cape?.ranger(); r.char.dispose(); race.remove(r); }
+const mannequins = new THREE.Group(); mannequins.visible = false; mannequins.matrixWorldAutoUpdate = false; scene.add(mannequins); // jamais dessinés : ils servent à préparer les pelages et les chapeaux pendant le chargement
+function preparerVestiaire() { if (mannequins.children.length) return; for (const nom in PELAGES) { const c = createCharacter(COLORS[0][1]); c.setPelage(nom); mannequins.add(c.group); if (nom === 'or') mettreChapeau(c, 'cowboy'); } }
+function unspawn(r) { scene.remove(r.char.group); labels.remove(r.pret); decrocher(r); r.cape?.ranger(); r.chapeau?.ranger(); r.char.dispose(); race.remove(r); }
 function decrocher(r) { if (!r.tag) return; labels.remove(r.tag); r.tag.material.map.dispose(); r.tag.material.dispose(); }
-// Ce qui se voit : le pseudo (doré ou non), la cape, les paillettes.
+// Ce qui se voit : le pseudo (doré ou non), la cape, les paillettes, le chapeau, le pelage.
 function habiller(r) {
   const actif = avantages() !== 'rien', l = soutien.look(r.login), dore = actif && l.dore, cape = actif && l.cape; r.brille = actif && (r.brille || soutien.avoir(r.login).paillettes > 0 && !(enCourse(r) && r.s > C.LENGTH - LIGNE_DROITE));
   if (!r.tag || r.dore !== dore) { decrocher(r); r.dore = dore; labels.add(r.tag = nameTag(r.name, dore)); bandes.get(r)?.toggleAttribute('data-or', dore); }
   if (cape !== !!r.cape) { r.cape?.ranger(); r.cape = cape ? mettreCape(r.char, r.color) : null; }
+  const chapeau = actif ? l.chapeau : ''; if (chapeau !== (r.chapeau?.nom || '')) { r.chapeau?.ranger(); r.chapeau = chapeau ? mettreChapeau(r.char, chapeau) : null; }
+  r.char.setPelage(actif ? l.pelage : ''); r.trace = l.trace;
 }
 // Sans choix, on donne une des couleurs les moins portées.
 function rarest() { const n = COLORS.map(([, c]) => [[...entrants.values()].filter(e => e.color === c).length + Math.random() * .9, c]); return n.sort((x, y) => x[0] - y[0])[0][1]; }
@@ -131,7 +137,7 @@ function showCount() {
   $('clear').disabled = state !== 'salle'; $('surprise').disabled = state !== 'course';
 }
 /* ---------- Grand Prix : plusieurs circuits, des points à chaque arrivée ---------- */
-const FORMATS = { complet: CIRCUITS.length, moyen: 6, court: 3, libre: 0 }, ids = CIRCUITS.map(c => c.id), info = id => CIRCUITS.find(c => c.id === id);
+const FORMATS = { complet: CIRCUITS.length, moyen: 6, court: 3, libre: 0 }, ids = CIRCUITS.map(c => c.id), info = id => CIRCUITS.find(c => c.id === id), records = creerRecords(store, ids);
 const pointsFor = place => [25, 22, 20, 18][place - 1] || Math.max(1, 21 - place); // 25, 22, 20, 18, 16, 15… puis 1 pour tous les autres
 let gp = store.get('grandprix', null); if (!gp || !(gp.format in FORMATS) || !gp.list?.length || gp.list.some(id => !ids.includes(id)) || !gp.list[gp.index]) gp = null;
 let points = false; const last = () => gp.index >= gp.list.length - 1, standing = () => Object.entries(gp.players).map(([login, p]) => ({ login, ...p })).sort((x, y) => y.pts - x.pts || y.best - x.best);
@@ -147,19 +153,42 @@ function showProgram() {
   $('programList').replaceChildren(...list.map((id, i) => i).slice(debut, free || list.length < 8 ? undefined : debut + 6).map(i => {
     const id = list[i];
     const c = info(id), li = document.createElement('li'), b = document.createElement(free ? 'button' : 'div'), n = document.createElement('b'), t = document.createElement('span'), s = document.createElement('small'), now = id === gp.list[gp.index];
-    b.className = 'stage'; teinter(b, c.couleur); b.toggleAttribute('data-now', now); n.textContent = i + 1; t.textContent = c.nom; s.textContent = !free && gp.winners[i] ? 'Gagné par ' + gp.winners[i] : now ? c.texte : ''; b.append(n, t, s); if (free) b.onclick = () => { change(() => { newGrandPrix('libre', id); room(); }); }; li.append(b); return li;
+    b.className = 'stage'; teinter(b, c.couleur); b.toggleAttribute('data-now', now); n.textContent = i + 1; t.textContent = c.nom; const rec = records.meilleur(id); s.textContent = !free && gp.winners[i] ? 'Gagné par ' + gp.winners[i] : rec && (now || free) ? `Record : ${chrono(rec.t)}, ${rec.name}` : now ? c.texte : ''; b.append(n, t, s); if (free) b.onclick = () => { change(() => { newGrandPrix('libre', id); room(); }); }; li.append(b); return li;
   }));
   const top = points ? standing().slice(0, 5) : []; $('general').hidden = !top.length; $('generalList').replaceChildren(...top.map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color)));
 }
 const pointsDe = place => pointsFor(place) * (enOr ? 2 : 1); // course en or : points doublés
 const row = (n, name, right, color) => { const li = teinter(document.createElement('li'), color); li.append(creer('b', n), creer('span', name), creer('small', right)); return li; };
 
+/* ---------- Les records de tous les temps ---------- */
+let nouveau = null, fini = false, alerte = false, murTime = 0, dernierMur = -99; // « nouveau » : le record battu pendant cette course
+function battre(r) { // seuls les vrais joueurs comptent, et il faut être au moins deux
+  if (r.bot || race.runners.length < 2) return null; const rec = records.essayer(C.def.id, r); if (rec) nouveau = { t: r.finish, avant: rec.avant }; return rec;
+}
+// Le chrono en bas à droite, et l'écart entre le premier et le record à chaque passage.
+function chronometrer() {
+  for (const r of race.runners) { const p = r.passages; while (!r.place && p.length < PASSAGES - 1 && r.s >= (p.length + 1) / PASSAGES * C.LENGTH) p.push(Math.round(race.time * 100) / 100); }
+  if (fini) return; const tete = race.order[0], t = tete?.place === 1 && tete.finish ? tete.finish : race.time; $('chronoTemps').textContent = chrono(t).slice(0, tete?.place ? undefined : -3); if (tete?.place) { fini = true; $('chronoEcart').hidden = true; return; }
+  const rec = records.meilleur(C.def.id), n = tete?.passages.length; if (!rec?.p || n < 3) return; const e = tete.passages[n - 1] - rec.p[n - 1], box = $('chronoEcart'), texte = `${Math.abs(e).toFixed(1).replace('.', ',')} s ${e <= 0 ? 'd’avance' : 'de retard'}`;
+  if (box.textContent !== texte) { box.textContent = texte; box.toggleAttribute('data-avance', e <= 0); box.hidden = false; }
+  if (!alerte && n >= 19 && e < 0 && !tete.bot && bannerTime <= 0) { alerte = true; banner('Record en vue !', `${tete.name} a ${texte}`, 4); }
+}
+// Le tableau des onze pistes : « !records » l'affiche quelques secondes, ou le bouton du streamer.
+function montrerRecords(duree, duChat) {
+  const t = performance.now() / 1000; if (!['salle', 'fin', 'sacre'].includes(state) || duChat && (t - dernierMur < 45 || !$('mur').hidden)) return; dernierMur = t; murTime = duree;
+  $('murListe').replaceChildren(...CIRCUITS.map(c => { const rec = records.meilleur(c.id), li = creer('li'), n = teinter(creer('b', c.nom), c.couleur), q = creer('span', rec ? rec.name : 'à prendre'); if (rec) teinter(q, rec.color); else q.className = 'libre'; li.append(n, q, creer('small', rec ? chrono(rec.t) : '')); return li; })); $('mur').hidden = false;
+}
+function showTableau() { // côté streamer : tous les records, avec la date, et de quoi en effacer un
+  const cases = (tag, l) => { const tr = creer('tr'); tr.append(...l.map(x => { const td = creer(tag); td.append(x); return td; })); return tr; };
+  $('recordsTable').replaceChildren(cases('th', ['Piste', 'Record', 'Par', 'Le', '']), ...CIRCUITS.map(c => { const rec = records.meilleur(c.id); if (!rec) return cases('td', [c.nom, '', '', '', '']); const b = creer('button', 'Effacer'); b.onclick = () => { if (confirm(`Effacer les records de ${c.nom} ?`)) { records.effacer(c.id); showTableau(); showProgram(); } }; return cases('td', [c.nom, chrono(rec.t), rec.name, new Date(rec.date).toLocaleDateString('fr-FR'), b]); }));
+}
+
 let loaded = '', busy = false, forcee = 0;
 // Changer de monde prend un instant : on affiche l'écran de chargement, on prépare tout, puis on montre.
 async function change(action) {
   if (busy) return; if (window.frozen) { action(); $('loading').hidden = true; return; }
   busy = true; $('loading').hidden = false; await new Promise(r => setTimeout(r, 60));
-  try { action(); render(0); await Promise.race([ink.compile(scene, camera), new Promise(r => setTimeout(r, 8000))]); render(0); } finally { busy = false; $('loading').hidden = true; }
+  try { action(); preparerVestiaire(); render(0); await Promise.race([ink.compile(scene, camera), new Promise(r => setTimeout(r, 8000))]); render(0); } finally { busy = false; $('loading').hidden = true; }
 }
 function room() {
   if (state === 'fin' || state === 'sacre') { const bots = [...entrants.values()].filter(e => e.bot); entrants.clear(); for (const e of bots) entrants.set(e.login, e); } // course terminée : il faut se réinscrire (sauf les faux joueurs)
@@ -168,11 +197,11 @@ function room() {
   const id = gp.list[gp.index], graine = $('nouvelles').checked && !window.frozen ? ((gp.graines ||= [])[gp.index] ||= tirer(id)) : forcee; if (loaded !== id + graine) { loadCourse(id, graine); loaded = id + graine; saveGrandPrix(); }
   race.interactif = $('interactif').checked; race.reset(); $('aideGrab').hidden = !race.interactif; track.refresh(); state = 'salle'; follow = null; $('regie').hidden = true; crown.visible = false; slow = 0;
   for (const e of entrants.values()) { e.runner = null; spawn(e); }
-  $('room').hidden = $('program').hidden = false; for (const k of ['rank', 'progress', 'results', 'banner', 'big', 'title', 'vote', 'ordres']) $(k).hidden = true; soutiens.clear(); enOr = false; offertes = []; showJauge(); showProgram(); showCount(); cut = snap = true;
+  $('room').hidden = $('program').hidden = false; for (const k of ['rank', 'progress', 'results', 'banner', 'big', 'title', 'vote', 'ordres', 'chrono', 'mur']) $(k).hidden = true; soutiens.clear(); enOr = false; offertes = []; showJauge(); showProgram(); showCount(); cut = snap = true;
 }
 let flight = 0; const FLIGHT = 7.5;
 function launch() {
-  state = 'survol'; flight = 0; $('room').hidden = $('program').hidden = $('jauge').hidden = true; enOr = prochaineEnOr(); offertes = avantages() === 'rien' ? [] : [...soutien.offres]; $('titleOr').hidden = !enOr; $('titleOffert').hidden = !offertes.length; $('titleOffert').textContent = 'Course offerte par ' + noms(offertes); if (enOr) son('or');
+  state = 'survol'; flight = 0; const rec = records.meilleur(C.def.id); $('titleRecord').textContent = rec ? `Record à battre : ${chrono(rec.t)} par ${rec.name}` : 'Aucun record ici, la place est libre'; $('mur').hidden = true; $('room').hidden = $('program').hidden = $('jauge').hidden = true; enOr = prochaineEnOr(); offertes = avantages() === 'rien' ? [] : [...soutien.offres]; $('titleOr').hidden = !enOr; $('titleOffert').hidden = !offertes.length; $('titleOffert').textContent = 'Course offerte par ' + noms(offertes); if (enOr) son('or');
   $('titleName').textContent = C.def.nom; $('titleText').textContent = C.def.graine ? `Piste numéro ${C.def.graine}, personne ne l’a encore courue` : C.def.texte; $('titleRound').textContent = points ? `Course ${gp.index + 1} sur ${gp.list.length}` : 'Course libre'; $('title').hidden = false; showCount(); cut = true;
 }
 function countIn() { state = 'compte'; countdown = 3.6; $('title').hidden = true; if (offertes.length) banner('Course offerte par ' + noms(offertes), avantages() === 'complet' ? `${secs(boostGeneral())} de boost pour tout le monde au départ` : 'Merci !', 7); showCount(); cut = true; }
@@ -186,16 +215,17 @@ function finish(order) {
   state = 'fin'; follow = null; $('gifts').textContent = ''; const first = order[0]; bilan.ajouter(race, C.def.nom); showBilan();
   if (first && !first.bot && order.length > 1) { wins[first.login] = { name: first.name, n: (wins[first.login]?.n || 0) + 1 }; store.set('victoires', wins); }
   if (points && first) { for (const r of order) { const p = gp.players[r.login] ||= { pts: 0, best: 0 }; r.won = pointsDe(r.place); p.name = r.name; p.color = r.color; p.pts += r.won; p.best = Math.max(p.best, r.won); } gp.winners[gp.index] = first.name; saveGrandPrix(); }
-  son('podium'); podium(order); const time = r => r.finish ? r.finish.toFixed(1).replace('.', ',') + ' s' : 'en route';
+  son('podium'); podium(order); const time = r => r.finish ? chrono(r.finish) : 'en route';
   $('resultTitle').textContent = enOr ? 'Arrivée en or' : 'Arrivée'; $('resultTitle').toggleAttribute('data-or', enOr); $('resultList').replaceChildren(...order.slice(0, points ? 8 : 12).map(r => row(r.place, r.name, points ? '+' + r.won : time(r), r.color)));
   const top = points ? standing() : []; $('resultGeneral').hidden = !top.length; $('resultGeneralList').replaceChildren(...top.slice(0, 5).map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color)));
-  $('results').hidden = false; $('rank').hidden = $('progress').hidden = $('banner').hidden = $('vote').hidden = $('ordres').hidden = $('regie').hidden = true; showJauge(); showCount(); cut = true;
+  $('resultRecord').hidden = !first?.finish; if (first?.finish) { const rec = records.meilleur(C.def.id); $('resultRecord').toggleAttribute('data-or', !!nouveau); $('resultRecord').textContent = nouveau ? `Nouveau record : ${chrono(nouveau.t)}` : rec ? `${chrono(first.finish)} (record : ${chrono(rec.t)})` : `En ${chrono(first.finish)}`; } showTableau();
+  $('results').hidden = false; $('chrono').hidden = $('rank').hidden = $('progress').hidden = $('banner').hidden = $('vote').hidden = $('ordres').hidden = $('regie').hidden = true; showJauge(); showCount(); cut = true;
 }
 // Sur le podium sans avoir couru la dernière course : on fait venir son personnage.
 function guest(p) { const r = spawn({ login: p.login, name: p.name, color: p.color }); Object.assign(r, { place: MAX + 1, mode: 'done', spot: { s: C.PODIUM, x: 0 } }); return r; }
 function crownChampion() { // dernier podium, avec le total des points
   const top = standing(); state = 'sacre'; son('podium'); podium(top.slice(0, 3).map(p => race.runners.find(r => r.login === p.login) || guest(p)));
-  $('resultTitle').textContent = 'Classement final'; $('resultTitle').removeAttribute('data-or'); $('resultList').replaceChildren(...top.slice(0, 12).map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color))); $('resultGeneral').hidden = true; banner(top[0].name + ' remporte le Grand Prix !', top[0].pts + ' points', 60); showCount(); cut = true;
+  $('resultTitle').textContent = 'Classement final'; $('resultTitle').removeAttribute('data-or'); $('resultList').replaceChildren(...top.slice(0, 12).map((p, i) => row(i + 1, p.name, p.pts + ' pts', p.color))); $('resultGeneral').hidden = $('resultRecord').hidden = $('mur').hidden = true; banner(top[0].name + ' remporte le Grand Prix !', top[0].pts + ' points', 60); showCount(); cut = true;
 }
 
 /* ---------- Bits et subs : les avantages, la course offerte, la course en or ---------- */
@@ -225,14 +255,29 @@ function remplir(m, n) {
   if (avantages() !== 'complet') return; const pleins = soutien.remplir(m.login, n); showJauge(); if (!pleins) return;
   son('or'); banner('Jauge pleine !', points ? state === 'salle' ? 'Cette course vaut double pour tout le monde' : 'La prochaine course vaut double pour tout le monde' : 'Points doublés à la première course du prochain Grand Prix', 6);
 }
+// Le vestiaire : 200 bits donnent un chapeau, 750 un pelage. On écrit lequel dans son message, sinon le hasard choisit.
+function habits(m) {
+  const l = soutien.look(m.login), gains = [], prendre = (k, liste, prix, palier) => {
+    if (m.bits < prix) return; const voulu = trouver(liste, m.text || ''), nom = voulu || (l[k] && m.bits >= palier ? l[k] : auHasard(liste, l[k])); soutien.porter(m.login, k, nom); if (nom !== l[k]) gains.push(NOMS_VESTIAIRE[nom]);
+  };
+  prendre('chapeau', CHAPEAUX, PRIX_CHAPEAU, 300); prendre('pelage', PELAGES, PRIX_PELAGE, 1000); const trace = trouver(TRACES, m.text || ''); if (trace && m.bits >= 100) soutien.porter(m.login, 'trace', trace); return gains;
+}
+function pouf(r) { if (!r?.char.group.visible) return; for (let i = 0; i < 16; i++) { place(v, r.s + rnd(-1.6, 1.6), r.x + rnd(-1.6, 1.6), r.y + rnd(.5, 5)); puff(v, i % 3 ? '#ffffff' : r.color, 5, rnd(.35, .7), rnd(.4, .7), -3); } } // un petit nuage quand le look change
+// !chapeau pirate, !pelage tigre, !trace coeurs : en changer autant qu'on veut, tant qu'on l'a gagné pendant ce live. « !chapeau non » l'enlève.
+const RAYONS = { chapeau: [CHAPEAUX, `un chapeau, c’est à partir de ${PRIX_CHAPEAU} bits`], pelage: [PELAGES, `un pelage, c’est à partir de ${PRIX_PELAGE} bits`], trace: [TRACES, 'les paillettes, c’est à partir de 100 bits'] }; let dernierRappel = -99;
+function changerHabit(m, k, texte) {
+  if (avantages() === 'rien') return; const [liste, rappel] = RAYONS[k], r = coureur(m.login), l = soutien.look(m.login), nom = /^\s*(non|aucune?|rien|off|sans|enleve)/i.test(plain(texte)) && k !== 'trace' ? '' : trouver(liste, texte);
+  if (k === 'trace' ? !(r?.brille || soutien.avoir(m.login).paillettes > 0 || l.dore) : !soutien.possede(m.login, k)) { const t = performance.now() / 1000; if (t - dernierRappel > 12) { dernierRappel = t; note(personne(m), ' : ' + rappel); } return; }
+  if (nom === undefined || nom === l[k]) return; if (k === 'trace') soutien.porter(m.login, k, nom); else soutien.changer(m.login, k, nom); if (r) { habiller(r); if (k !== 'trace') pouf(r); }
+}
 function onBits(m) {
   if (avantages() === 'rien') return; m = nommer(m); soutien.marquer(m.login, m.essai); const b = m.bits, complet = avantages() === 'complet', qui = personne(m), dore = b >= 500; son('merci');
   if (b < 100) note('Merci ', qui, ` pour ${b > 1 ? `les ${b} bits` : 'le bit'} !`);
   else {
-    if (dore) soutien.porter(m.login, 'dore'); const boost = complet ? boostBits(b) : 0, geant = complet ? Math.floor(b / 1000) : 0, part = donner(m.login, { boost, geant, paillettes: 1 });
+    if (dore) soutien.porter(m.login, 'dore'); const gains = habits(m); if (gains.length) pouf(coureur(m.login)); const boost = complet ? boostBits(b) : 0, geant = complet ? Math.floor(b / 1000) : 0, part = donner(m.login, { boost, geant, paillettes: 1 });
     if (complet && b >= 300 && b < 500) { note(qui, soutien.choix ? ' choisira l’événement d’après' : ' choisit le prochain événement'); soutien.choisir(m.login, m.name); }
     else note(qui, ` : ${b} bits, `, geant ? 'chat géant' + quand(m, part) : boost ? `${secs(boost)} de boost` + quand(m, part) : dore ? 'pseudo en or' : 'des paillettes', ' !');
-    if (part && !geant) aLImage(m, boost);
+    if (gains.length) note(qui, ' s’habille : ' + gains.join(' et ')); if (part && !geant || gains.length && !geant) aLImage(m, part && boost, gains.length);
   }
   remplir(m, b);
 }
@@ -244,11 +289,12 @@ function onSub(m) {
   } else { soutien.porter(m.login, 'cape'); const part = donner(m.login, { boost: complet ? BOOST_SUB : 0 }); note(qui, ' s’abonne : une cape' + (complet ? ` et ${secs(BOOST_SUB)} de boost` + quand(m, part) : ''), ' !'); if (part) aLImage(m, complet); }
   remplir(m, JAUGE_SUB * (m.gifts || 1));
 }
-const aLImage = (m, boost) => { const r = coureur(m.login); if (enCourse(r)) regie.vedette(r, [{ name: r.name, color: r.color }, boost ? ' met le turbo !' : ' brille de mille feux !']); }; // merci : son chat passe à l'écran
+const aLImage = (m, boost, habit) => { const r = coureur(m.login); if (enCourse(r)) regie.vedette(r, [{ name: r.name, color: r.color }, boost ? ' met le turbo !' : habit ? ' change de look en pleine course !' : ' brille de mille feux !']); }; // merci : son chat passe à l'écran
 // La jauge et ce que donne chaque palier, entre deux courses.
+const CHOIX_CHAPEAUX = [['Chapeaux', 'cowboy, pirate, sorcier, viking'], ['Chapeaux', 'chef, casquette, hélice, fleurs']], CHOIX_PELAGES = ['Pelages', 'tigre, léopard, galaxie, arc-en-ciel, or'];
 const OFFRES = {
-  complet: [['100 bits', '3 s de boost et des paillettes'], ['300 bits', 'tu choisis le prochain événement'], ['500 bits', '4 s de boost et ton pseudo en or'], ['1000 bits', 'ton chat devient géant'], ['Un sub', '4 s de boost et une cape'], ['Subs offerts', 'un boost pour tout le monde'], ['Jauge pleine', 'points doublés pour tout le monde']],
-  visuel: [['100 bits', 'des paillettes toute la course'], ['500 bits', 'ton pseudo en or'], ['Un sub', 'une cape pour ton chat'], ['Subs offerts', 'la course porte ton nom']], rien: [],
+  complet: [['100 bits', '3 s de boost et des paillettes'], ['200 bits', 'un chapeau, écris lequel'], ...CHOIX_CHAPEAUX, ['300 bits', 'tu choisis le prochain événement'], ['500 bits', '4 s de boost et ton pseudo en or'], ['750 bits', 'un pelage, écris lequel'], CHOIX_PELAGES, ['1000 bits', 'ton chat devient géant'], ['Un sub', '4 s de boost et une cape'], ['Subs offerts', 'un boost pour tout le monde'], ['Jauge pleine', 'points doublés pour tout le monde']],
+  visuel: [['100 bits', 'des paillettes toute la course'], ['200 bits', 'un chapeau, écris lequel'], ...CHOIX_CHAPEAUX, ['500 bits', 'ton pseudo en or'], ['750 bits', 'un pelage, écris lequel'], CHOIX_PELAGES, ['Un sub', 'une cape pour ton chat'], ['Subs offerts', 'la course porte ton nom']], rien: [],
 };
 let offreVue = 0, offreTemps = 0;
 function showJauge() {
@@ -278,7 +324,7 @@ const ORDRES = {
 Object.assign(ORDRES, { attrape: ORDRES.grab, shield: ORDRES.bouclier, go: ORDRES.allez });
 function onMessage(m) {
   const text = m.text.trim(), [cmd, word] = text.split(/\s+/), ordre = /^[!.]/.test(cmd) ? plain(cmd.slice(1)) : ''; // « !play », « .play », « !play 5 », « !play rouge »
-  if (ordre === 'play') join(m, word); else if (ordre === 'quitter') leave(m.login);
+  if (ordre === 'play') join(m, word); else if (ordre === 'quitter') leave(m.login); else if (Object.hasOwn(RAYONS, ordre)) changerHabit(m, ordre, text.slice(cmd.length)); else if (/^records?$/.test(ordre)) montrerRecords(12, true);
   else if (state === 'course') { const n = text.match(/^[!.]?([123])[!.]*$/); if (n) race.voter(m.login, n[1] - 1); else if (race.interactif && Object.hasOwn(ORDRES, ordre)) ORDRES[ordre](m, word); }
   if (m.bits) onBits(m);
 }
@@ -330,7 +376,8 @@ function dessinerProfil(order) {
     const x = X(C.LENGTH), y = Y(h[0][N]); p.fillStyle = '#17131a'; p.fillRect(x - 1.5, y - 34, 3, 36); for (let i = 0; i < 12; i++) { p.fillStyle = (i + Math.floor(i / 4)) % 2 ? '#17131a' : '#fff'; p.fillRect(x + 1 + i % 4 * 4.6, y - 34 + Math.floor(i / 4) * 4.6, 4.6, 4.6); }
     profil = { im, Y };
   }
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(profil.im, 0, 0);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(profil.im, 0, 0); g.font = `800 14px ${FONT}`;
+  const f = race.running ? records.fantome(C.def.id, race.time) : null; if (f !== null) { const s = f * C.LENGTH, x = X(s), y = profil.Y(hauteur(s, .1)); g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#17131a'; g.fillRect(x - 2.5, y - 35, 5, 36); g.fillStyle = '#ffd21f'; g.fillRect(x - 1, y - 34, 2, 34); const w = g.measureText('Record').width + 12, a = Math.min(x - 1, W - w - 2); g.fillStyle = '#17131a'; g.fillRect(a - 1.5, y - 38, w + 3, 20); g.fillStyle = '#ffd21f'; g.fillRect(a, y - 36.5, w, 17); g.fillStyle = '#17131a'; g.fillText('Record', a + 6, y - 23); }
   for (let i = order.length - 1; i >= 0; i--) { const r = order[i], k = i ? r === follow ? 1.15 : .74 : 1.3, s = Math.min(C.LENGTH, Math.max(0, r.s)); g.setTransform(d * k, 0, 0, d * k, X(s) * d, (profil.Y(hauteur(s, r.x || .1)) - 8 * k) * d); g.fillStyle = r.color; g.fill(TETE); g.lineWidth = 2.4 / Math.sqrt(k); g.strokeStyle = '#17131a'; g.stroke(TETE); }
 }
 
@@ -396,7 +443,7 @@ const lavaMat = bombe(); const ballGeo = new THREE.SphereGeometry(1, 28, 18).rot
 const bulles = [], bulleGeo = new THREE.SphereGeometry(1, 28, 18), bulleMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec3 n, e; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); e = normalize(-p.xyz); gl_Position = projectionMatrix * p; }', fragmentShader: 'varying vec3 n, e; void main(){ float f = 1. - max(dot(normalize(n), normalize(e)), 0.), r = smoothstep(.45, 1., f), h = smoothstep(.93, .97, dot(normalize(n), normalize(vec3(-.45, .6, .65)))); gl_FragColor = vec4(mix(vec3(.25, .75, 1.), vec3(1.), max(r * r, h)), .1 + .75 * r + .8 * h); }' });
 // Les pseudos ne se recouvrent pas : les plus proches d'abord, les autres montent un peu ou s'effacent.
 let caches = [], cacheTime = 0;
-function zones() { const g = $('game').getBoundingClientRect(); caches = ['rank', 'vote', 'progress', 'ordres', 'banner', 'gifts', 'regie', 'room', 'program', 'results'].filter(k => !$(k).hidden).map(k => $(k).getBoundingClientRect()).filter(b => b.width).map(b => ({ x: ((b.left + b.right) / 2 - g.left) / g.width * 2 - 1, y: 1 - ((b.top + b.bottom) / 2 - g.top) / g.height * 2, hw: b.width / g.width, hh: b.height / g.height })); }
+function zones() { const g = $('game').getBoundingClientRect(); caches = ['rank', 'vote', 'progress', 'ordres', 'chrono', 'banner', 'gifts', 'regie', 'room', 'program', 'results'].filter(k => !$(k).hidden).map(k => $(k).getBoundingClientRect()).filter(b => b.width).map(b => ({ x: ((b.left + b.right) / 2 - g.left) / g.width * 2 - 1, y: 1 - ((b.top + b.bottom) / 2 - g.top) / g.height * 2, hw: b.width / g.width, hh: b.height / g.height })); }
 function declutter(lead) {
   const up = 1 / Math.tan(camera.fov * Math.PI / 360), used = [...caches], tries = state === 'salle' ? 7 : 3;
   for (const r of race.runners) r.pret.visible = false; const tags = race.runners.filter(r => r.tag.visible).map(r => ({ r, d: r.tag.position.distanceTo(camera.position) - (r === lead || r === follow ? 999 : 0) })).sort((a, b) => a.d - b.d);
@@ -421,10 +468,12 @@ function draw(dt) {
     r.anim.update(r.mode === 'down' ? dt * 1.3 : dt, Math.max(.25, Math.hypot(r.vs, r.vx) / RUN_SPEED / .8 * .72 / r.scale));
     if (seen && r.turbo && Math.random() < dt * Math.min(48, 420 / turbos)) { place(v, r.s - 1.5, r.x + rnd(-.8, .8), r.y + rnd(.6, 3.4)); puff(v, Math.random() < .5 ? GOLD : r.color, 2, .55, .55); }
     if (seen && r.cape && ((r.capeDt = (r.capeDt || 0) + dt) > .045 || g.position.distanceToSquared(camera.position) < 1600)) { const dt = r.capeDt; r.capeDt = 0; r.cape.bouger(dt, r.mode === 'wait' || r.podium ? 0 : Math.hypot(r.vs, r.vx), ['void', 'air', 'fly'].includes(r.mode) && r.vy < -6 ? 1 : 0); } // de loin, la cape bouge moins souvent : ça ne se voit pas
-    if (seen && r.brille && !r.podium && Math.random() < dt * 34) { place(v, r.s - 1.2 * r.scale, r.x + rnd(-1.5, 1.5) * r.scale, r.y + rnd(.5, 4.6) * r.scale); paillettes.semer(v, PAILLETTES[Math.floor(Math.random() * PAILLETTES.length)], { taille: rnd(.24, .46), vie: rnd(.7, 1.3) }); }
-    const d = g.position.distanceTo(camera.position) * Math.tan(camera.fov * Math.PI / 360) / .4557, h = Math.min(2.6, Math.max(Math.min(1, d * .046), d * .034)) * (d > 75 ? .75 : 1); r.tag.visible = seen && d < 140; r.tag.scale.set(h * r.tag.userData.ratio, h, 1); r.tag.position.copy(g.position).y += (r.mode === 'down' ? 4 : 5.1) * r.scale + h * .5; r.tag.renderOrder = 1000 - d;
+    if (seen && (r.cape || r.chapeau)) { const pres = g.position.distanceToSquared(camera.position) < 2500 * r.scale; r.cape?.detail(pres); r.chapeau?.detail(pres); }
+    if (seen && r.chapeau) r.chapeau.bouger(dt, r.mode === 'wait' || r.podium ? 0 : Math.hypot(r.vs, r.vx));
+    if (seen && r.brille && !r.podium && Math.random() < dt * 34) { place(v, r.s - 1.2 * r.scale, r.x + rnd(-1.5, 1.5) * r.scale, r.y + rnd(.5, 4.6) * r.scale); const l = TEINTES[r.trace]; traces[r.trace].semer(v, l[Math.floor(Math.random() * l.length)], { taille: rnd(.24, .46) * (r.trace === 'etoiles' ? 1 : 1.15), vie: rnd(.7, 1.3) }); }
+    const d = g.position.distanceTo(camera.position) * Math.tan(camera.fov * Math.PI / 360) / .4557, h = Math.min(2.6, Math.max(Math.min(1, d * .046), d * .034)) * (d > 75 ? .75 : 1); r.tag.visible = seen && d < 140; r.tag.scale.set(h * r.tag.userData.ratio, h, 1); r.tag.position.copy(g.position).y += (r.mode === 'down' ? 4 : 5.1 + (r.chapeau?.haut || 0) * .8) * r.scale + h * .5; r.tag.renderOrder = 1000 - d;
   }
-  declutter(lead); if (enOr && state !== 'fin' && Math.random() < dt * 40) { place(v, focus + rnd(-14, 34), rnd(-17, 17), rnd(7, 16)); paillettes.semer(v, ORS[Math.floor(Math.random() * 3)], { v: .8, taille: rnd(.35, .75), vie: rnd(2, 3.2), monte: -1.2 }); } paillettes.suivre(dt, camera); // il pleut de l'or
+  declutter(lead); if (enOr && state !== 'fin' && Math.random() < dt * 40) { place(v, focus + rnd(-14, 34), rnd(-17, 17), rnd(7, 16)); paillettes.semer(v, ORS[Math.floor(Math.random() * 3)], { v: .8, taille: rnd(.35, .75), vie: rnd(2, 3.2), monte: -1.2 }); } for (const k in traces) traces[k].suivre(dt, camera); // il pleut de l'or
   crown.visible = !!lead && state !== 'salle' && state !== 'compte' && lead.char.group.visible && lead.mode !== 'void'; if (crown.visible) { const k = Math.min(1, lead.tag.scale.y); crown.scale.setScalar(k); crown.position.copy(lead.tag.position).y += lead.tag.scale.y * .5 + .5 * k + Math.sin(performance.now() / 250) * .15; crown.rotation.y += dt * 2; }
   // Boucliers
   let nb = 0; for (const r of race.runners) if (r.bouclier > 0 && !r.place && r.char.group.visible) { let b = bulles[nb]; if (!b) scene.add(b = bulles[nb] = new THREE.Mesh(bulleGeo, bulleMat)); nb++; b.visible = true; b.position.copy(r.char.group.position).y += 2.1 * r.scale; const k = 3 * r.scale * Math.min(1, r.bouclier * 4); b.scale.setScalar(k * (1 + Math.sin(performance.now() / 160 + nb) * .025)); } for (let i = nb; i < bulles.length; i++) bulles[i].visible = false;
@@ -448,12 +497,12 @@ function tick(dt) { // une avancée du jeu, sans dessin
   if (state === 'survol' && (flight += dt) > FLIGHT) countIn();
   if (state === 'compte') {
     countdown -= dt; const n = Math.ceil(countdown - .6); $('big').hidden = false; const said = n > 0 ? String(n) : 'GO !'; if ($('big').textContent !== said) { $('big').textContent = said; son(n > 0 ? 'bip' : 'go'); }
-    if (countdown <= .6) { state = 'course'; race.start(); distribuer(); $('rankTitle').textContent = enOr ? 'Points doublés' : 'En tête'; $('rankTitle').toggleAttribute('data-or', enOr); store.set('joues', [...store.get('joues', []).filter(id => id !== C.def.id), C.def.id]); $('rank').hidden = $('progress').hidden = false; $('ordres').hidden = !race.interactif; for (const b of bandes.values()) b.remove(); bandes.clear(); regie.demarrer(race, !!decor.theme.piste.habit); cut = true; showCount(); setTimeout(() => { $('big').hidden = true; $('big').textContent = ''; }, 700); }
+    if (countdown <= .6) { state = 'course'; race.start(); distribuer(); nouveau = null; fini = alerte = false; for (const r of race.runners) r.passages = []; $('chrono').hidden = false; $('chronoEcart').hidden = true; { const rec = records.meilleur(C.def.id); $('chronoRecord').textContent = rec ? `Record : ${chrono(rec.t)}` : 'Pas encore de record'; } $('rankTitle').textContent = enOr ? 'Points doublés' : 'En tête'; $('rankTitle').toggleAttribute('data-or', enOr); store.set('joues', [...store.get('joues', []).filter(id => id !== C.def.id), C.def.id]); $('rank').hidden = $('progress').hidden = false; $('ordres').hidden = !race.interactif; for (const b of bandes.values()) b.remove(); bandes.clear(); regie.demarrer(race, !!decor.theme.piste.habit); cut = true; showCount(); setTimeout(() => { $('big').hidden = true; $('big').textContent = ''; }, 700); }
   }
   if (state === 'course') fauxChat(dt); tournerOffres(dt); if (voteTime > 0 && (voteTime -= dt) <= 0) $('vote').hidden = true; if ((cacheTime -= dt) <= 0) { cacheTime = .3; zones(); }
   for (let left = Math.min(dt, .1); left > 0; left -= 1 / 60) race.update(Math.min(left, 1 / 60));
   if (bannerTime > 0 && (bannerTime -= dt) <= 0) $('banner').hidden = true; if (motTime > 0 && (motTime -= dt) <= 0) $('regie').hidden = true;
-  if (state === 'course' && (rankTime -= dt) <= 0) { rankTime = .2; showRank(); }
+  if (state === 'course') { chronometrer(); if ((rankTime -= dt) <= 0) { rankTime = .2; showRank(); } } if (murTime > 0 && (murTime -= dt) <= 0) $('mur').hidden = true;
   if ((state === 'fin' || state === 'sacre') && (party -= dt) <= 0) { party = .8; confetti(C.PODIUM, rnd(-14, 14), 14, 22); }
   return dt;
 }
@@ -489,7 +538,10 @@ function showBilan() {
   const ligne = (tag, l) => { const tr = creer('tr'); tr.append(...l.map(x => creer(tag, x))); return tr; }, l = Object.entries(b.pieges).filter(([k, p]) => CIBLES[k] && p.n).sort((x, y) => y[1].f / y[1].n - x[1].f / x[1].n);
   $('bilanTable').replaceChildren(...(l.length ? [ligne('th', ['Piège', 'Passages', 'Chutes', 'Visé', 'Réglage']), ...l.map(([k, p]) => { const q = b.reglage[k] || 0; return ligne('td', [NOMS_PIEGES[k] || k, p.n, Math.round((p.taux ?? p.f / p.n) * 100) + ' %', Math.round(CIBLES[k] * 100) + ' %', Math.abs(q) < .01 ? 'normal' : q > 0 ? 'plus facile' : 'plus dur']); })] : []));
 }
-$('equilibrage').checked = bilan.auto; $('equilibrage').onchange = () => bilan.setAuto($('equilibrage').checked); $('bilanVider').onclick = () => { bilan.vider(); showBilan(); }; showBilan();
+$('recordsMontrer').onclick = () => { if ($('mur').hidden) montrerRecords(1e9); else $('mur').hidden = true; $('recordsMontrer').blur(); };
+$('recordsGarder').onclick = () => { const a = creer('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ kermesse: 'records', records: records.exporter() }, null, 1)], { type: 'application/json' })); a.download = 'records-course-du-chat.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+$('recordsReprendre').onclick = () => $('recordsFichier').click(); $('recordsFichier').onchange = async () => { const f = $('recordsFichier').files[0]; $('recordsFichier').value = ''; if (!f) return; let n = 0; try { n = records.reprendre(JSON.parse(await f.text()).records); } catch { /* ce n'est pas une sauvegarde */ } $('recordsEtat').textContent = n ? 'Sauvegarde reprise : le meilleur temps est gardé sur chaque piste.' : 'Ce fichier ne contient pas de records.'; showTableau(); showProgram(); };
+$('records').ontoggle = showTableau; $('equilibrage').checked = bilan.auto; $('equilibrage').onchange = () => bilan.setAuto($('equilibrage').checked); $('bilanVider').onclick = () => { bilan.vider(); showBilan(); }; showBilan();
 
 /* ---------- Boutons ---------- */
 $('go').onclick = () => ({ salle: launch, survol: countIn, course: () => race.closing === null && !race.finished ? room() : race.close(), fin: () => change(next), sacre: () => change(next) })[state]?.();
@@ -512,4 +564,4 @@ $('connect').onsubmit = e => { e.preventDefault(); const name = $('channel').val
 $('channel').value = store.get('channel', ''); if ($('channel').value) $('connect').requestSubmit();
 setLight(light, false); if (gp) saveGrandPrix(); else newGrandPrix('moyen'); document.fonts.load(`800 20px ${FONT}`).finally(() => change(room));
 renderer.domElement.addEventListener('webglcontextrestored', () => note('La carte graphique a eu un raté, le jeu a repris'));
-window.course = { scene, place, sons: { NOMS, mesurer }, info: () => ({ ...renderer.info.render, ...renderer.info.memory }), race, soutien, paillettes, entrants, waiting, onMessage, onSub, chat, tick, render, viser: moveCamera, regie, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id, graine = 0) { newGrandPrix('libre', id); forcee = graine; room(); }, regle, bilan, COLORS };
+window.course = { scene, place, sons: { NOMS, mesurer }, info: () => ({ ...renderer.info.render, ...renderer.info.memory, programmes: renderer.info.programs?.length }), race, soutien, records, paillettes, traces, entrants, waiting, onMessage, onSub, chat, tick, render, viser: moveCamera, regie, shot, get state() { return state; }, get C() { return C; }, get gp() { return gp; }, camera, load(id, graine = 0) { newGrandPrix('libre', id); forcee = graine; room(); }, regle, bilan, COLORS };

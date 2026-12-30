@@ -2,6 +2,7 @@
 // Unités : 1 = 100 pixels de la planche. Pieds au sol (y = 0), visage vers +z.
 import * as THREE from 'three';
 import { mat } from './style.js';
+import { pelage } from './vestiaire.js';
 
 /* ---------- Formes de base (distances signées) ---------- */
 const { min, max, abs, sqrt, hypot, exp } = Math;
@@ -219,10 +220,10 @@ export function createCharacter(color = '#8f3fc2') {
   const skin = mesh(s.skin, skinColor(color)), face = mesh(s.face, s.faces.neutre);
   mesh(s.belly, s.cream);
   face.castShadow = false;
-  let current = 'neutre';
+  let current = 'neutre', poil = ''; const peau = () => { skin.material = poil ? pelage(poil, color) : skinColor(color); };
   return {
     group, bones, dispose() { skeleton.dispose(); },
-    setColor(c) { skin.material = skinColor(c); },
+    setColor(c) { color = c; peau(); }, setPelage(nom) { if (nom !== poil) { poil = nom; peau(); } },
     setLight(on) { skin.geometry = on ? s.skinLight ??= skinGeometry(.2) : s.skin; }, // version allégée
     setFace(name) { if (name !== current) { current = name; face.material = s.faces[name]; } },
     triangles: (s.skin.index.count + s.face.index.count + s.belly.index.count) / 3,

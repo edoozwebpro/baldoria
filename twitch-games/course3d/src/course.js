@@ -7,12 +7,13 @@ import { buildWorld } from './mondes.js';
 import { mat, canvas, createInk, FONT } from './style.js';
 import { Race, SPECIAL, TITRES, RECHARGE, RETARD, LIGNE_DROITE, rnd } from './simulation.js';
 import { creerSoutien, boostBits, boostOffert, BOOST_SUB, JAUGE_SUB, BUTS, PRIX_CHAPEAU, PRIX_PELAGE } from './soutien.js';
+import { vitrine, lignes } from './boutique.js';
 import { mettreCape, creerPaillettes, FORMES, TEINTES, ORS } from './parures.js';
 import { CHAPEAUX, PELAGES, TRACES, NOMS_VESTIAIRE, trouver, auHasard, mettreChapeau } from './vestiaire.js';
 import { creerRecords, chrono, PASSAGES } from './records.js';
 import { creerBilan, NOMS_PIEGES, CIBLES } from './bilan.js';
 import { createSurprises, bombe } from './surprises.js';
-import { creerRealisateur } from './realisateur.js';
+import { creerRealisateur, RECULS } from './realisateur.js';
 import { son, allumer, regler, mesurer, NOMS, musique, reglerMusique } from './sons.js';
 import { creerTheatre } from './theatre.js';
 import { creerLogo } from './logo.js';
@@ -165,7 +166,7 @@ const pointsDe = place => pointsFor(place) * (enOr ? 2 : 1); // course en or : p
 const row = (n, name, right, color) => { const li = teinter(document.createElement('li'), color); li.append(creer('b', n), creer('span', name), creer('small', right)); return li; };
 
 /* ---------- Les records de tous les temps ---------- */
-let nouveau = null, fini = false, alerte = false, murTime = 0, dernierMur = -99; // « nouveau » : le record battu pendant cette course
+let nouveau = null, fini = false, alerte = false, murTime = 0; const dernierMur = {}; // « nouveau » : le record battu pendant cette course
 function battre(r) { // seuls les vrais joueurs comptent, et il faut être au moins deux
   if (r.bot || race.runners.length < 2) return null; const rec = records.essayer(C.def.id, r); if (rec) nouveau = { t: r.finish, avant: rec.avant }; return rec;
 }
@@ -178,10 +179,12 @@ function chronometrer() {
   if (!alerte && n >= 19 && e < 0 && !tete.bot && bannerTime <= 0) { alerte = true; banner('Record en vue !', `${tete.name} a ${texte}`, 4); }
 }
 // Le tableau des onze pistes : « !records » l'affiche quelques secondes, ou le bouton du streamer.
-function montrerRecords(duree, duChat) {
-  const t = performance.now() / 1000; if (!['salle', 'fin', 'sacre'].includes(state) || duChat && (t - dernierMur < 45 || !$('mur').hidden)) return; dernierMur = t; murTime = duree;
-  $('murListe').replaceChildren(...CIRCUITS.map(c => { const rec = records.meilleur(c.id), li = creer('li'), n = teinter(creer('b', c.nom), c.couleur), q = creer('span', rec ? rec.name : 'à prendre'); if (rec) teinter(q, rec.color); else q.className = 'libre'; li.append(n, q, creer('small', rec ? chrono(rec.t) : '')); return li; })); $('mur').hidden = false;
+function montrerMur(genre, titre, duree, duChat, rangs) {
+  const t = performance.now() / 1000; if (!['salle', 'fin', 'sacre'].includes(state) || duChat && (t - (dernierMur[genre] ?? -99) < 45 || !$('mur').hidden)) return; dernierMur[genre] = t; murTime = duree; $('mur').dataset.genre = genre; $('murTitre').textContent = titre; $('murListe').replaceChildren(...rangs()); $('mur').hidden = false;
 }
+// « !boutique » : les prix, à côté de la salle d'attente. La grande page, elle, s'ouvre avec le bouton du streamer.
+const montrerPrix = () => avantages() !== 'rien' && montrerMur('prix', 'La boutique', 18, true, () => [...vitrine(avantages(), COLORS, soutien).map(o => { const li = creer('li'); li.append(teinter(creer('b', o.prix), OR), creer('span', o.titre)); return li; }), creer('li', 'Écris par exemple : Cheer200 pirate', 'exemple')]);
+const montrerRecords = (duree, duChat) => montrerMur('records', 'Les records', duree, duChat, () => [...CIRCUITS.map(c => { const rec = records.meilleur(c.id), li = creer('li'), n = teinter(creer('b', c.nom), c.couleur), q = creer('span', rec ? rec.name : 'à prendre'); if (rec) teinter(q, rec.color); else q.className = 'libre'; li.append(n, q, creer('small', rec ? chrono(rec.t) : '')); return li; })]);
 
 let loaded = '', busy = false, forcee = 0, theatrePret = false, enPause = false;
 // Changer de monde prend un instant : on affiche l'écran de chargement, on prépare tout, puis on montre.
@@ -287,6 +290,7 @@ function changerHabit(m, k, texte) {
   if (k === 'trace' ? !(r?.brille || soutien.avoir(m.login).paillettes > 0 || l.dore) : !soutien.possede(m.login, k)) { const t = performance.now() / 1000; if (t - dernierRappel > 12) { dernierRappel = t; note(personne(m), ' : ' + rappel); } return; }
   if (nom === undefined || nom === l[k]) return; if (k === 'trace') soutien.porter(m.login, k, nom); else soutien.changer(m.login, k, nom); if (r) { habiller(r); if (k !== 'trace') pouf(r); }
 }
+const servir = (m, achat, bits, geant) => { const l = soutien.look(m.login), color = personne(m).color; menu.servir({ name: m.name, offre: !!m.gifts, tenue: { color, chapeau: l.chapeau, pelage: l.pelage, cape: l.cape, dore: l.dore, trace: bits ? l.trace : '', geant } }, achat, bits); }; // la boutique est ouverte : on y voit tout de suite son chat, habillé
 function onBits(m) {
   if (avantages() === 'rien') return; m = nommer(m); soutien.marquer(m.login, m.essai); const b = m.bits, complet = avantages() === 'complet', qui = personne(m), dore = b >= 500; son('merci');
   if (b < 100) note('Merci ', qui, ` pour ${b > 1 ? `les ${b} bits` : 'le bit'} !`);
@@ -294,25 +298,20 @@ function onBits(m) {
     if (dore) soutien.porter(m.login, 'dore'); const gains = habits(m); if (gains.length) pouf(coureur(m.login)); const boost = complet ? boostBits(b) : 0, geant = complet ? Math.floor(b / 1000) : 0, part = donner(m.login, { boost, geant, paillettes: 1 });
     if (complet && b >= 300 && b < 500) { note(qui, soutien.choix ? ' choisira l’événement d’après' : ' choisit le prochain événement'); soutien.choisir(m.login, m.name); }
     else note(qui, ` : ${b} bits, `, geant ? 'chat géant' + quand(m, part) : boost ? `${secs(boost)} de boost` + quand(m, part) : dore ? 'pseudo en or' : 'des paillettes', ' !');
-    if (gains.length) note(qui, ' s’habille : ' + gains.join(' et ')); if (part && !geant || gains.length && !geant) aLImage(m, part && boost, gains.length);
+    servir(m, `${b.toLocaleString('fr-FR')} bits` + (gains.length ? ' : ' + gains.join(' et ') : ''), b, geant); if (gains.length) note(qui, ' s’habille : ' + gains.join(' et ')); if (part && !geant || gains.length && !geant) aLImage(m, part && boost, gains.length);
   }
   remplir(m, b);
 }
 function onSub(m) {
   if (avantages() === 'rien') return; m = nommer(m); soutien.marquer(m.login, m.essai); const qui = personne(m), complet = avantages() === 'complet'; son('merci');
   if (m.gifts) {
-    soutien.offrir(m.login, m.name, m.gifts); const cette = state === 'salle';
+    servir(m, `offre ${m.gifts} sub${m.gifts > 1 ? 's' : ''} : ${state === 'salle' ? 'cette course' : 'la prochaine course'} est à son nom`); soutien.offrir(m.login, m.name, m.gifts); const cette = state === 'salle';
     banner(`${m.name} offre ${m.gifts} sub${m.gifts > 1 ? 's' : ''} !`, `${cette ? 'Cette course' : 'La prochaine course'} est à son nom` + (complet ? ', avec un boost pour tout le monde' : ''), 5);
-  } else { soutien.porter(m.login, 'cape'); const part = donner(m.login, { boost: complet ? BOOST_SUB : 0 }); note(qui, ' s’abonne : une cape' + (complet ? ` et ${secs(BOOST_SUB)} de boost` + quand(m, part) : ''), ' !'); if (part) aLImage(m, complet); }
+  } else { soutien.porter(m.login, 'cape'); servir(m, 'S’abonne et gagne une cape'); const part = donner(m.login, { boost: complet ? BOOST_SUB : 0 }); note(qui, ' s’abonne : une cape' + (complet ? ` et ${secs(BOOST_SUB)} de boost` + quand(m, part) : ''), ' !'); if (part) aLImage(m, complet); }
   remplir(m, JAUGE_SUB * (m.gifts || 1));
 }
 const aLImage = (m, boost, habit) => { const r = coureur(m.login); if (enCourse(r)) regie.vedette(r, [{ name: r.name, color: r.color }, boost ? ' met le turbo !' : habit ? ' change de look en pleine course !' : ' brille de mille feux !']); }; // merci : son chat passe à l'écran
 // La jauge et ce que donne chaque palier, entre deux courses.
-const CHOIX_CHAPEAUX = [['Chapeaux', 'cowboy, pirate, sorcier, viking'], ['Chapeaux', 'chef, casquette, hélice, fleurs']], CHOIX_PELAGES = ['Pelages', 'tigre, léopard, galaxie, arc-en-ciel, or'];
-const OFFRES = {
-  complet: [['100 bits', '3 s de boost et des paillettes'], ['200 bits', 'un chapeau, écris lequel'], ...CHOIX_CHAPEAUX, ['300 bits', 'tu choisis le prochain événement'], ['500 bits', '4 s de boost et ton pseudo en or'], ['750 bits', 'un pelage, écris lequel'], CHOIX_PELAGES, ['1000 bits', 'ton chat devient géant'], ['Un sub', '4 s de boost et une cape'], ['Subs offerts', 'un boost pour tout le monde'], ['Jauge pleine', 'points doublés pour tout le monde']],
-  visuel: [['100 bits', 'des paillettes toute la course'], ['200 bits', 'un chapeau, écris lequel'], ...CHOIX_CHAPEAUX, ['500 bits', 'ton pseudo en or'], ['750 bits', 'un pelage, écris lequel'], CHOIX_PELAGES, ['Un sub', 'une cape pour ton chat'], ['Subs offerts', 'la course porte ton nom']], rien: [],
-};
 let offreVue = 0, offreTemps = 0;
 function showJauge() {
   const mode = avantages(), pret = soutien.or > 0; $('jauge').hidden = mode === 'rien' || !['salle', 'fin', 'sacre'].includes(state); $('jauge').dataset.place = state === 'salle' ? 'salle' : 'fin';
@@ -320,7 +319,7 @@ function showJauge() {
   $('jaugeNom').textContent = !pret ? 'Course en or' : prochaineEnOr() && state === 'salle' ? 'Course en or, points doublés' : points ? 'Prochaine course en or' : 'Course en or au Grand Prix'; $('jaugeCompte').textContent = pret ? '' : `${soutien.jauge} / ${soutien.but}`; tournerOffres(0);
 }
 function tournerOffres(dt) { // une seule ligne à la fois, pour rester lisible sur un téléphone
-  const l = OFFRES[avantages()]; if (!l.length || $('jauge').hidden) return; if ((offreTemps -= dt) > 0 && dt) return; if (dt) { offreTemps = 4; offreVue++; } const [prix, gain] = l[offreVue % l.length]; if ($('offre').dataset.vue === prix + gain) return; $('offre').dataset.vue = prix + gain;
+  const l = lignes(avantages()); if (!l.length || $('jauge').hidden) return; if ((offreTemps -= dt) > 0 && dt) return; if (dt) { offreTemps = 4; offreVue++; } const [prix, gain] = l[offreVue % l.length]; if ($('offre').dataset.vue === prix + gain) return; $('offre').dataset.vue = prix + gain;
   const p = creer('p', '', 'bande'); p.append(creer('b', prix), ' : ' + gain); $('offre').replaceChildren(p);
 }
 /* ---------- Le chat joue pendant la course ---------- */
@@ -341,7 +340,7 @@ const ORDRES = {
 Object.assign(ORDRES, { attrape: ORDRES.grab, shield: ORDRES.bouclier, go: ORDRES.allez });
 function onMessage(m) {
   if (enPause && state === 'course' && !m.bits && !/^[!.]play/i.test(m.text.trim())) return; const text = m.text.trim(), [cmd, word] = text.split(/\s+/), ordre = /^[!.]/.test(cmd) ? plain(cmd.slice(1)) : ''; // « !play », « .play », « !play 5 », « !play rouge »
-  if (ordre === 'play') join(m, word); else if (ordre === 'quitter') leave(m.login); else if (Object.hasOwn(RAYONS, ordre)) changerHabit(m, ordre, text.slice(cmd.length)); else if (/^records?$/.test(ordre)) montrerRecords(12, true);
+  if (ordre === 'play') join(m, word); else if (ordre === 'quitter') leave(m.login); else if (Object.hasOwn(RAYONS, ordre)) changerHabit(m, ordre, text.slice(cmd.length)); else if (/^records?$/.test(ordre)) montrerRecords(12, true); else if (/^(boutique|shop|bits|avantages?|cosmetiques?|skins?)$/.test(ordre)) montrerPrix();
   else if (state === 'course') { const n = text.match(/^[!.]?([123])[!.]*$/); if (n) race.voter(m.login, n[1] - 1); else if (race.interactif && Object.hasOwn(ORDRES, ordre)) ORDRES[ordre](m, word); }
   if (m.bits) onBits(m);
 }
@@ -401,6 +400,7 @@ function dessinerProfil(order) {
 /* ---------- Caméra : pendant la course, le réalisateur choisit les plans (realisateur.js) ---------- */
 let focus = 0, cut = true, visee = 49; const eye = new THREE.Vector3(), look = new THREE.Vector3(), eyeTo = new THREE.Vector3(), lookTo = new THREE.Vector3();
 const regie = creerRealisateur({ camera, commente: mots => { if (state === 'menu') return; if (!mots) $('regie').hidden = true; else if (!manual && $('commentaires').checked) commenter(mots); }, ralenti: t => { if (!manual) slow = Math.max(slow, t); } });
+const reculer = () => { regie.recul = RECULS[store.get('recul', 'normale')] || RECULS.normale; }; reculer(); // « Caméra automatique » dans les options : proche, normale ou large
 const shot = (name, time) => regie.forcer(name, time); // pour les essais : un plan imposé
 let motTime = 0; function commenter(mots) { const p = creer('p', '', 'bande'); p.append(...mots.map(m => m.name ? teinter(creer('i', m.name), m.color) : m)); $('regie').replaceChildren(p); $('regie').hidden = false; motTime = 3.2; }
 function moveCamera(dt) {
@@ -529,8 +529,8 @@ function setLight(on, save = true) { light = on; $('light').checked = on; if (sa
 let lit = -1;
 function render(dt) {
   const box = $('game'), W = box.clientWidth, H = box.clientHeight, size = renderer.getSize(new THREE.Vector2()); if (size.x !== W || size.y !== H) { renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); }
-  if (state === 'menu') { if (menu.fond && !['course', 'aplat'].includes(menu.fond)) { renderer.info.reset(); theatre.avancer(dt, W, H, menu.souris); ink.render(theatre.scene, theatre.camera, false, 0, echelle); } if (menu.fond === 'course') camera.setViewOffset(W, H, -W * menu.decalage, 0, W, H); } else if (camera.view?.enabled) camera.clearViewOffset();
-  if (state !== 'menu' || menu.fond === 'course') filmer(dt); if (menu.logo) logo.dessiner(dt, W, H, menu.souris); if (menu.ouvert) menu.avancer(dt, W, H);
+  if (menu.ouvert && menu.fond !== 'pause') { if (menu.fond && !['course', 'aplat'].includes(menu.fond)) { renderer.info.reset(); theatre.avancer(dt, W, H, menu.souris); ink.render(theatre.scene, theatre.camera, false, 0, echelle); } if (menu.fond === 'course') camera.setViewOffset(W, H, -W * menu.decalage, 0, W, H); } else if (camera.view?.enabled) camera.clearViewOffset();
+  if (state === 'menu' ? menu.fond === 'course' : !menu.plein) filmer(dt); if (menu.logo) logo.dessiner(dt, W, H, menu.souris); if (menu.ouvert) menu.avancer(dt, W, H);
 }
 function filmer(dt) {
   const now = performance.now() / 1000; renderer.info.reset(); moveCamera(dt); track.update(filmee() ? race.time : now, dt, camera.position, Math.min(decor.theme.brume[2], 900) * (light ? .5 : .8)); draw(dt); updateParts(dt); decor.update(now, dt, camera.position);
@@ -584,7 +584,7 @@ $('light').onchange = () => setLight($('light').checked);
 const toggle = () => { const f = document.querySelector('footer'); f.hidden = !f.hidden; $('help').hidden = f.hidden || !manual; }; $('hide').onclick = toggle;
 
 const theatre = creerTheatre(), logo = creerLogo(renderer), menu = creerMenu({ $, teinter, store, joueurs, records, soutien, circuits: CIRCUITS, palette: COLORS, theatre, logo, son, version: 'Version ' + VERSION, etat: () => state, faire: {
-  enCours, twitch: () => ({ kind: $('status').dataset.kind, text: $('status').textContent }), attendent: () => waiting.size, occupe: () => busy,
+  enCours, reculer, prets: () => state === 'salle' ? entrants.size : waiting.size, salon: () => ['salle', 'fin', 'sacre'].includes(state) && !busy, twitch: () => ({ kind: $('status').dataset.kind, text: $('status').textContent }), attendent: () => waiting.size, occupe: () => busy,
   grandPrix: format => jouer(() => { newGrandPrix(format); store.set('grandprixGarde', null); }),
   libre: id => jouer(() => { if (points && enCours()) store.set('grandprixGarde', gp); newGrandPrix('libre', id || tirage(1)[0]); }), // le Grand Prix en cours attend qu'on le reprenne
   reprendre: () => jouer(() => { if (!points) { gp = enCours(); store.set('grandprixGarde', null); } while (gp.winners[gp.index] && !last()) gp.index++; saveGrandPrix(); }),
@@ -592,7 +592,8 @@ const theatre = creerTheatre(), logo = creerLogo(renderer), menu = creerMenu({ $
   async quiz(ou) { if (busy) return; busy = true; musique(false); await rideau.fermer(); location.href = 'index.html#' + ou; }, quitter: () => window.close(),
   pleinEcran: () => window.appli ? window.appli.ecran(false) : !!document.fullscreenElement, basculerEcran() { if (window.appli) window.appli.ecran(true); else if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); },
 } }); $('ouvrirMenu').onclick = () => menu.pause(); addEventListener('pageshow', e => { if (e.persisted) { busy = false; musique(menu.ouvert); rideau.ouvrir(); } });
-addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !/^(INPUT|SELECT)$/.test(e.target.tagName)) toggle(); });
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !/^(INPUT|SELECT)$/.test(e.target.tagName)) toggle(); else if (e.key.toLowerCase() === 'b' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|SELECT)$/.test(e.target.tagName)) menu.boutique(); });
+$('boutique').onclick = () => { $('boutique').blur(); menu.boutique(); };
 $('connect').onsubmit = e => { e.preventDefault(); const name = $('channel').value.trim().toLowerCase().replace(/^.*twitch\.tv\//, '').replace(/^[@#]/, '').replace(/[/?].*$/, ''); if (!/^\w{2,25}$/.test(name)) { $('status').dataset.kind = 'bad'; $('status').textContent = 'Nom de chaîne invalide'; return; } $('channel').value = name; store.set('channel', name); decor?.setChannel(name); chat.connect(name); };
 $('channel').value = store.get('channel', ''); if ($('channel').value) $('connect').requestSubmit();
 setLight(light, false); if (gp) saveGrandPrix(); else newGrandPrix('moyen'); if (window.appli) allumer(); // dans l'application, le son n'a pas besoin d'un premier clic

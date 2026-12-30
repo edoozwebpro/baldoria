@@ -1,8 +1,7 @@
 // Les menus : écran titre, accueil, une page par onglet, options et pause. Tout se fait à la souris, au clavier ou à la manette.
 import { AFFICHES } from './affiches.js';
 import { chrono } from './records.js';
-import { CHAPEAUX, PELAGES, TRACES, NOMS_VESTIAIRE } from './vestiaire.js';
-import { PRIX_CHAPEAU, PRIX_PELAGE } from './soutien.js';
+import { vitrine } from './boutique.js';
 
 const el = (tag, cls = '', ...dedans) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...dedans.flat().filter(x => x || x === 0)); return e; };
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), nb = n => n.toLocaleString('fr-FR'), pluriel = (n, mot) => `${nb(n)} ${n > 1 ? mot.split(' ').map(m => m + 's').join(' ') : mot}`, majuscule = s => s[0].toUpperCase() + s.slice(1);
@@ -10,7 +9,8 @@ const jour = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', mont
 
 const ROUGE = '#ff3d2e', BLEU = '#1f4fe0', VIOLET = '#7a5cff', JAUNE = '#ffd21f';
 const MODES = {
-  course: { nom: 'La course', couleur: ROUGE, onglets: [['coupes', 'Grand Prix'], ['libre', 'Course libre'], ['participants', 'Participants'], ['records', 'Records'], ['vestiaire', 'Vestiaire']] },
+  course: { nom: 'La course', couleur: ROUGE, onglets: [['coupes', 'Grand Prix'], ['libre', 'Course libre'], ['participants', 'Participants'], ['records', 'Records'], ['boutique', 'Boutique']] },
+  boutique: { nom: 'La boutique', couleur: ROUGE, onglets: [] },
   quiz: { nom: 'Le quiz', couleur: BLEU, onglets: [['jouer', 'Nouvelle partie'], ['participants', 'Participants']] },
   options: { nom: 'Options', couleur: JAUNE, onglets: [['twitch', 'Twitch'], ['jeu', 'Course'], ['image', 'Image'], ['son', 'Son'], ['chiffres', 'Statistiques'], ['sauvegarde', 'Sauvegarde']] },
 };
@@ -18,7 +18,7 @@ export const COUPES = [['court', 'Coupe Croquette', '3 circuits au hasard'], ['m
 
 export function creerMenu({ $, teinter, store, joueurs, records, soutien, circuits, palette, theatre, logo, son, version, faire, etat }) {
   const menu = $('menu'), volet = el('div'), onglets = el('nav'), ecran = el('div'), noms = el('div'), question = el('div'), aide = el('p', 'bande'), touches = el('p'), attente = el('p', 'bande'), statut = el('p', 'bande'), bas = el('div', '', el('div', '', aide), el('div', '', attente, statut, touches));
-  volet.id = 'volet'; onglets.id = 'onglets'; ecran.id = 'ecran'; noms.id = 'noms'; question.id = 'question'; question.hidden = true; bas.id = 'bas'; touches.id = 'touches'; statut.id = 'statut'; onglets.setAttribute('aria-label', 'Onglets'); aide.setAttribute('aria-live', 'polite'); menu.append(volet, noms, onglets, ecran, bas, question);
+  volet.id = 'volet'; onglets.id = 'onglets'; ecran.id = 'ecran'; noms.id = 'noms'; question.id = 'question'; question.hidden = true; bas.id = 'bas'; touches.id = 'touches'; statut.id = 'statut'; attente.id = 'attente'; onglets.setAttribute('aria-label', 'Onglets'); aide.setAttribute('aria-live', 'polite'); menu.append(volet, noms, onglets, ecran, bas, question);
   let page = '', mode = '', fond = '', vise = '', minuteur = 0, pile = [], bruyant = false, manette = false, souris = { x: 0, y: 0 }, surnoms = [], decalage = 0, echappe = null; const memoire = {}, vite = () => window.frozen || matchMedia('(prefers-reduced-motion:reduce)').matches;
   const rendre = n => { if (n) $('reglages').append(n); }, adoptes = [], adopter = id => { adoptes.push($(id)); return $(id); };
 
@@ -60,8 +60,8 @@ export function creerMenu({ $, teinter, store, joueurs, records, soutien, circui
     titre() { planter('course', ROUGE); const b = bouton('appuie bande', 'Appuie sur une touche', { bruit: '', action: entrer }); return [b, el('p', 'version', version)]; },
     accueil() {
       const l = [['La course', ROUGE, 'course', 'Jusqu’à 100 chats sur 11 circuits. Ton chat entre avec !play', () => aller('course.coupes')], ['Le quiz', BLEU, 'quiz', 'Culture générale et logique. Ton chat répond A, B, C ou D', () => aller('quiz.jouer')],
-        ['Moi contre le chat', VIOLET, 'arene', 'Seul sur une plateforme au-dessus du vide, avec tout ton chat qui veut te faire tomber', null], ['Options', JAUNE, '', 'Twitch, image, son, statistiques et sauvegarde', () => aller('options.twitch')], ...window.appli ? [['Quitter', '#17131a', '', 'Tout est déjà enregistré', () => faire.quitter()]] : []];
-      return [el('div', 'liste', l.map(([nom, c, decor, texte, action]) => { const b = teinter(bouton('choix', [nom, !action && el('em', '', 'Bientôt')], { aide: texte, survol: () => decor && planter(decor, c), bruit: action ? 'valide' : 'refus', action: () => { if (action) action(); else b.animate([{ translate: 0 }, { translate: '-10px' }, { translate: '9px' }, { translate: '-6px' }, { translate: 0 }], 260); } }), c); b.toggleAttribute('data-bientot', !action); return b; }))];
+        ['Moi contre le chat', VIOLET, 'arene', 'Seul sur une plateforme au-dessus du vide, avec tout ton chat qui veut te faire tomber', null], ['La boutique', '#ff4fa8', 'loge', 'Chapeaux, pelages, capes : les prix, et comment les avoir', () => aller('course.boutique')], ['Options', JAUNE, '', 'Twitch, image, son, statistiques et sauvegarde', () => aller('options.twitch')], ...window.appli ? [['Quitter', '#17131a', '', 'Tout est déjà enregistré', () => faire.quitter()]] : []];
+      return [el('div', 'liste', l.map(([nom, c, decor, texte, action]) => { const b = teinter(bouton('choix', [nom, !action && el('em', '', 'Bientôt')], { aide: texte, survol: () => decor && planter(decor, c, decor === 'loge' ? () => { const d = theatre.decor('loge'); d.cadrer(); d.montrer({ color: '#ff4fa8', chapeau: 'pirate', cape: true }); } : undefined), bruit: action ? 'valide' : 'refus', action: () => { if (action) action(); else b.animate([{ translate: 0 }, { translate: '-10px' }, { translate: '9px' }, { translate: '-6px' }, { translate: 0 }], 260); } }), c); b.toggleAttribute('data-bientot', !action); return b; }))];
     },
     'course.coupes'() {
       const g = faire.enCours(), d = theatre.decor('coupes'); planter('coupes', '#ffab2e');
@@ -77,17 +77,7 @@ export function creerMenu({ $, teinter, store, joueurs, records, soutien, circui
       planter('aplat', '#0f9d58'); teindre('#0f9d58'); const place = (r, i) => r ? teinter(el('p', 'tenant bande', el('b', '', i + 1), el('span', '', r.name), el('small', '', chrono(r.t))), r.color) : el('p', 'tenant bande libre', el('b', '', i + 1), el('span', '', 'à prendre'));
       return [el('ol', 'records', circuits.map(c => { const t = records.trio(c.id), im = el('img'); im.src = AFFICHES[c.id]; im.alt = ''; return el('li', '', im, teinter(el('p', 'piste bande', c.nom), c.couleur), [0, 1, 2].map(i => place(t[i], i)), t.length ? bouton('petit', 'Effacer', { aide: `Record battu le ${jour(t[0].date)}`, action: async () => { if (await demander(`Effacer les records de ${c.nom} ?`, 'Les trois meilleurs temps de ce circuit seront perdus.', 'Effacer')) { records.effacer(c.id); aller(page, { meme: true }); } } }) : el('i')); }))];
     },
-    'course.vestiaire'() {
-      const d = theatre.decor('loge'); let tenue = { color: palette[3][1], chapeau: '', pelage: '', cape: false, trace: '' }; planter('loge', '#d6123f', () => d.montrer(tenue));
-      const essai = (plus, texte) => ({ aide: texte, bruit: 'boing' in son ? 'boing' : 'tic', survol: () => { tenue = { ...tenue, chapeau: '', pelage: '', cape: false, trace: '', ...plus }; if (fond === 'loge') d.montrer(tenue); } });
-      const rayon = (nom, prix, l) => el('section', '', el('h2', 'bande', nom, prix && el('small', '', prix)), el('div', 'cintres', l)), court = k => majuscule(NOMS_VESTIAIRE[k].replace(/^(chapeau|casque|toque|couronne) d.\s?|^pelage (en )?/, '').replace('casquette à hélice', 'hélice'));
-      return [el('div', 'vestiaire',
-        rayon('Chapeaux', `${PRIX_CHAPEAU} bits`, Object.keys(CHAPEAUX).map(k => bouton('cintre', court(k), essai({ chapeau: k }, `${PRIX_CHAPEAU} bits en écrivant le nom du chapeau, puis !chapeau pour en changer`)))),
-        rayon('Pelages', `${PRIX_PELAGE} bits`, Object.keys(PELAGES).map(k => bouton('cintre', court(k), essai({ pelage: k }, `${PRIX_PELAGE} bits en écrivant le nom du pelage, puis !pelage pour en changer`)))),
-        rayon('Paillettes', '100 bits', Object.keys(TRACES).map(k => bouton('cintre', { etoiles: 'Étoiles', coeurs: 'Cœurs', eclairs: 'Éclairs' }[k], essai({ trace: k }, `100 bits, puis !trace ${k} pour en changer`)))),
-        rayon('Cape', 'un sub', [bouton('cintre', 'Cape', essai({ cape: true }, 'Pour tous ceux qui s’abonnent, avec un boost à la course suivante'))]),
-        rayon('Couleurs', 'gratuit', palette.map(([nom, c], i) => { const e = essai({}, `!play ${i + 1} ou !play ${plain(nom)}`); return teinter(bouton('cintre couleur', [el('b', '', i + 1), ' ' + nom], { ...e, survol: () => { tenue.color = c; e.survol(); } }), c); })))];
-    },
+    'course.boutique': () => boutique(), boutique: () => boutique(), // la même page, depuis le menu ou par-dessus la salle d'attente
     'quiz.jouer'() {
       planter('quiz', BLEU); return [el('div', 'lignes etroites',
         choix('length', 8, 'Questions', [5, 8, 10, 15, 20, 30, 50].map(n => [n, n]), 'Compte à peu près une minute par question'),
@@ -97,7 +87,7 @@ export function creerMenu({ $, teinter, store, joueurs, records, soutien, circui
         bouton('gros oui', 'Ouvrir la salle d’attente', { aide: 'Ton chat pourra entrer avec !entrer', action: () => faire.quiz('salle') }), bouton('gros', 'Mes questions', { aide: 'Ajouter ou changer tes propres questions', action: () => faire.quiz('questions') }))];
     },
     'options.twitch': () => [el('div', 'lignes', adopter('connect'), reglage('avantages', 'Bits et subs', 'Choisis « Visuel seulement » quand il y a un lot à gagner', { complet: 'Tous les avantages', visuel: 'Visuel seulement', rien: 'Aucun avantage' }), reglage('butJauge', 'Course en or', 'Les bits de tout le monde remplissent la jauge. Un sub compte pour 250 bits', Object.fromEntries([...$('butJauge').options].map(o => [o.value, `à ${nb(+o.value)} bits`]))), bouton('gros', 'Vider la jauge', { aide: `Elle contient ${nb(soutien.jauge)} bits`, action: () => $('jaugeZero').click() }))],
-    'options.jeu': () => [el('div', 'lignes', reglage('interactif', 'Commandes pendant la course', '!grab, !bouclier, !allez et les votes'), reglage('nouvelles', 'Piste nouvelle à chaque course', 'Le tracé et les pièges changent à chaque fois'), reglage('commentaires', 'Commentaires de la caméra', 'Les phrases en bas de l’écran pendant la course'), reglage('equilibrage', 'Difficulté automatique', 'Le jeu règle ses pièges après chaque course de 5 chats ou plus'))],
+    'options.jeu': () => [el('div', 'lignes', reglage('interactif', 'Commandes pendant la course', '!grab, !bouclier, !allez et les votes'), reglage('nouvelles', 'Piste nouvelle à chaque course', 'Le tracé et les pièges changent à chaque fois'), choix('recul', 'normale', 'Caméra automatique', [['proche', 'Proche'], ['normale', 'Normale'], ['large', 'Large']], 'Large montre plus de chats, proche les montre en plus gros', v => { store.set('recul', v); faire.reculer(); }), reglage('commentaires', 'Commentaires de la caméra', 'Les phrases en bas de l’écran pendant la course'), reglage('equilibrage', 'Difficulté automatique', 'Le jeu règle ses pièges après chaque course de 5 chats ou plus'))],
     'options.image': () => [el('div', 'lignes', ligne('Plein écran', () => faire.pleinEcran() ? 'Oui' : 'Non', () => { faire.basculerEcran(); setTimeout(() => ecran.querySelector('.ligne')?.montrer(), 350); }, 'La touche F11 fait la même chose'), reglage('auto', 'Qualité automatique', 'Si l’ordinateur peine, l’image baisse un peu puis remonte'), reglage('light', 'Mode léger', 'Sans ombres ni contours, pour un petit ordinateur'))],
     'options.son': () => [el('div', 'lignes', reglage('volume', 'Bruitages', 'Les sons des courses et des menus'), reglage('musique', 'Musique du menu', 'Elle s’arrête quand une partie commence'))],
     'options.chiffres': () => [el('div', 'papier', adopter('bilan'))], 'options.sauvegarde': () => [el('div', 'papier', adopter('sauvegarde'))],
@@ -106,6 +96,29 @@ export function creerMenu({ $, teinter, store, joueurs, records, soutien, circui
       return [el('h1', 'bande', 'Pause'), el('div', 'liste', b('Reprendre', JAUNE, course ? 'La course repart où elle en était' : 'Retour à la salle d’attente', retour, 'retour'), b('Options', '#ffffff', 'Twitch, image, son', () => aller('options.twitch')), course && b('Arrêter la course', ROUGE, 'Tout le monde revient sur la ligne de départ', () => { fermer(); faire.salle(); }), b('Retour au menu', '#17131a', course ? 'La course en cours sera perdue' : 'Le Grand Prix est gardé, tu pourras le reprendre', faire.menu))];
     },
   };
+
+  /* ---------- La boutique : ce qu'on peut avoir, à quel prix, et ce qu'il faut écrire. Elle défile seule ; dès que le streamer touche aux flèches, elle l'attend. ---------- */
+  let vendeur = null;
+  function boutique() {
+    const d = theatre.decor('loge'), l = vitrine($('avantages').value, palette, soutien), quoi = el('p', 'bande'), quoiEcrire = el('h2', 'bande'), choix = el('ul'), mot = el('p', 'bande'), panneau = el('div', 'comment', quoi, quoiEcrire, choix, mot), titre = 'Ton pseudo';
+    let i = -1, j = 0, reste = 0, tour = 0, seul = true, fixe = false, client = 0; const o = () => l[i], varie = () => o().choix?.length || 1, vers = n => { montrer(n); if (!seul) reste = 25; };
+    function habiller() { if (fond !== 'loge') return; const t = { color: '#ff7a00', ...o().tenue, ...o().choix?.[j].tenue }; d.montrer(t, !o().choix); nommer([[o().etiquette || titre, '', t.dore || o().etiquette ? JAUNE : t.color]]); }
+    function lire() { quoi.textContent = o().quoi; quoiEcrire.textContent = o().ecrire?.(o().choix?.[j]) ?? ''; [...choix.children].forEach((c, n) => c.toggleAttribute('data-vu', !!o().choix && n === j)); }
+    function montrer(n) {
+      if (n === i) return; i = n; j = 0; reste = Math.min(11, Math.max(7, varie() * 1.4)); tour = reste / varie(); rangs.forEach((b, q) => b.toggleAttribute('data-vu', q === i)); if (fixe) { fixe = false; dire(); }
+      choix.replaceChildren(...(o().choix || o().exemples || []).map((c, q) => { const li = el('li', '', c.nom || c); if (c.color) teinter(li, c.color); if (c.nom) li.onclick = () => varier(q - j); return li; })); mot.textContent = o().note; lire(); habiller();
+    }
+    function varier(pas) { j = (j + pas + varie()) % varie(); reste = 25; tour = 1e9; lire(); habiller(); son('tic', 1); }
+    const dire = () => { rangs.forEach(b => { b.dataset.aide = fixe ? 'Ça reste ici. Entrée pour que ça défile' : 'Ça défile tout seul. Entrée pour rester ici'; }); expliquer(); };
+    const rangs = l.map((q, n) => { const b = bouton('offre', [el('b', '', q.prix), el('span', '', q.titre)], { bruit: 'tic', survol: () => vers(n), action: () => { fixe = !fixe; dire(); } }); if (q.choix) b.bouger = varier; return b; }); dire(); planter('loge', '#d6123f', () => { d.cadrer('boutique'); if (i >= 0) habiller(); });
+    vendeur = { avancer(dt) {
+      if (i < 0) return; if (client > 0) { if ((client -= dt) <= 0) { panneau.removeAttribute('data-merci'); choix.hidden = false; mot.textContent = o().note; lire(); habiller(); } return; }
+      if ((tour -= dt) <= 0 && o().choix) { tour = Math.max(1.2, Math.min(11, varie() * 1.4) / varie()); j = (j + 1) % varie(); lire(); habiller(); }
+      if ((reste -= dt) > 0 || fixe || !question.hidden) return; const n = (i + 1) % l.length; seul = true; if (rangs.includes(document.activeElement)) { bruyant = false; rangs[n].focus({ preventScroll: true }); } montrer(n); seul = false;
+    }, pret() { seul = false; },
+    servir(p, achat, bits) { if (fond !== 'loge') return; const n = bits ? l.findLastIndex(q => q.bits <= bits) : l.findIndex(q => q.prix === (p.tenue.cape && !p.offre ? 'Un sub' : 'Subs offerts')); if (n >= 0) { seul = true; if (rangs.includes(document.activeElement)) { bruyant = false; rangs[n].focus({ preventScroll: true }); } montrer(n); seul = false; } client = 6; panneau.dataset.merci = ''; quoi.textContent = 'Merci !'; quoiEcrire.textContent = p.name; choix.hidden = true; mot.textContent = achat; d.montrer(p.tenue, true); nommer([[p.name, '', p.tenue.dore ? JAUNE : p.tenue.color]]); } };
+    const cumul = l.some(q => q.bits === 750) && el('p', 'bande cumul', '750 bits donnent aussi le pseudo en or, un chapeau et des paillettes'); return [el('div', 'offres', rangs, cumul || el('p', 'bande cumul', 'Les bits et les subs ne donnent rien aujourd’hui')), panneau];
+  }
 
   /* ---------- Les participants : le tableau, le podium, et la fiche de chacun ---------- */
   const vues = {};
@@ -122,7 +135,7 @@ export function creerMenu({ $, teinter, store, joueurs, records, soutien, circui
     function podium() { choisi = null; echappe = null; fiche.replaceChildren(); const top = joueurs.classement(jeu, periode(), v.tri === 'name' ? 'points' : v.tri).slice(0, 3), k = v.tri === 'name' ? 'points' : v.tri, nom = COL.find(c => c[0] === k)[1].toLowerCase(); planter('podium', '#12b550', () => { theatre.decor('podium').montrer(top.map(look)); nommer(top.map(p => [p.name, `${nb(p[k])} ${p[k] > 1 ? nom : nom.split(' ').map(m => m.replace(/s$/, '')).join(' ')}`, p.color])); }); }
     function ouvrir(p) { // la fiche d'une personne : son chat et ses chiffres
       if (choisi === p.login) return; choisi = p.login; echappe = () => { son('retour'); podium(); }; const toujours = joueurs.classement(jeu, {}).find(q => q.login === p.login), tenus = course ? circuits.filter(c => records.meilleur(c.id)?.login === p.login) : [];
-      planter('loge', '#d6123f', () => { theatre.decor('loge').montrer(look(p), true); nommer([[p.name, p.vu ? `Vu le ${jour(p.vu)}` : '', p.color]]); });
+      planter('loge', '#d6123f', () => { theatre.decor('loge').cadrer(); theatre.decor('loge').montrer(look(p), true); nommer([[p.name, p.vu ? `Vu le ${jour(p.vu)}` : '', p.color]]); });
       fiche.replaceChildren(...[...COL.slice(1).map(([k, nom]) => el('p', 'bande', el('b', '', nb(p[k])), ' ' + (p[k] > 1 ? nom : nom.split(' ').map(m => m.replace(/s$/, '')).join(' ')).toLowerCase())), v.periode !== 'toujours' && toujours && el('p', 'bande noire', `${nb(toujours.points)} points depuis toujours`), ...tenus.slice(0, 4).map(c => teinter(el('p', 'bande', 'Record : ' + c.nom), c.couleur)), tenus.length > 4 && el('p', 'bande', `et ${tenus.length - 4} autres records`)].filter(Boolean));
     }
     const periode = () => v.periode === 'mois' ? { mois: mois().at(-1 - v.mois) } : v.periode === 'saison' ? { saison: joueurs.saisons.at(-1 - v.saison).n } : {};
@@ -141,20 +154,20 @@ export function creerMenu({ $, teinter, store, joueurs, records, soutien, circui
   function viser(b) { if (!b) return; bruyant = false; b.focus({ preventScroll: true }); b.scrollIntoView?.({ block: 'nearest' }); }
   function aller(id, { meme = false, dos = false } = {}) {
     if (page && !meme) memoire[page] = actifs().indexOf(document.activeElement); if (!meme && !dos && page && id.split('.')[0] !== mode && page !== 'titre') pile.push(page); while (adoptes.length) rendre(adoptes.pop());
-    page = id; const nouveau = id.split('.')[0], change = nouveau !== mode; mode = nouveau; echappe = null; menu.dataset.page = id; menu.dataset.mode = mode; const m = MODES[mode]; onglets.hidden = !m;
-    if (m) onglets.replaceChildren(bouton('fleche', '‹', { bruit: 'retour', action: retour, aide: 'Retour' }), el('h1', 'bande', m.nom), el('kbd', '', manette ? 'LB' : 'A'), ...m.onglets.map(([k, nom]) => { const b = bouton('onglet', nom, { bruit: 'tic', action: () => page !== `${mode}.${k}` && aller(`${mode}.${k}`) }); b.setAttribute('aria-current', `${mode}.${k}` === id ? 'page' : 'false'); return b; }), el('kbd', '', manette ? 'RB' : 'E'));
+    vendeur = null; page = id; const nouveau = id.split('.')[0], change = nouveau !== mode; mode = nouveau; echappe = null; menu.dataset.page = id; menu.dataset.mode = mode; const m = MODES[mode]; onglets.hidden = !m;
+    if (m) onglets.replaceChildren(bouton('fleche', '‹', { bruit: 'retour', action: retour, aide: 'Retour' }), el('h1', 'bande', m.nom), m.onglets.length ? el('kbd', '', manette ? 'LB' : 'A') : '', ...m.onglets.map(([k, nom]) => { const b = bouton('onglet', nom, { bruit: 'tic', action: () => page !== `${mode}.${k}` && aller(`${mode}.${k}`) }); b.setAttribute('aria-current', `${mode}.${k}` === id ? 'page' : 'false'); return b; }), m.onglets.length ? el('kbd', '', manette ? 'RB' : 'E') : '');
     if (mode === 'options') { if (pile.includes('pause')) { vise = fond = 'pause'; menu.dataset.fond = 'pause'; } else { planter('aplat', JAUNE); teindre('#ffbe0a'); } } if (id === 'pause') { vise = fond = 'pause'; menu.dataset.fond = 'pause'; }
     ecran.replaceChildren(...PAGES[id]().filter(Boolean)); if (!vite()) ecran.animate([{ transform: `translateY(${change ? 26 : 0}px) translateX(${change ? 0 : 26}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 170, easing: 'ease-out' });
-    const l = actifs(), dedans = l.filter(b => ecran.contains(b)); viser((dos || meme) && l[memoire[id]] || (id === 'accueil' && l[memoire.accueil]) || dedans.find(b => b.matches('.joueur')) || dedans.find(b => !b.matches('.petit,.tri,.quand,input')) || l.find(b => b.matches('[aria-current=page]')) || dedans[0] || l[0]); expliquer(); touchesDe();
+    const l = actifs(), dedans = l.filter(b => ecran.contains(b)); viser((dos || meme) && l[memoire[id]] || (id === 'accueil' && l[memoire.accueil]) || dedans.find(b => b.matches('.joueur')) || dedans.find(b => !b.matches('.petit,.tri,.quand,input')) || l.find(b => b.matches('[aria-current=page]')) || dedans[0] || l[0]); expliquer(); touchesDe(); informer(); vendeur?.pret();
   }
   function retour() {
-    if (page === 'titre' || page === 'accueil') return; if (page === 'pause') { fermer(); faire.repartir(); return; } const p = pile.pop() || 'accueil'; aller(p, { dos: true });
+    if (page === 'titre' || page === 'accueil') return; if (page === 'boutique') return fermer(); if (page === 'pause') { fermer(); faire.repartir(); return; } const p = pile.pop() || 'accueil'; aller(p, { dos: true });
   }
-  const onglet = d => { const l = MODES[mode]?.onglets; if (!l || !question.hidden) return; const i = l.findIndex(([k]) => `${mode}.${k}` === page); son('tic', 1); aller(`${mode}.${l[(i + d + l.length) % l.length][0]}`); };
+  const onglet = d => { const l = MODES[mode]?.onglets; if (!l?.length || !question.hidden) return; const i = l.findIndex(([k]) => `${mode}.${k}` === page); son('tic', 1); aller(`${mode}.${l[(i + d + l.length) % l.length][0]}`); };
   function entrer() { if (page !== 'titre') return; son('entre'); logo.sauter(); logo.ranger(true); aller('accueil'); }
   function expliquer() { const b = document.activeElement, t = menu.contains(b) ? b.dataset.aide : ''; aide.hidden = !t; if (t && aide.textContent !== t) aide.textContent = t; }
   function touchesDe() { const k = (t, x) => [el('kbd', '', t), x], m = manette; touches.replaceChildren(...(page === 'titre' ? [] : [...k(m ? 'A' : 'Entrée', 'choisir'), ...page === 'accueil' ? [] : k(m ? 'B' : 'Échap', page === 'pause' ? 'reprendre' : 'retour')])); }
-  function informer() { const { kind, text } = faire.twitch(), n = faire.attendent(); statut.hidden = page === 'options.twitch'; statut.textContent = text; statut.dataset.kind = kind || ''; attente.hidden = !n || page === 'pause' || mode === 'quiz'; attente.textContent = `${n} chat${n > 1 ? 's attendent' : ' attend'} la prochaine course`; }
+  function informer() { const { kind, text } = faire.twitch(), n = faire.attendent(); statut.hidden = page === 'options.twitch'; statut.textContent = text; statut.dataset.kind = kind || ''; const ici = page === 'boutique'; attente.hidden = !ici && (!n || page === 'pause' || mode === 'quiz'); attente.textContent = ici ? 'Pour courir : !play' + (faire.prets() ? ` (${pluriel(faire.prets(), 'chat prêt')})` : '') : `${n} chat${n > 1 ? 's attendent' : ' attend'} la prochaine course`; statut.hidden ||= ici; }
 
   /* ---------- Clavier, souris, manette ---------- */
   function bouger(dx, dy) {
@@ -170,7 +183,7 @@ export function creerMenu({ $, teinter, store, joueurs, records, soutien, circui
     if (page === 'titre') { if (!['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'Escape'].includes(e.key)) { e.preventDefault(); entrer(); } return; }
     const saisie = e.target.tagName === 'INPUT'; if (e.key === 'Escape') { e.preventDefault(); return annuler(); }
     if (FLECHES[e.key] && !(saisie && FLECHES[e.key][0])) { e.preventDefault(); return bouger(...FLECHES[e.key]); } if (e.key === 'Tab') { bruyant = true; return; } if (saisie) { if (e.key === 'Enter' && e.target.valider) { e.preventDefault(); e.target.valider(); } return; }
-    if (e.code === 'KeyQ' || e.code === 'PageUp') { e.preventDefault(); onglet(-1); } else if (e.code === 'KeyE' || e.code === 'PageDown') { e.preventDefault(); onglet(1); } else if (e.key === 'Enter' && e.repeat) e.preventDefault();
+    if (e.code === 'KeyQ' || e.code === 'PageUp') { e.preventDefault(); onglet(-1); } else if (e.code === 'KeyE' || e.code === 'PageDown') { e.preventDefault(); onglet(1); } else if (page === 'boutique' && e.code === 'KeyB' && !e.repeat) retour(); else if (e.key === 'Enter' && e.repeat) e.preventDefault();
   }, true);
   const annuler = () => { if (echappe) echappe(); else if (!['titre', 'accueil'].includes(page)) { son('retour'); retour(); } };
   menu.addEventListener('focusin', e => { if (bruyant && e.target.matches('button')) son('tic'); bruyant = false; e.target.survol?.(); expliquer(); });
@@ -186,12 +199,13 @@ export function creerMenu({ $, teinter, store, joueurs, records, soutien, circui
   function mesurer() { const h = document.body.classList.contains('menu') ? innerHeight : $('game').clientHeight || innerHeight; document.documentElement.style.setProperty('--u', Math.min(innerWidth / 1600, h / 900) + 'px'); } addEventListener('resize', mesurer);
   function ouvrir(id) { pile = []; page = ''; fond = vise = ''; mode = ''; menu.hidden = false; document.body.classList.add('menu'); $('game').dataset.menu = 'plein'; mesurer(); logo.ranger(id !== 'titre', true); if (id === 'titre') logo.entrer(); else logo.montrer(); aller(id); informer(); }
   function pause() { if (!menu.hidden || !faire.pauser()) return; son('retour'); pile = []; page = ''; menu.hidden = false; $('game').dataset.menu = 'pause'; mesurer(); aller('pause'); informer(); }
-  function fermer() { clearTimeout(minuteur); while (adoptes.length) rendre(adoptes.pop()); question.hidden = true; echappe = null; menu.hidden = true; page = mode = fond = vise = ''; theatre.montrer(''); ecran.replaceChildren(); noms.replaceChildren(); surnoms = []; document.body.classList.remove('menu'); delete $('game').dataset.menu; document.activeElement?.blur(); }
+  function ouvrirBoutique() { if (!menu.hidden) { if (page === 'boutique') retour(); return; } if (!faire.salon()) return; son('valide'); pile = []; page = ''; menu.hidden = false; document.body.classList.add('menu'); $('game').dataset.menu = 'plein'; mesurer(); aller('boutique'); }
+  function fermer() { vendeur = null; clearTimeout(minuteur); while (adoptes.length) rendre(adoptes.pop()); question.hidden = true; echappe = null; menu.hidden = true; page = mode = fond = vise = ''; theatre.montrer(''); ecran.replaceChildren(); noms.replaceChildren(); surnoms = []; document.body.classList.remove('menu'); delete $('game').dataset.menu; document.activeElement?.blur(); }
   let horloge = 0; return {
-    ouvrir, fermer, pause, aller, informer, entrer, retour, get ouvert() { return !menu.hidden; }, get page() { return page; }, get fond() { return fond; }, get souris() { return souris; }, get logo() { return !menu.hidden && (page === 'titre' || page === 'accueil'); }, get decalage() { return decalage; },
+    ouvrir, fermer, pause, aller, boutique: ouvrirBoutique, servir: (...a) => vendeur?.servir(...a), get plein() { return !menu.hidden && fond && fond !== 'pause' && fond !== 'course'; }, informer, entrer, retour, get ouvert() { return !menu.hidden; }, get page() { return page; }, get fond() { return fond; }, get souris() { return souris; }, get logo() { return !menu.hidden && (page === 'titre' || page === 'accueil'); }, get decalage() { return decalage; },
     manette: lireManette, // à appeler à chaque image, menu ouvert ou non
     avancer(dt, W, H) { // après le dessin du décor : les pseudos suivent leurs chats
-      decalage += ((page === 'accueil' ? .16 : 0) - decalage) * (1 - Math.exp(-dt * 5)); if ((horloge -= dt) <= 0) { horloge = .5; informer(); }
+      decalage += ((page === 'accueil' ? .16 : 0) - decalage) * (1 - Math.exp(-dt * 5)); if ((horloge -= dt) <= 0) { horloge = .5; informer(); } vendeur?.avancer(dt);
       for (const [p, i] of surnoms) { const q = theatre.ecran(i, fond === 'loge' ? -.55 : 6.1); p.hidden = !q; if (q) p.style.transform = `translate(${(q.x * W).toFixed(1)}px,${(q.y * H).toFixed(1)}px) translate(-50%,${fond === 'loge' ? '-50%' : '-100%'})`; }
     },
   };

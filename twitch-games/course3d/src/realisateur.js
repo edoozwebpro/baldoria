@@ -68,13 +68,23 @@ const PLANS = {
   duelDevant: { duree: [3, 5], suit: 5, f: c => [c.s + 17 + c.n * .5, c.x + c.k * 6, 9.5, c.s, c.x, c.y * .8 + 2.4, 0, max(14, c.n * .8 + 7)] },
   menace: { duree: [3.5, 5.5], f: c => [c.s - 17, c.x * .6 + c.k * 6, 9.5, c.s + 20, c.x * .3, 3, 58] },
   pluie: { duree: [3.5, 5.5], f: c => [c.s - 15, c.x * .5 + c.k * 7, 7.5, c.s + 13, c.x * .4, 8.5, 62] },
-  boulet: { duree: [4, 6], f: c => [c.o.p.s + 34, c.k * 9, 14.5, c.o.p.s + 6, c.o.p.x * .5, 3.5, 50] }, // la boule du temple vue de face, le peloton qui fuit devant
-  bouletDos: { duree: [4, 6], f: c => [c.o.p.s - 23, c.k * 7, 17, c.o.p.s + 12, c.o.p.x * .5, 3, 54] },
+  boulet: { duree: [4, 6], autour: c => c.o.p.s, f: c => [c.o.p.s + 34, c.k * 9, 14.5, c.o.p.s + 6, c.o.p.x * .5, 3.5, 50] }, // la boule du temple vue de face, le peloton qui fuit devant
+  bouletDos: { duree: [4, 6], autour: c => c.o.p.s, f: c => [c.o.p.s - 23, c.k * 7, 17, c.o.p.s + 12, c.o.p.x * .5, 3, 54] },
   zilla: { duree: [4, 6.5], f: c => [c.s - 30, c.x * .3 + c.k * 9, 17, c.s + 12, c.x * .2, 6.5, 60] },
   lieuFace: { duree: [3.5, 5.5], fixe: 0, f: c => [c.o.a + 26, c.k * 13, 13, c.o.a - 3, 0, 4, 54] },
   lieu: { duree: [3.5, 5.5], fixe: 0, f: c => [c.o.a - 27, c.k * 12, 14, c.o.a + 1, 0, 4.5, 52] },
   arrivee: { duree: [3, 60], fixe: 0, f: c => [C.LENGTH + 9.5, c.k * 12, 8.6, min(c.s + 1, C.LENGTH + 3), c.x * .8, 2.8, 0, max(17, c.n * .6 + 13)] },
 };
+/* Le recul : 1 = les plans tels qu'ils sont écrits ci-dessus, au plus près. Au-delà, la caméra s'éloigne du sujet, et l'objectif s'ouvre quand elle ne peut pas aller plus loin.
+   Les plans serrés reculent en entier, ceux qui sont déjà larges presque pas : on voit plus de monde sans que les chats deviennent des fourmis. */
+export const RECULS = { proche: 1, normale: 1.45, large: 1.9 };
+function cadre(p, c, recul) {
+  const l = p.f(c); if (recul === 1) return l; let [es, ex, ey, ls, lx, ly, a, taille] = l; const s0 = p.autour ? p.autour(c) : c.s, loin = (s, x, y) => hypot(s - s0, x - c.x, y - 2.4), d = loin(es, ex, ey), t = Math.tan(a / 2 / DEG);
+  const m = 1 + (recul - 1) * clamp((44 - (taille || 2 * d * t)) / 22, .2, 1);
+  if (p.fixe === undefined) { es = s0 + (es - s0) * m; if (abs(ex) <= HALF) ex = clamp(c.x + (ex - c.x) * m, -max(HALF - 2, abs(ex)), max(HALF - 2, abs(ex))); } else if (!p.fixe) es += sign(es - ls) * 11 * (m - 1);
+  if (!(p.fixe > 0)) ey = p.bas ? min(9, 2.4 + (ey - 2.4) * m) : ey < 17 ? min(16.9, 2.4 + (ey - 2.4) * m) : ey * (1 + (m - 1) * .6); // sous 17, on passe encore sous l'arche de départ
+  return [es, ex, ey, ls, lx, ly, a && min(66, 2 * atan(t * m * d / loin(es, ex, ey)) * DEG), taille && taille * m];
+}
 const RONDE = ['arriere', 'bord', 'ras', 'avant', 'helico', 'heros', 'arriere', 'zoom', 'cote', 'grue']; // les beaux plans, entre deux actions
 const VEDETTE = ['heros', 'bord', 'proche', 'cote', 'avant'], ANCIENS = { arriere: 'arriere', avant: 'avant', cote: 'cote' };
 
@@ -103,7 +113,7 @@ const phrase = g => pick(MOTS_MONDES[C.def?.id]?.[g] || MOTS[g]);
 
 export function creerRealisateur({ camera, commente = () => {}, ralenti = () => {} }) {
   const oeil = new THREE.Vector3(), regard = new THREE.Vector3(), c = { s: 0, x: 0, y: 0, v: 0, leve: 0, k: 1, t: 0, n: 0, o: { a: 0, b: 0 } };
-  let race, temps = 0, plan = 'arriere', sujets = [], tete = true, action = null, fin = 0, debut = 0, coupe = true, pose = null, cache = 0, ronde = 0, cote = 1, force = 0, actions = [], suite = [], danger = 0, verif = 0, leader = null, tenu = 0, dernierMot = -9, dernierRalenti = -30, angle = 49, voie = 0, arrivee = false, dit = null, photo = false, chrono = 0, choisi = null, dernier = {};
+  let race, temps = 0, plan = 'arriere', sujets = [], tete = true, action = null, fin = 0, debut = 0, coupe = true, pose = null, cache = 0, ronde = 0, cote = 1, force = 0, actions = [], suite = [], danger = 0, verif = 0, leader = null, tenu = 0, dernierMot = -9, dernierRalenti = -30, angle = 49, voie = 0, arrivee = false, dit = null, photo = false, recul = RECULS.normale, chrono = 0, choisi = null, dernier = {};
   const futur = {}, vus = new WeakSet(), antenne = new Map(), repere = new Map(), montres = new Map();
   const vivant = r => r && !r.place, nom = r => ({ name: r.name, color: r.color }), dire = (...mots) => { if (temps - dernierMot < 2.2) return; dernierMot = temps; commente(mots); };
 
@@ -179,11 +189,11 @@ export function creerRealisateur({ camera, commente = () => {}, ralenti = () => 
     let h = 0; for (const r of race.runners) { if (r.mode === 'void') continue; place(Q, r.s, r.x, r.y); const d = hypot(Q.x - oeil.x, Q.z - oeil.z), tete = Q.y + 5.4 * r.scale + 1.6; h = max(h, (tete - oeil.y + c.leve) * doux((10.5 - d) / 4.5)); }
     c.leve += (h - c.leve) * (dt ? 1 - exp(-dt * 5) : 1); }
   function cadrer(q) { // place l'œil et le regard, rend l'angle
-    const [es, ex, ey, ls, lx, ly, a, taille] = PLANS[plan].f(c); if (pose) oeil.copy(pose); else if (PLANS[plan].fixe !== undefined) poser(oeil, ecarter(es), ex, ey); else poser(oeil, es, ex, monter(es, voie ? 0 : ex, ey) + (q ? 0 : c.y * .4)); poser(regard, ls, lx, ly); if (!pose && c.leve > 0) oeil.y += c.leve;
-    return a || clamp(2 * atan(taille / 2 / oeil.distanceTo(regard)) * DEG, 13, 64);
+    const [es, ex, ey, ls, lx, ly, a, taille] = cadre(PLANS[plan], c, recul); if (pose) oeil.copy(pose); else if (PLANS[plan].fixe !== undefined) poser(oeil, ecarter(es), ex, ey); else poser(oeil, es, ex, monter(es, voie ? 0 : ex, ey) + (q ? 0 : c.y * .4)); poser(regard, ls, lx, ly); if (!pose && c.leve > 0) oeil.y += c.leve;
+    return a || clamp(2 * atan(taille / 2 / oeil.distanceTo(regard)) * DEG, 13, 66);
   }
   function essayer(nomPlan, k, court) { // ce plan est-il dégagé, maintenant et dans une seconde ?
-    const p = PLANS[nomPlan], garde = [plan, c.k, c.t, pose]; plan = nomPlan; c.k = voie && (nomPlan === 'cote' || nomPlan === 'bord') ? voie : k; c.t = 0; pose = null; let ok = true; const f = p.f(c), v = max(8, c.v);
+    const p = PLANS[nomPlan], garde = [plan, c.k, c.t, pose]; plan = nomPlan; c.k = voie && (nomPlan === 'cote' || nomPlan === 'bord') ? voie : k; c.t = 0; pose = null; let ok = true; const f = cadre(p, c, recul), v = max(8, c.v);
     if (p.bas && !libre(f[0] - 2, f[0] + 2 + v * p.duree[0])) ok = false;
     if (p.fixe === undefined && f[2] < 14 && !sansMur(min(f[0], c.s), max(f[0], c.s) + v * p.duree[0], f[2])) ok = false; // un mur ou un gant passerait devant l'image
     if (p.fixe !== undefined && (C.winds.some(z => f[0] > z.a - 9 && f[0] < z.b + 9) && abs(f[1]) > HALF && f[2] < 12)) ok = false; // dans un ventilateur
@@ -191,7 +201,7 @@ export function creerRealisateur({ camera, commente = () => {}, ralenti = () => 
     if (nomPlan.startsWith('lieu') && !sansMur(min(f[0], c.o.a), max(f[0], c.o.a), 9)) ok = false; // des portes cacheraient l'événement
     if (ok) { cadrer(true); const v0 = versPiste(oeil); if (!voie && portiques.some(q => abs(q.s - v0.s) < q.ep + 1.5 && bouche(q, v0.x, v0.y))) ok = false; }
     if (ok) { const l = sujets.length && !tete ? sujets.slice(0, 3) : race.rangs.slice(0, 2); let vuS = 0; for (const r of l) { // l'œil avance avec le sujet, ou reste posé
-      let n = 0; for (const t of court ? [0, .4, .9, 1.5] : [0, .5, 1, 1.7, 2.5, 3.3]) { if (p.fixe === undefined) { const [es, ex, ey] = p.f(Object.assign(futur, c, { s: c.s + v * t, t })); poser(oeil, es, ex, monter(es, voie ? 0 : ex, ey)); } if (r.y > -4 && vue(oeil, poserSujet(Q, r, r.mode === 'down' ? 0 : v * t))) n++; else if (!t) break; }
+      let n = 0; for (const t of court ? [0, .4, .9, 1.5] : [0, .5, 1, 1.7, 2.5, 3.3]) { if (p.fixe === undefined) { const [es, ex, ey] = cadre(p, Object.assign(futur, c, { s: c.s + v * t, t }), recul); poser(oeil, es, ex, monter(es, voie ? 0 : ex, ey)); } if (r.y > -4 && vue(oeil, poserSujet(Q, r, r.mode === 'down' ? 0 : v * t))) n++; else if (!t) break; }
       if (n >= (court ? 3 : 5)) vuS++; } if (l.length && !vuS && !(action?.o && !action.sujets.length)) ok = false; if (p.fixe === undefined) cadrer(true); }
     if (!ok) [plan, c.k, c.t, pose] = garde; else if (p.fixe !== undefined) pose = oeil.clone(); return ok;
   }
@@ -219,7 +229,7 @@ export function creerRealisateur({ camera, commente = () => {}, ralenti = () => 
 
   return {
     oeil, regard, choc, chute, vedette, voit, vue: r => vue(camera.position, poserSujet(Q, r, 0)),
-    get angle() { return angle; }, get s() { return c.s; }, get plan() { return plan; }, get action() { return action; }, get coupe() { return coupe; },
+    get angle() { return angle; }, get s() { return c.s; }, get plan() { return plan; }, get action() { return action; }, get coupe() { return coupe; }, get recul() { return recul; }, set recul(v) { recul = v; },
     demarrer(r, idoles) { race = r; relever(idoles); temps = 0; actions = []; action = null; sujets = []; tete = true; leader = null; tenu = 0; ronde = 0; force = 0; arrivee = photo = false; dernierMot = -9; dernierRalenti = -30; dit = null; antenne.clear(); repere.clear(); montres.clear(); recents.length = 0; race.rangs = race.order; chrono = race.time; cote = Math.random() < .5 ? 1 : -1; couper(['arriere'], [], true, null); fin = 5.5; },
     forcer(nomPlan, duree) { force = duree; action = null; sujets = []; tete = true; voie = 0; plan = ANCIENS[nomPlan] || nomPlan; pose = null; coupe = true; c.k = nomPlan === 'avant' ? -1 : 1; debut = temps; c.t = 0; fin = temps + duree; },
     filmer(dt, suivi) { // à chaque image

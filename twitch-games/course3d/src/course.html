@@ -67,6 +67,7 @@ button.stage{cursor:pointer}button.stage:hover,.stage[data-now],button.stage:foc
 #resultRecord{--c:var(--noir);--t:#fff;font-size:20px;font-weight:800;padding-left:26px;margin-bottom:6px;font-variant-numeric:tabular-nums}#resultRecord[data-or]{--c:var(--jaune);--t:var(--noir);font-size:25px}
 #mur{right:-8px;width:590px;z-index:2}#mur h2{--c:var(--jaune);font-size:46px;padding:12px 34px 2px 26px;transform:rotate(-1.2deg);justify-self:end;margin-bottom:6px}#murListe{display:grid;gap:4px}#murListe li{display:grid;grid-template-columns:222px 1fr 108px;font-size:20px;font-weight:700}#murListe li:nth-child(even){transform:translateX(-7px)}
 #murListe li>*{padding:7px 12px 2px;background:var(--trame),var(--c,#fff);color:var(--t,var(--noir));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#murListe b{font-weight:900;padding-left:16px;clip-path:polygon(4px 0,0 17%,5px 33%,1px 51%,6px 69%,1px 85%,4px 100%,100% 100%,100% 0)}#murListe .libre{color:#6b6470}#murListe small{--c:var(--noir);--t:#fff;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+#mur[data-genre=prix]{width:650px}#mur[data-genre=prix] li{grid-template-columns:160px 1fr;font-size:22px}#mur[data-genre=prix] .exemple{display:block;width:max-content;margin:6px 0 0 auto;padding:9px 26px 3px 20px;font-weight:900;color:#fff;background:var(--trame),var(--noir)}
 #game:has(#mur:not([hidden])) :is(#program,#jauge){visibility:hidden}
 #ordres{position:absolute;left:-8px;bottom:12px;display:grid;gap:3px;font-size:17px;pointer-events:none}#ordres p{padding-left:20px}#ordres b{font-weight:900}#ordres p:nth-child(1){--c:var(--jaune)}#ordres p:nth-child(2){margin-left:5px}
 #gifts{position:absolute;left:-8px;bottom:166px;display:grid;gap:3px;max-width:620px}#gifts p{padding-left:20px;font-size:18px;font-weight:700;white-space:nowrap}#gifts:is([data-place=salle],[data-place=fin],[data-place=sacre]){bottom:12px}#gifts[data-place=survol]{bottom:auto;top:20px}#regie{position:absolute;left:50%;bottom:112px;transform:translateX(-50%) rotate(-.8deg);width:max-content;max-width:64%}#regie p{--c:var(--noir);--t:#fff;padding:8px 26px 3px;font-size:26px;font-weight:800;text-align:center;animation:coller .2s ease-out}
@@ -86,6 +87,7 @@ label{display:flex;gap:7px;align-items:center}label input{width:17px;height:17px
 #statutPied[data-kind=ok]{color:#7dffb0}#statutPied[data-kind=bad]{color:#ff9d9d}#fps{margin-left:auto;font-variant-numeric:tabular-nums}
 details{position:relative}summary{cursor:pointer;padding:7px 2px}
 details>div{position:absolute;bottom:44px;left:0;width:330px;padding:14px;background:var(--noir);z-index:3}
+@media(max-width:1500px){footer{font-size:14.5px;gap:7px 8px;padding:9px 12px}footer button{padding:8px 9px 5px}#go{padding:8px 16px 4px}}
 @media(max-width:1000px){#jauge,#chrono{display:none}#rank,#vote{width:190px}#room{width:290px}#program{width:280px}.stage,.stage[data-now]{width:250px}#banner h2{font-size:28px}#title h1{font-size:64px}#ordres{display:none}}
 @media(max-height:680px){.stage small{display:none}#general,.aide{display:none!important}#room h1{font-size:76px}}
 @media(prefers-reduced-motion:reduce){#banner>*,#regie p{animation:none}#rankList button{transition:none}}
@@ -101,7 +103,7 @@ details>div{position:absolute;bottom:44px;left:0;width:330px;padding:14px;backgr
   <section id="vote" class="cote" hidden aria-live="polite"><h2 class="bande"></h2><ol></ol></section>
   <canvas id="progress" hidden></canvas>
   <div id="chrono" hidden><p id="chronoEcart" class="bande" hidden></p><p id="chronoTemps" class="bande"></p><p id="chronoRecord" class="bande"></p></div>
-  <section id="mur" class="cote" hidden><h2 class="bande">Les records</h2><ol id="murListe"></ol></section>
+  <section id="mur" class="cote" hidden><h2 id="murTitre" class="bande">Les records</h2><ol id="murListe"></ol></section>
   <div id="ordres" hidden><p class="bande"><b>!grab</b> attrape devant toi</p><p class="bande"><b>!bouclier</b> te protège</p><p class="bande"><b>!allez pseudo</b> le booste</p></div>
   <section id="again" hidden><p class="bande">Écris <b>!play</b> <span id="againFor"></span></p><p id="againCount" class="bande"></p></section>
   <section id="results" class="cote" hidden><h2 id="resultTitle" class="bande">Arrivée</h2><p id="resultRecord" class="bande" hidden></p><ol id="resultList" class="rows"></ol><div id="resultGeneral" hidden><h2 class="bande">Classement général</h2><ol id="resultGeneralList" class="rows"></ol></div></section>
@@ -120,10 +122,11 @@ details>div{position:absolute;bottom:44px;left:0;width:330px;padding:14px;backgr
   <button id="camera" aria-pressed="false">Caméra auto (C)</button>
   <button id="surprise" disabled>Événement surprise</button>
   <button id="clear">Vider la salle</button>
-  <button id="recordsMontrer">Montrer les records</button>
+  <button id="boutique">Boutique (B)</button>
+  <button id="recordsMontrer">Records</button>
   <details><summary>Essayer sans chat</summary><div><button id="bots">Ajouter 10 faux joueurs</button><button data-bits="100">100 bits</button><button data-bits="200">200 bits</button><button data-bits="300">300 bits</button><button data-bits="500">500 bits</button><button data-bits="750">750 bits</button><button data-bits="1000">1000 bits</button><button id="fakeSub">Un sub</button><button id="fakeGift">5 subs offerts</button><p>Ces essais ne sont jamais enregistrés.</p></div></details>
   <button id="ouvrirMenu">Menu (Échap)</button>
-  <button id="hide">Cacher les boutons (H)</button>
+  <button id="hide">Cacher (H)</button>
   <span id="statutPied" role="status"></span>
   <span id="fps"></span>
 </footer>

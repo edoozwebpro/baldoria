@@ -45,7 +45,7 @@ export const TEINTES = { etoiles: ['#ffd21f', '#fff6c9', '#ff8fd0', '#7fe9ff', '
 export const ORS = ['#ffd21f', '#fff0a0', '#ffb300'];
 export function creerPaillettes(scene, forme = 'etoiles', N = 520) {
   const mesh = new THREE.InstancedMesh(FORMES[forme](), new THREE.MeshBasicMaterial({ fog: false }), N), l = Array.from({ length: N }, () => ({ vie: 0 })), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), T = new THREE.Color(); let i = 0, vivantes = 0;
-  mesh.frustumCulled = false; mesh.visible = false; for (let k = 0; k < N; k++) mesh.setColorAt(k, T.set('#fff')); scene.add(mesh);
+  mesh.frustumCulled = false; mesh.visible = false; for (let k = 0; k < N; k++) mesh.setColorAt(k, T.set('#fff')); mesh.instanceMatrix.array.fill(0); scene.add(mesh); // sans ça, celles qui n'ont pas encore servi se voient au milieu du monde
   return {
     semer(p, couleur, { v = 1.4, taille = .3, vie = .9, monte = .6 } = {}) { const q = l[i], r = () => (Math.random() - .5) * 2 * v; Object.assign(q, { x: p.x, y: p.y, z: p.z, vx: r(), vy: r() * .6 + monte, vz: r(), taille, vie, max: vie, tour: Math.random() * 6, vite: (Math.random() - .5) * 5 }); mesh.setColorAt(i, T.set(couleur).multiplyScalar(1.35)); mesh.instanceColor.needsUpdate = true; i = (i + 1) % N; },
     suivre(dt, camera) {
